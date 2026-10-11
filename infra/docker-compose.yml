@@ -1,0 +1,30 @@
+# Serviços locais do N1Rota (somente desenvolvimento).
+# Nome de projeto, container, volume e porta exclusivos para não colidir
+# com outros sistemas em C:\dev.
+name: n1rota
+
+services:
+  postgres:
+    image: postgres:17-bookworm
+    container_name: n1rota_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${N1ROTA_DB_DATABASE:-n1rota}
+      POSTGRES_USER: ${N1ROTA_DB_USERNAME:-n1rota}
+      POSTGRES_PASSWORD: ${N1ROTA_DB_PASSWORD:?Defina N1ROTA_DB_PASSWORD em infra/.env}
+      N1ROTA_TEST_DATABASE: ${N1ROTA_TEST_DATABASE:-n1rota_test}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${N1ROTA_DB_PORT:-54329}:5432"
+    volumes:
+      - n1rota_pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  n1rota_pgdata:
+    name: n1rota_pgdata

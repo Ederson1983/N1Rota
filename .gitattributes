@@ -1,0 +1,19 @@
+# Padrão do projeto: LF no repositório e na cópia de trabalho.
+* text=auto eol=lf
+
+# Scripts executados dentro de containers Linux precisam de LF.
+*.sh text eol=lf
+
+# Scripts nativos do Windows.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Código legado preservado byte a byte (sem normalização de fim de linha).
+legacy/** -text
+
+# Binários
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary

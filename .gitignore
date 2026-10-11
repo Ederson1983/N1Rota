@@ -1,0 +1,22 @@
+# Segredos e configurações locais
+.env
+.env.*
+!.env.example
+infra/.env
+
+# Dependências e builds
+node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+backend/vendor/
+
+# Evidências geradas localmente (capturas de tela de verificação)
+docs/evidence/*.png
+!docs/evidence/.gitkeep
+
+# SO / editores
+Thumbs.db
+.DS_Store
+*.log
