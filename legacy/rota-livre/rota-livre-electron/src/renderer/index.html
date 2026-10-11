@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Rota Livre</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{--bg:#0f1117;--bg2:#161b27;--bg3:#1d2436;--bg4:#242b3d;--border:rgba(255,255,255,.07);--border2:rgba(255,255,255,.13);--text:#e8eaf0;--text2:#8b90a0;--text3:#555c70;--amber:#f5a623;--green:#22c55e;--red:#ef4444;--blue:#3b82f6;--purple:#a855f7;--teal:#14b8a6;--r:12px;--rs:8px}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;overflow:hidden}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:4px}
+.titlebar{height:38px;background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;-webkit-app-region:drag;flex-shrink:0;padding:0 14px;gap:8px}
+.tb-logo{display:flex;align-items:center;gap:7px;font-weight:700;font-size:13px;letter-spacing:.03em}
+.tb-icon{width:22px;height:22px;background:var(--amber);border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+.tb-logo span{color:var(--amber)}
+.tb-sp{flex:1}
+.tb-btn{-webkit-app-region:no-drag;width:28px;height:22px;border:none;background:transparent;border-radius:5px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text3);transition:.15s;font-size:14px}
+.tb-btn:hover{background:var(--bg3);color:var(--text)}
+.tb-btn.cls:hover{background:var(--red);color:#fff}
+#setup{display:flex;align-items:center;justify-content:center;height:calc(100vh - 38px)}
+.setup-card{background:var(--bg2);border:1px solid var(--border2);border-radius:20px;padding:2.5rem;width:480px}
+.setup-title{font-size:20px;font-weight:700;margin-bottom:6px}
+.setup-sub{font-size:13px;color:var(--text2);margin-bottom:1.5rem;line-height:1.6}
+.pf-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1.5rem}
+.pf-opt{background:var(--bg3);border:2px solid var(--border);border-radius:var(--r);padding:1.2rem 1rem;cursor:pointer;transition:.2s;text-align:center}
+.pf-opt:hover{border-color:var(--border2)}
+.pf-opt.sel{border-color:var(--amber);background:rgba(245,166,35,.06)}
+.pf-opt-icon{font-size:26px;margin-bottom:8px}
+.pf-opt-name{font-size:14px;font-weight:600;margin-bottom:3px}
+.pf-opt-desc{font-size:11px;color:var(--text2)}
+label.fl{display:block;font-size:12px;color:var(--text2);margin-bottom:5px;margin-top:12px}
+input.fi,select.fs{width:100%;padding:9px 12px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--rs);color:var(--text);font-size:14px;outline:none;transition:.2s}
+input.fi:focus{border-color:var(--amber)}
+select.fs{appearance:none}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.btn-p{width:100%;margin-top:1.5rem;padding:11px;background:var(--amber);border:none;border-radius:var(--rs);color:#0f1117;font-size:14px;font-weight:700;cursor:pointer}
+.btn-p:hover{opacity:.9}
+#app{display:none;height:calc(100vh - 38px);flex-direction:column}
+.app-body{display:flex;flex:1;overflow:hidden}
+.sidebar{width:235px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto}
+.sb-profile{padding:.8rem 1.1rem;border-bottom:1px solid var(--border);cursor:pointer;transition:.15s}
+.sb-profile:hover{background:var(--bg3)}
+.sb-name{font-size:13px;font-weight:600;margin-bottom:3px}
+.sb-badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;padding:2px 7px;border-radius:20px;font-weight:500}
+.sb-badge.owner{background:rgba(34,197,94,.12);color:var(--green)}
+.sb-badge.renter{background:rgba(59,130,246,.12);color:var(--blue)}
+.sb-sec{padding:.5rem .8rem .2rem;font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-top:.3rem}
+.ni{display:flex;align-items:center;gap:8px;padding:.48rem .9rem;margin:.03rem .4rem;border-radius:var(--rs);cursor:pointer;transition:.12s;color:var(--text2);font-size:13px}
+.ni:hover{background:var(--bg3);color:var(--text)}
+.ni.active{background:rgba(245,166,35,.1);color:var(--amber)}
+.ni svg{width:15px;height:15px;flex-shrink:0}
+.sb-foot{margin-top:auto;padding:.75rem 1.1rem;border-top:1px solid var(--border);font-size:11px;color:var(--text3)}
+main{flex:1;overflow-y:auto;background:var(--bg)}
+.page{display:none;padding:1.5rem;max-width:1100px}
+.page.active{display:block}
+.ph{margin-bottom:1.4rem}
+.ph-title{font-size:20px;font-weight:700;margin-bottom:4px}
+.ph-sub{font-size:13px;color:var(--text2)}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:1.2rem;margin-bottom:1rem}
+.ct{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:var(--text3);margin-bottom:1rem;text-transform:uppercase;letter-spacing:.05em}
+.ct svg{width:14px;height:14px}
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem;margin-bottom:1rem}
+.kpi{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:1rem}
+.kpi-l{font-size:10px;color:var(--text3);margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em}
+.kpi-v{font-size:22px;font-weight:700;margin-bottom:2px}
+.kpi-s{font-size:11px;color:var(--text2)}
+.kpi.gr .kpi-v{color:var(--green)}
+.kpi.am .kpi-v{color:var(--amber)}
+.kpi.rd .kpi-v{color:var(--red)}
+.kpi.bl .kpi-v{color:var(--blue)}
+.progress-bar{height:8px;background:var(--bg4);border-radius:4px;overflow:hidden;margin:4px 0 2px}
+.progress-fill{height:100%;border-radius:4px;transition:.4s}
+.week-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:.75rem}
+.wd{background:var(--bg3);border:1px solid var(--border);border-radius:var(--rs);padding:.5rem .25rem;text-align:center}
+.wd.today{border-color:var(--amber)}
+.wd.ok{border-color:var(--green)}
+.wd-name{font-size:10px;color:var(--text3);margin-bottom:3px}
+.wd-val{font-size:11px;font-weight:600}
+.desp-cat{margin-bottom:.75rem}
+.desp-cat-hd{display:flex;align-items:center;justify-content:space-between;padding:.55rem .75rem;background:var(--bg3);border-radius:var(--rs);margin-bottom:4px}
+.desp-cat-name{font-size:13px;font-weight:600}
+.desp-cat-total{font-size:12px;color:var(--amber);font-weight:600}
+.desp-item{display:flex;align-items:center;gap:.6rem;padding:.45rem .75rem;background:var(--bg2);border:1px solid var(--border);border-radius:var(--rs);margin-bottom:3px}
+.desp-desc{flex:1;font-size:13px}
+.desp-sub{font-size:11px;color:var(--text3)}
+.desp-val{font-size:13px;font-weight:600;color:var(--amber);min-width:80px;text-align:right}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;padding:.5rem .65rem;border-bottom:1px solid var(--border);text-align:left;font-weight:600}
+td{padding:.5rem .65rem;border-bottom:1px solid var(--border);font-size:13px;color:var(--text2)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,.02)}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 13px;border:none;border-radius:var(--rs);cursor:pointer;font-size:13px;font-weight:500;transition:.15s}
+.btn-am{background:var(--amber);color:#0f1117}
+.btn-am:hover{opacity:.9}
+.btn-gh{background:var(--bg3);color:var(--text2);border:1px solid var(--border2)}
+.btn-gh:hover{color:var(--text)}
+.btn-rd{background:rgba(239,68,68,.1);color:var(--red);border:1px solid rgba(239,68,68,.15)}
+.btn-rd:hover{background:rgba(239,68,68,.18)}
+.btn-gr{background:rgba(34,197,94,.1);color:var(--green);border:1px solid rgba(34,197,94,.15)}
+.btn-gr:hover{background:rgba(34,197,94,.18)}
+.alert{padding:.7rem 1rem;border-radius:var(--rs);font-size:13px;margin-bottom:.65rem;line-height:1.5}
+.alert-w{background:rgba(245,166,35,.08);border:1px solid rgba(245,166,35,.2);color:#fbbf24}
+.alert-i{background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);color:#60a5fa}
+.alert-g{background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.2);color:var(--green)}
+.alert-r{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);color:var(--red)}
+.tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:500}
+.tag-am{background:rgba(245,166,35,.12);color:var(--amber)}
+.tag-gr{background:rgba(34,197,94,.12);color:var(--green)}
+.tag-rd{background:rgba(239,68,68,.12);color:var(--red)}
+.empty{text-align:center;padding:2rem 1rem;color:var(--text3);font-size:13px}
+.fg{margin-bottom:.7rem}
+.divider{height:1px;background:var(--border);margin:.75rem 0}
+.chart-wrap{position:relative;height:200px}
+#toast{position:fixed;bottom:20px;right:20px;background:var(--bg2);border:1px solid var(--border2);color:var(--text);padding:10px 18px;border-radius:10px;font-size:13px;z-index:9999;opacity:0;transition:opacity .3s;pointer-events:none;max-width:300px}
+</style>
+</head>
+<body>
+
+<div class="titlebar">
+  <div class="tb-logo"><div class="tb-icon">🚗</div>Rota <span>Livre</span></div>
+  <div class="tb-sp"></div>
+  <button class="tb-btn" onclick="window.rl&&window.rl.minimize()">─</button>
+  <button class="tb-btn" onclick="window.rl&&window.rl.maximize()">□</button>
+  <button class="tb-btn cls" onclick="window.rl&&window.rl.close()">✕</button>
+</div>
+
+<!-- SETUP -->
+<div id="setup">
+  <div class="setup-card">
+    <div class="setup-title">Bem-vindo ao Rota Livre 🚗</div>
+    <div class="setup-sub">Controle financeiro feito para motoristas de aplicativo. Configure seu perfil para começar.</div>
+    <div class="pf-opts">
+      <div class="pf-opt sel" id="opt-owner" onclick="selTipo('owner')">
+        <div class="pf-opt-icon">🔑</div>
+        <div class="pf-opt-name">Carro próprio</div>
+        <div class="pf-opt-desc">Depreciação e manutenção</div>
+      </div>
+      <div class="pf-opt" id="opt-renter" onclick="selTipo('renter')">
+        <div class="pf-opt-icon">🤝</div>
+        <div class="pf-opt-name">Carro alugado</div>
+        <div class="pf-opt-desc">Aluguel semanal rateado</div>
+      </div>
+    </div>
+    <label class="fl">Seu nome</label>
+    <input class="fi" id="s-nome" placeholder="Ex: Carlos Silva">
+    <div class="g2">
+      <div><label class="fl">Cidade</label><input class="fi" id="s-cidade" placeholder="Ex: São Paulo"></div>
+      <div><label class="fl">Plataformas</label>
+        <select class="fs" id="s-plat">
+          <option>Uber</option><option>Uber + 99</option><option>Uber + InDrive</option>
+          <option>Uber + 99 + InDrive</option><option>99</option><option>InDrive</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn-p" onclick="startApp()">Começar →</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="app-body">
+    <nav class="sidebar">
+      <div class="sb-profile" onclick="nav('perfil')">
+        <div class="sb-name" id="sb-nome">Motorista</div>
+        <span class="sb-badge owner" id="sb-badge">🔑 Carro próprio</span>
+        <div style="font-size:10px;color:var(--text3);margin-top:3px">trocar perfil →</div>
+      </div>
+      <div class="sb-sec">Financeiro</div>
+      <div class="ni active" onclick="nav('dashboard')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard</div>
+      <div class="ni" onclick="nav('ganhos')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Ganhos</div>
+      <div class="ni" onclick="nav('regua')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Régua do Dia</div>
+      <div class="ni" onclick="nav('metas')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>Metas</div>
+      <div class="sb-sec">Custos</div>
+      <div class="ni" onclick="nav('custos')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13l-1.6-8M7 13l-2.3 2.3c-.6.6-.18 1.7.7 1.7H17m0 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-10 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>Custos operacionais</div>
+      <div class="ni" onclick="nav('despesas')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Despesas pessoais</div>
+      <div class="ni" onclick="nav('dividas')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>Dívidas &amp; parcelas</div>
+      <div class="sb-sec" id="sb-sec-veiculo">Veículo</div>
+      <div class="ni" id="ni-aluguel" onclick="nav('aluguel')" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>Aluguel semanal</div>
+      <div class="ni" id="ni-manut" onclick="nav('manutencao')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Manutenção</div>
+      <div class="ni" id="ni-veiculo" onclick="nav('veiculo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 17H3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v9a2 2 0 0 1-2 2h-2M14 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg>Veículo &amp; depreciação</div>
+      <div class="sb-sec">Fiscal</div>
+      <div class="ni" onclick="nav('mei')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>MEI &amp; impostos</div>
+      <div class="ni" onclick="nav('relatorio')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Relatório</div>
+      <div class="sb-sec">Conta</div>
+      <div class="ni" onclick="nav('perfil')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Meu perfil</div>
+      <div class="sb-foot"><div id="sb-foot"></div><div style="margin-top:2px">v1.0 · Rota Livre</div></div>
+    </nav>
+
+    <main id="main">
+
+      <!-- DASHBOARD -->
+      <div class="page active" id="page-dashboard">
+        <div class="ph"><div class="ph-title">Dashboard</div><div class="ph-sub" id="dash-sub">Visão geral do mês</div></div>
+        <div class="kpi-grid" id="dash-kpis"></div>
+        <div id="dash-alertas"></div>
+        <div class="g2">
+          <div class="card"><div class="ct">Ganhos × Custos (6 meses)</div><div class="chart-wrap"><canvas id="ch-ganhos"></canvas></div></div>
+          <div class="card"><div class="ct">Distribuição de custos</div><div class="chart-wrap"><canvas id="ch-dist"></canvas></div></div>
+        </div>
+        <div class="card"><div class="ct">Balanço completo</div><div id="dash-balanco"></div></div>
+      </div>
+
+      <!-- GANHOS -->
+      <div class="page" id="page-ganhos">
+        <div class="ph"><div class="ph-title">Ganhos</div><div class="ph-sub">Registre suas corridas e rendimentos</div></div>
+        <div class="card">
+          <div class="ct">Registrar ganho</div>
+          <div class="g3">
+            <div class="fg"><label class="fl">Data</label><input class="fi" type="date" id="g-data"></div>
+            <div class="fg"><label class="fl">Plataforma</label><select class="fs" id="g-plat"><option>Uber</option><option>99</option><option>InDrive</option><option>Particular</option></select></div>
+            <div class="fg"><label class="fl">Turno</label><select class="fs" id="g-turno"><option>Manhã</option><option>Tarde</option><option>Noite</option><option>Madrugada</option><option>Dia todo</option></select></div>
+          </div>
+          <div class="g3">
+            <div class="fg"><label class="fl">Valor líquido (R$)</label><input class="fi" type="number" id="g-valor" placeholder="0,00" step="0.01"></div>
+            <div class="fg"><label class="fl">Gorjetas (R$)</label><input class="fi" type="number" id="g-gort" placeholder="0,00" step="0.01"></div>
+            <div class="fg"><label class="fl">Corridas</label><input class="fi" type="number" id="g-corr" placeholder="0"></div>
+          </div>
+          <div class="g3">
+            <div class="fg"><label class="fl">Km rodados</label><input class="fi" type="number" id="g-km" placeholder="0" step="0.1"></div>
+            <div class="fg"><label class="fl">Horas trabalhadas</label><input class="fi" type="number" id="g-h" placeholder="0" step="0.5"></div>
+          </div>
+          <button class="btn btn-am" onclick="addGanho()">+ Registrar ganho</button>
+        </div>
+        <div class="card"><div class="ct">Histórico do mês</div><div class="tw"><table id="tb-g"><thead><tr><th>Data</th><th>Plataforma</th><th>Turno</th><th>Valor</th><th>Gorjeta</th><th>Corridas</th><th>Km</th><th>Horas</th><th></th></tr></thead><tbody></tbody></table></div></div>
+      </div>
+
+      <!-- RÉGUA DO DIA -->
+      <div class="page" id="page-regua">
+        <div class="ph"><div class="ph-title">🎯 Régua do Dia</div><div class="ph-sub">Quanto você precisa ganhar hoje para fechar o mês no verde</div></div>
+        <div class="g2">
+          <div class="card">
+            <div class="ct">Configuração da meta</div>
+            <div class="fg"><label class="fl">Salário líquido desejado (R$)</label><input class="fi" type="number" id="r-sal" placeholder="3000"></div>
+            <div class="g2">
+              <div class="fg"><label class="fl">Dias trabalhados/mês</label><input class="fi" type="number" id="r-dias" placeholder="22"></div>
+              <div class="fg"><label class="fl">Reserva emergência (%)</label><input class="fi" type="number" id="r-res" placeholder="10"></div>
+            </div>
+            <div class="g2">
+              <div class="fg"><label class="fl">Taxa da plataforma (%)</label><input class="fi" type="number" id="r-taxa" placeholder="22"></div>
+              <div class="fg"><label class="fl">DAS MEI (R$)</label><input class="fi" type="number" id="r-das" placeholder="75.90"></div>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;margin:.5rem 0 .75rem;font-size:13px;cursor:pointer"><input type="checkbox" id="r-desp" checked> Incluir despesas pessoais fixas</label>
+            <button class="btn btn-am" onclick="salvarRegua()">💾 Salvar e calcular</button>
+          </div>
+          <div class="card"><div class="ct">Conta aberta do mês</div><div id="regua-conta"></div></div>
+        </div>
+        <div class="card"><div class="ct">Status de hoje</div><div id="regua-hoje"></div></div>
+        <div class="card"><div class="ct">📅 Semana atual</div><div id="regua-semana"></div></div>
+      </div>
+
+      <!-- METAS -->
+      <div class="page" id="page-metas">
+        <div class="ph"><div class="ph-title">🏆 Metas</div><div class="ph-sub">Acompanhe metas diárias, semanais e mensais</div></div>
+        <div class="card">
+          <div class="ct">Definir metas — <span id="metas-mes"></span></div>
+          <div class="g3">
+            <div class="fg"><label class="fl">Meta bruto/mês (R$)</label><input class="fi" type="number" id="m-bruto" placeholder="6000"></div>
+            <div class="fg"><label class="fl">Meta líquido/mês (R$)</label><input class="fi" type="number" id="m-liq" placeholder="3500"></div>
+            <div class="fg"><label class="fl">Meta semanal (R$)</label><input class="fi" type="number" id="m-sem" placeholder="900"></div>
+          </div>
+          <div class="g3">
+            <div class="fg"><label class="fl">Meta diária (R$)</label><input class="fi" type="number" id="m-dia" placeholder="180"></div>
+            <div class="fg"><label class="fl">Meta Km/mês</label><input class="fi" type="number" id="m-km" placeholder="3000"></div>
+            <div class="fg"><label class="fl">Meta corridas/mês</label><input class="fi" type="number" id="m-cor" placeholder="400"></div>
+          </div>
+          <div class="g2">
+            <div class="fg"><label class="fl">Meta horas/mês</label><input class="fi" type="number" id="m-h" placeholder="200"></div>
+            <div class="fg"><label class="fl">Meta economia/mês (R$)</label><input class="fi" type="number" id="m-eco" placeholder="500"></div>
+          </div>
+          <button class="btn btn-am" onclick="salvarMetas()">💾 Salvar metas</button>
+        </div>
+        <div class="card"><div class="ct">📅 Semana atual</div><div class="week-grid" id="week-grid"></div><div id="sem-resumo"></div></div>
+        <div class="g2">
+          <div class="card"><div class="ct">Progresso do mês</div><div id="metas-prog"></div></div>
+          <div class="card"><div class="ct">Últimas 4 semanas</div><div id="sem-comp"></div></div>
+        </div>
+      </div>
+
+      <!-- CUSTOS OPERACIONAIS -->
+      <div class="page" id="page-custos">
+        <div class="ph"><div class="ph-title">Custos Operacionais</div><div class="ph-sub">Combustível, lavagem, pedágio e outros custos do trabalho</div></div>
+        <div class="card">
+          <div class="ct">Registrar custo</div>
+          <div class="g3">
+            <div class="fg"><label class="fl">Data</label><input class="fi" type="date" id="c-data"></div>
+            <div class="fg"><label class="fl">Categoria</label><select class="fs" id="c-cat"><option>Combustível</option><option>Lavagem</option><option>Pedágio</option><option>Estacionamento</option><option>Multa</option><option>Outros</option></select></div>
+            <div class="fg"><label class="fl">Descrição</label><input class="fi" id="c-desc" placeholder="Opcional"></div>
+          </div>
+          <div class="g2">
+            <div class="fg"><label class="fl">Valor (R$)</label><input class="fi" type="number" id="c-val" placeholder="0,00" step="0.01"></div>
+            <div class="fg"><label class="fl">Litros (combustível)</label><input class="fi" type="number" id="c-lit" placeholder="0" step="0.1"></div>
+          </div>
+          <button class="btn btn-am" onclick="addCusto()">+ Registrar</button>
+        </div>
+        <div class="card"><div class="ct">Histórico do mês</div><div class="tw"><table id="tb-c"><thead><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th>Valor</th><th>Litros</th><th></th></tr></thead><tbody></tbody></table></div></div>
+      </div>
+
+      <!-- DESPESAS PESSOAIS -->
+      <div class="page" id="page-despesas">
+        <div class="ph"><div class="ph-title">🏠 Despesas Pessoais</div><div class="ph-sub">Tudo que você gasta para viver — separado dos custos do trabalho</div></div>
+        <div class="g2">
+          <div class="card">
+            <div class="ct">Adicionar despesa</div>
+            <div class="fg"><label class="fl">Categoria</label><select class="fs" id="dp-cat" onchange="updSubcat()"><option>Moradia</option><option>Utilidades</option><option>Alimentação</option><option>Saúde</option><option>Educação</option><option>Lazer</option><option>Transporte pessoal</option><option>Outros</option></select></div>
+            <div class="fg"><label class="fl">Subcategoria</label><select class="fs" id="dp-sub"></select></div>
+            <div class="fg"><label class="fl">Descrição (opcional)</label><input class="fi" id="dp-desc" placeholder="Ex: Tim Controle, Condomínio Ed. Sol..."></div>
+            <div class="g2">
+              <div class="fg"><label class="fl">Valor mensal (R$)</label><input class="fi" type="number" id="dp-val" placeholder="0,00" step="0.01"></div>
+              <div class="fg"><label class="fl">Dia do vencimento</label><input class="fi" type="number" id="dp-venc" placeholder="10" min="1" max="31"></div>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;margin-bottom:.75rem;font-size:13px;cursor:pointer"><input type="checkbox" id="dp-rec" checked> Despesa recorrente (todo mês)</label>
+            <button class="btn btn-am" style="width:100%;justify-content:center" onclick="addDespesa()">+ Adicionar despesa</button>
+          </div>
+          <div class="card"><div class="ct">Resumo mensal</div><div id="dp-resumo"></div></div>
+        </div>
+        <div class="card"><div class="ct">Suas despesas por categoria</div><div id="dp-lista"></div></div>
+      </div>
+
+      <!-- DÍVIDAS -->
+      <div class="page" id="page-dividas">
+        <div class="ph"><div class="ph-title">Dívidas &amp; Parcelas</div><div class="ph-sub">Acompanhe suas dívidas e parcelas mensais</div></div>
+        <div class="card">
+          <div class="ct">Adicionar dívida</div>
+          <div class="g3">
+            <div class="fg"><label class="fl">Descrição</label><input class="fi" id="d-desc" placeholder="Ex: Financiamento do carro"></div>
+            <div class="fg"><label class="fl">Credor</label><input class="fi" id="d-cred" placeholder="Ex: Banco Bradesco"></div>
+            <div class="fg"><label class="fl">Total da dívida (R$)</label><input class="fi" type="number" id="d-tot" placeholder="0,00" step="0.01"></div>
+          </div>
+          <div class="g3">
+            <div class="fg"><label class="fl">Valor da parcela (R$)</label><input class="fi" type="number" id="d-parc" placeholder="0,00" step="0.01"></div>
+            <div class="fg"><label class="fl">Número de parcelas</label><input class="fi" type="number" id="d-np" placeholder="12"></div>
+            <div class="fg"><label class="fl">Dia do vencimento</label><input class="fi" type="number" id="d-venc" placeholder="10" min="1" max="31"></div>
+          </div>
+          <button class="btn btn-am" onclick="addDivida()">+ Adicionar dívida</button>
+        </div>
+        <div id="div-lista"></div>
+      </div>
+
+      <!-- ALUGUEL SEMANAL -->
+      <div class="page" id="page-aluguel">
+        <div class="ph"><div class="ph-title">🤝 Aluguel Semanal</div><div class="ph-sub">Custo diário = aluguel semanal ÷ dias trabalhados na semana</div></div>
+        <div class="card">
+          <div class="ct">Configuração</div>
+          <div class="g2">
+            <div class="fg"><label class="fl">Valor semanal (R$)</label><input class="fi" type="number" id="al-val" placeholder="900"></div>
+            <div class="fg"><label class="fl">Dias trabalhados/semana</label><input class="fi" type="number" id="al-dias" placeholder="6" min="1" max="7"></div>
+          </div>
+          <div class="g2">
+            <div class="fg"><label class="fl">Combustível/dia (R$)</label><input class="fi" type="number" id="al-comb" placeholder="40"></div>
+            <div class="fg"><label class="fl">Outros custos/mês (R$)</label><input class="fi" type="number" id="al-out" placeholder="150"></div>
+          </div>
+          <button class="btn btn-gh" onclick="salvarCfgAluguel()">💾 Salvar configuração</button>
+        </div>
+        <div class="card">
+          <div class="ct">Registrar pagamento semanal</div>
+          <div class="g3">
+            <div class="fg"><label class="fl">Semana (referência)</label><input class="fi" id="al-sem" placeholder="Ex: 10/06 a 16/06"></div>
+            <div class="fg"><label class="fl">Valor pago (R$)</label><input class="fi" type="number" id="al-pago" placeholder="900"></div>
+            <div class="fg"><label class="fl">Dias trabalhados</label><input class="fi" type="number" id="al-dt" placeholder="6" min="1" max="7"></div>
+          </div>
+          <button class="btn btn-am" onclick="addAluguel()">+ Registrar pagamento</button>
+        </div>
+        <div class="card"><div class="ct">Histórico</div><div class="tw"><table id="tb-al"><thead><tr><th>Semana</th><th>Valor</th><th>Dias</th><th>Custo/dia</th><th>Data</th><th></th></tr></thead><tbody></tbody></table></div></div>
+      </div>
+
+      <!-- MANUTENÇÃO -->
+      <div class="page" id="page-manutencao">
+        <div class="ph"><div class="ph-title">🔧 Manutenção</div><div class="ph-sub">Histórico de serviços e próximas revisões</div></div>
+        <div class="card">
+          <div class="ct">Registrar manutenção</div>
+          <div class="g3">
+            <div class="fg"><label class="fl">Data</label><input class="fi" type="date" id="mt-data"></div>
+            <div class="fg"><label class="fl">Tipo</label><select class="fs" id="mt-tipo"><option>Revisão geral</option><option>Troca de óleo</option><option>Pneus</option><option>Freios</option><option>Suspensão</option><option>Elétrica</option><option>Funilaria</option><option>Outros</option></select></div>
+            <div class="fg"><label class="fl">Km atual</label><input class="fi" type="number" id="mt-km" placeholder="50000"></div>
+          </div>
+          <div class="g3">
+            <div class="fg"><label class="fl">Custo (R$)</label><input class="fi" type="number" id="mt-custo" placeholder="0,00" step="0.01"></div>
+            <div class="fg"><label class="fl">Próxima revisão (Km)</label><input class="fi" type="number" id="mt-prox" placeholder="55000"></div>
+            <div class="fg"><label class="fl">Oficina</label><input class="fi" id="mt-of" placeholder="Nome da oficina"></div>
+          </div>
+          <div class="fg"><label class="fl">Descrição do serviço</label><input class="fi" id="mt-desc" placeholder="Descreva o que foi feito"></div>
+          <button class="btn btn-am" onclick="addManut()">+ Registrar</button>
+        </div>
+        <div class="card"><div class="ct">Histórico</div><div class="tw"><table id="tb-mt"><thead><tr><th>Data</th><th>Tipo</th><th>Km</th><th>Custo</th><th>Próx. Km</th><th>Oficina</th><th></th></tr></thead><tbody></tbody></table></div></div>
+      </div>
+
+      <!-- VEÍCULO -->
+      <div class="page" id="page-veiculo">
+        <div class="ph"><div class="ph-title">🚗 Veículo &amp; Depreciação</div><div class="ph-sub">Calcule o custo real do seu veículo por mês</div></div>
+        <div class="card">
+          <div class="ct">Dados do veículo</div>
+          <div class="g3">
+            <div class="fg"><label class="fl">Modelo / nome</label><input class="fi" id="v-nome" placeholder="Ex: HB20 2022"></div>
+            <div class="fg"><label class="fl">Ano</label><input class="fi" type="number" id="v-ano" placeholder="2022"></div>
+            <div class="fg"><label class="fl">Km atual</label><input class="fi" type="number" id="v-kma" placeholder="50000"></div>
+          </div>
+          <div class="g3">
+            <div class="fg"><label class="fl">Valor de compra (R$)</label><input class="fi" type="number" id="v-cmp" placeholder="50000" oninput="calcV()"></div>
+            <div class="fg"><label class="fl">Valor residual est. (R$)</label><input class="fi" type="number" id="v-res" placeholder="30000" oninput="calcV()"></div>
+            <div class="fg"><label class="fl">Km rodados/mês</label><input class="fi" type="number" id="v-kmm" placeholder="3000" oninput="calcV()"></div>
+          </div>
+          <div class="g3">
+            <div class="fg"><label class="fl">IPVA/mês (R$)</label><input class="fi" type="number" id="v-ipva" placeholder="0" oninput="calcV()"></div>
+            <div class="fg"><label class="fl">Seguro/mês (R$)</label><input class="fi" type="number" id="v-seg" placeholder="0" oninput="calcV()"></div>
+            <div class="fg"><label class="fl">Financiamento/mês (R$)</label><input class="fi" type="number" id="v-fin" placeholder="0" oninput="calcV()"></div>
+          </div>
+          <div class="fg"><label class="fl">Combustível/mês (R$)</label><input class="fi" type="number" id="v-comb" placeholder="600" oninput="calcV()"></div>
+          <button class="btn btn-am" onclick="salvarV()">💾 Salvar</button>
+        </div>
+        <div class="card" id="v-res-card" style="display:none"><div class="ct">Custo real do veículo</div><div id="v-calc"></div></div>
+      </div>
+
+      <!-- MEI -->
+      <div class="page" id="page-mei">
+        <div class="ph"><div class="ph-title">MEI &amp; Impostos</div><div class="ph-sub">Controle seu faturamento e o pagamento do DAS</div></div>
+        <div class="card">
+          <div class="ct">Lançar mês</div>
+          <div class="g3">
+            <div class="fg"><label class="fl">Mês</label><input class="fi" type="month" id="mei-mes"></div>
+            <div class="fg"><label class="fl">Faturamento bruto (R$)</label><input class="fi" type="number" id="mei-fat" placeholder="0,00" step="0.01"></div>
+            <div class="fg"><label class="fl">DAS pago (R$)</label><input class="fi" type="number" id="mei-das" placeholder="75.90" step="0.01"></div>
+          </div>
+          <div class="fg"><label class="fl">Retenção plataformas (R$)</label><input class="fi" type="number" id="mei-ret" placeholder="0,00" step="0.01"></div>
+          <button class="btn btn-am" onclick="salvarMei()">💾 Salvar</button>
+        </div>
+        <div class="card"><div class="ct">Histórico MEI</div><div class="tw"><table id="tb-mei"><thead><tr><th>Mês</th><th>Faturamento</th><th>DAS</th><th>Retenção</th><th>Líquido</th></tr></thead><tbody></tbody></table></div></div>
+        <div class="card"><div class="ct">Limite anual MEI</div><div id="mei-lim"></div></div>
+      </div>
+
+      <!-- RELATÓRIO -->
+      <div class="page" id="page-relatorio">
+        <div class="ph"><div class="ph-title">📊 Relatório Mensal</div><div class="ph-sub">Visão completa do seu desempenho financeiro</div></div>
+        <div class="card">
+          <div style="display:flex;gap:10px;margin-bottom:1rem;align-items:center">
+            <input class="fi" type="month" id="rel-mes" style="width:180px">
+            <button class="btn btn-am" onclick="gerarRel()">Gerar relatório</button>
+          </div>
+          <div id="rel-content"></div>
+        </div>
+      </div>
+
+      <!-- PERFIL -->
+      <div class="page" id="page-perfil">
+        <div class="ph"><div class="ph-title">Meu Perfil</div><div class="ph-sub">Dados do motorista e alternância entre perfis</div></div>
+        <div class="card">
+          <div class="ct">Dados do motorista</div>
+          <div class="g3">
+            <div class="fg"><label class="fl">Nome</label><input class="fi" id="pf-nome" placeholder="Seu nome"></div>
+            <div class="fg"><label class="fl">Cidade</label><input class="fi" id="pf-cidade" placeholder="Sua cidade"></div>
+            <div class="fg"><label class="fl">Plataformas</label><select class="fs" id="pf-plat"><option>Uber</option><option>Uber + 99</option><option>Uber + InDrive</option><option>Uber + 99 + InDrive</option><option>99</option><option>InDrive</option></select></div>
+          </div>
+          <button class="btn btn-gh" onclick="salvarMotorista()">💾 Salvar dados</button>
+        </div>
+        <div style="font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px">Perfis de veículo</div>
+        <div class="g2">
+          <div class="card" id="pf-owner" style="border:2px solid transparent;cursor:pointer;transition:.2s" onclick="trocarPerfil('owner')">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.75rem">
+              <div><div style="font-size:18px;margin-bottom:4px">🔑</div><div style="font-size:14px;font-weight:600">Carro próprio</div><div style="font-size:11px;color:var(--text2);margin-top:2px">Depreciação, manutenção, custos fixos</div></div>
+              <span id="pf-badge-owner" class="tag tag-gr" style="display:none">✓ Ativo</span>
+            </div>
+            <div id="pf-stats-owner" style="background:var(--bg3);border-radius:var(--rs);padding:.65rem;font-size:12px;color:var(--text3)">Clique para ativar este perfil</div>
+          </div>
+          <div class="card" id="pf-renter" style="border:2px solid transparent;cursor:pointer;transition:.2s" onclick="trocarPerfil('renter')">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.75rem">
+              <div><div style="font-size:18px;margin-bottom:4px">🤝</div><div style="font-size:14px;font-weight:600">Carro alugado</div><div style="font-size:11px;color:var(--text2);margin-top:2px">Aluguel semanal rateado por dia</div></div>
+              <span id="pf-badge-renter" class="tag tag-am" style="display:none">✓ Ativo</span>
+            </div>
+            <div class="alert alert-i" style="margin-bottom:.65rem;font-size:11px">🗓️ Custo diário = aluguel ÷ dias trabalhados na semana</div>
+            <div id="pf-stats-renter" style="background:var(--bg3);border-radius:var(--rs);padding:.65rem;font-size:12px;color:var(--text3)">Clique para ativar este perfil</div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script>
+// ═══════════════════════════════════════════════════════════════
+// ESTADO E PERSISTÊNCIA
+// ═══════════════════════════════════════════════════════════════
+const SUBCATS = {
+  'Moradia':['Aluguel/Prestação','Condomínio','IPTU','Reforma/Manutenção'],
+  'Utilidades':['Luz','Água','Gás','Internet','Telefone celular','Streaming','TV a cabo','Outros'],
+  'Alimentação':['Supermercado','Açougue','Feira/Hortifruti','Padaria','Refeições fora','Outros'],
+  'Saúde':['Plano de saúde','Medicamentos','Consultas','Exames','Academia','Outros'],
+  'Educação':['Escola dos filhos','Faculdade','Cursos','Material escolar','Outros'],
+  'Lazer':['Passeios','Jogos/Hobbies','Roupas','Outros'],
+  'Transporte pessoal':['Combustível pessoal','Transporte público','App passageiro','Outros'],
+  'Outros':['Presentes','Doações','Pet','Outros']
+};
+
+const DEF_STATE = {
+  nome:'', cidade:'', plataformas:'Uber', perfil:'owner',
+  ganhos:[], custos:[], despesas:[], dividas:[],
+  manutencao:[], pagAluguel:[], meiMeses:[],
+  regua:{sal:3000,dias:22,res:10,taxa:22,das:75.90,inclDesp:true},
+  veiculo:{nome:'',ano:0,kma:0,cmp:0,res:0,kmm:0,ipva:0,seg:0,fin:0,comb:0},
+  cfgAluguel:{val:0,dias:6,comb:0,out:0},
+  metas:{bruto:0,liq:0,sem:0,dia:0,km:0,cor:0,h:0,eco:0}
+};
+
+let S = JSON.parse(JSON.stringify(DEF_STATE));
+let PROFILES = {};
+
+function save() {
+  const cur = S.perfil;
+  PROFILES[cur] = {
+    ganhos:[...S.ganhos], custos:[...S.custos], despesas:[...S.despesas],
+    dividas:[...S.dividas], manutencao:[...S.manutencao],
+    pagAluguel:[...S.pagAluguel], meiMeses:[...S.meiMeses],
+    regua:{...S.regua}, veiculo:{...S.veiculo},
+    cfgAluguel:{...S.cfgAluguel}, metas:{...S.metas}
+  };
+  localStorage.setItem('rl_profiles', JSON.stringify(PROFILES));
+  localStorage.setItem('rl_global', JSON.stringify({
+    nome:S.nome, cidade:S.cidade, plataformas:S.plataformas, perfil:S.perfil
+  }));
+}
+
+function load() {
+  const g = localStorage.getItem('rl_global');
+  const p = localStorage.getItem('rl_profiles');
+  if (!g) return false;
+  const gl = JSON.parse(g);
+  S.nome = gl.nome||''; S.cidade = gl.cidade||'';
+  S.plataformas = gl.plataformas||'Uber'; S.perfil = gl.perfil||'owner';
+  PROFILES = p ? JSON.parse(p) : {};
+  loadProfile(S.perfil);
+  return true;
+}
+
+function loadProfile(tipo) {
+  const p = PROFILES[tipo];
+  if (!p) return;
+  S.ganhos = p.ganhos||[]; S.custos = p.custos||[];
+  S.despesas = p.despesas||[]; S.dividas = p.dividas||[];
+  S.manutencao = p.manutencao||[]; S.pagAluguel = p.pagAluguel||[];
+  S.meiMeses = p.meiMeses||[];
+  if (p.regua) S.regua = {...S.regua, ...p.regua};
+  if (p.veiculo) S.veiculo = {...S.veiculo, ...p.veiculo};
+  if (p.cfgAluguel) S.cfgAluguel = {...S.cfgAluguel, ...p.cfgAluguel};
+  if (p.metas) S.metas = {...S.metas, ...p.metas};
+}
+
+// ═══════════════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════════════
+const fmt  = v => 'R$ ' + (+v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtN = v => (+v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const hoje = () => new Date().toISOString().slice(0,10);
+const mes  = () => new Date().toISOString().slice(0,7);
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.opacity = '1';
+  clearTimeout(t._t); t._t = setTimeout(() => t.style.opacity='0', 2500);
+}
+
+function filtraMes(arr, campo='data', m=mes()) {
+  return arr.filter(x => (x[campo]||'').slice(0,7) === m);
+}
+
+function semanaAtual() {
+  const h = new Date(), dow = h.getDay()||7;
+  const seg = new Date(h); seg.setDate(h.getDate()-dow+1);
+  seg.setHours(0,0,0,0);
+  const dom = new Date(seg); dom.setDate(seg.getDate()+6);
+  dom.setHours(23,59,59,999);
+  return {seg, dom};
+}
+
+function filtraSemana(arr, campo='data') {
+  const {seg,dom} = semanaAtual();
+  return arr.filter(x => { if(!x[campo]) return false; const d=new Date(x[campo]+'T12:00:00'); return d>=seg&&d<=dom; });
+}
+
+function uid() { return Date.now()+'_'+Math.random().toString(36).slice(2,7); }
+
+// ═══════════════════════════════════════════════════════════════
+// NAVEGAÇÃO
+// ═══════════════════════════════════════════════════════════════
+function nav(pg) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.ni').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-'+pg).classList.add('active');
+  const ni = document.querySelector('.ni[onclick="nav(\''+pg+'\')"]');
+  if (ni) ni.classList.add('active');
+  const renders = {
+    dashboard:renderDash, ganhos:renderGanhos, custos:renderCustos,
+    despesas:renderDespesas, dividas:renderDividas, aluguel:renderAluguel,
+    manutencao:renderManut, veiculo:renderVeiculo, mei:renderMei,
+    metas:renderMetas, regua:renderRegua, relatorio:initRel, perfil:renderPerfil
+  };
+  if (renders[pg]) renders[pg]();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SETUP / BOOT
+// ═══════════════════════════════════════════════════════════════
+let setupTipo = 'owner';
+function selTipo(t) {
+  setupTipo = t;
+  document.getElementById('opt-owner').classList.toggle('sel', t==='owner');
+  document.getElementById('opt-renter').classList.toggle('sel', t==='renter');
+}
+
+function startApp() {
+  S.nome = document.getElementById('s-nome').value.trim() || 'Motorista';
+  S.cidade = document.getElementById('s-cidade').value.trim();
+  S.plataformas = document.getElementById('s-plat').value;
+  S.perfil = setupTipo;
+  save();
+  initApp();
+}
+
+function initApp() {
+  document.getElementById('setup').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  document.getElementById('g-data').value = hoje();
+  document.getElementById('c-data').value = hoje();
+  document.getElementById('mt-data').value = hoje();
+  document.getElementById('metas-mes').textContent = mes();
+  document.getElementById('mei-mes').value = mes();
+  document.getElementById('rel-mes').value = mes();
+  updSidebar();
+  updSubcat();
+  nav('dashboard');
+}
+
+function updSidebar() {
+  const isO = S.perfil==='owner';
+  document.getElementById('sb-nome').textContent = S.nome||'Motorista';
+  const badge = document.getElementById('sb-badge');
+  badge.textContent = isO ? '🔑 Carro próprio' : '🤝 Carro alugado';
+  badge.className = 'sb-badge '+(isO?'owner':'renter');
+  document.getElementById('sb-foot').textContent = S.nome+(S.cidade?' · '+S.cidade:'');
+  document.getElementById('ni-aluguel').style.display = isO?'none':'flex';
+  document.getElementById('ni-manut').style.display   = isO?'flex':'none';
+  document.getElementById('ni-veiculo').style.display = isO?'flex':'none';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DASHBOARD
+// ═══════════════════════════════════════════════════════════════
+let chG=null, chD=null;
+function renderDash() {
+  const gM = filtraMes(S.ganhos), cM = filtraMes(S.custos);
+  const dpA = S.despesas.filter(d=>d.ativa);
+  const divA = S.dividas.filter(d=>d.pagas<d.np);
+  const ganho  = gM.reduce((a,g)=>a+g.val+g.gort,0);
+  const custo  = cM.reduce((a,c)=>a+c.val,0);
+  const desp   = dpA.reduce((a,d)=>a+d.val,0);
+  const parcel = divA.reduce((a,d)=>a+d.parc,0);
+  const liq    = ganho-custo-desp-parcel;
+  const km     = gM.reduce((a,g)=>a+g.km,0);
+  const corr   = gM.reduce((a,g)=>a+g.corr,0);
+  const horas  = gM.reduce((a,g)=>a+g.h,0);
+
+  document.getElementById('dash-sub').textContent = S.nome+' · '+S.plataformas+' · '+mes();
+  document.getElementById('dash-kpis').innerHTML = `
+    <div class="kpi gr"><div class="kpi-l">Ganho bruto</div><div class="kpi-v">${fmt(ganho)}</div><div class="kpi-s">${corr} corridas · ${horas.toFixed(1)}h</div></div>
+    <div class="kpi ${liq>=0?'am':'rd'}"><div class="kpi-l">Saldo líquido</div><div class="kpi-v">${fmt(liq)}</div><div class="kpi-s">após todos os custos</div></div>
+    <div class="kpi bl"><div class="kpi-l">Km rodados</div><div class="kpi-v">${km.toFixed(0)}</div><div class="kpi-s">${km>0?fmt((ganho-custo)/km)+'/km':'—'}</div></div>
+    <div class="kpi am"><div class="kpi-l">Custos totais</div><div class="kpi-v">${fmt(custo+desp+parcel)}</div><div class="kpi-s">op. + pessoais + parcelas</div></div>
+  `;
+
+  const al = [];
+  if (liq<0) al.push({c:'alert-r',m:'🔴 Saldo negativo! Custos estão superando os ganhos.'});
+  if (desp>ganho*.5) al.push({c:'alert-w',m:'⚠️ Despesas pessoais estão acima de 50% dos ganhos.'});
+  if (parcel>0) al.push({c:'alert-i',m:'💳 Parcelas de dívidas este mês: '+fmt(parcel)});
+  if (ganho===0) al.push({c:'alert-i',m:'📋 Nenhum ganho registrado. Comece registrando suas corridas.'});
+  document.getElementById('dash-alertas').innerHTML = al.map(a=>`<div class="alert ${a.c}">${a.m}</div>`).join('');
+
+  document.getElementById('dash-balanco').innerHTML = `
+    <div class="g2">
+      <div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:.5rem;text-transform:uppercase;letter-spacing:.05em">Entradas</div>
+        ${lRow('Ganhos no aplicativo',ganho,'var(--green)')}
+      </div>
+      <div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:.5rem;text-transform:uppercase;letter-spacing:.05em">Saídas</div>
+        ${lRow('Custos operacionais',custo,'var(--red)')}
+        ${lRow('Despesas pessoais',desp,'var(--red)')}
+        ${lRow('Parcelas de dívidas',parcel,'var(--red)')}
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <span style="font-weight:600">Saldo final</span>
+      <span style="font-size:18px;font-weight:700;color:${liq>=0?'var(--green)':'var(--red)'}">${fmt(liq)}</span>
+    </div>`;
+
+  buildChartGanhos();
+  buildChartDist(cM, dpA);
+}
+
+function lRow(l,v,c) {
+  return `<div style="display:flex;justify-content:space-between;padding:.3rem 0;border-bottom:1px solid var(--border);font-size:13px">
+    <span style="color:var(--text2)">${l}</span><span style="font-weight:600;color:${c}">${fmt(v)}</span></div>`;
+}
+
+function buildChartGanhos() {
+  const ctx = document.getElementById('ch-ganhos'); if(!ctx) return;
+  const ms = []; for(let i=5;i>=0;i--){const d=new Date();d.setMonth(d.getMonth()-i);ms.push(d.toISOString().slice(0,7));}
+  const gs = ms.map(m=>filtraMes(S.ganhos,undefined,m).reduce((a,g)=>a+g.val+g.gort,0));
+  const cs = ms.map(m=>filtraMes(S.custos,undefined,m).reduce((a,c)=>a+c.val,0));
+  const lb = ms.map(m=>{const d=new Date(m+'-01');return d.toLocaleString('pt-BR',{month:'short'});});
+  if(chG) chG.destroy();
+  chG = new Chart(ctx,{type:'bar',data:{labels:lb,datasets:[
+    {label:'Ganhos',data:gs,backgroundColor:'rgba(34,197,94,.6)',borderRadius:4},
+    {label:'Custos',data:cs,backgroundColor:'rgba(239,68,68,.4)',borderRadius:4}
+  ]},options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#8b90a0',font:{size:11}}}},
+    scales:{x:{ticks:{color:'#555c70'},grid:{color:'rgba(255,255,255,.04)'}},
+            y:{ticks:{color:'#555c70',callback:v=>'R$'+v},grid:{color:'rgba(255,255,255,.04)'}}}}});
+}
+
+function buildChartDist(cM, dpA) {
+  const ctx = document.getElementById('ch-dist'); if(!ctx) return;
+  const cats = {};
+  cM.forEach(c=>{cats[c.cat]=(cats[c.cat]||0)+c.val;});
+  dpA.forEach(d=>{const k='🏠 '+d.cat;cats[k]=(cats[k]||0)+d.val;});
+  const labels=Object.keys(cats), data=Object.values(cats);
+  if(!labels.length) return;
+  const cols=['#f5a623','#ef4444','#3b82f6','#22c55e','#a855f7','#14b8a6','#f59e0b','#ec4899'];
+  if(chD) chD.destroy();
+  chD = new Chart(ctx,{type:'doughnut',data:{labels,datasets:[{data,backgroundColor:cols.slice(0,labels.length),borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:'#8b90a0',font:{size:11},boxWidth:12}}}}});
+}
+
+// ═══════════════════════════════════════════════════════════════
+// GANHOS
+// ═══════════════════════════════════════════════════════════════
+function addGanho() {
+  const val = +document.getElementById('g-valor').value;
+  if (!val) { toast('⚠️ Informe o valor do ganho.'); return; }
+  S.ganhos.push({
+    id:uid(), data:document.getElementById('g-data').value||hoje(),
+    plat:document.getElementById('g-plat').value,
+    turno:document.getElementById('g-turno').value,
+    val, gort:+document.getElementById('g-gort').value||0,
+    corr:+document.getElementById('g-corr').value||0,
+    km:+document.getElementById('g-km').value||0,
+    h:+document.getElementById('g-h').value||0
+  });
+  save(); renderGanhos();
+  toast('✅ Ganho registrado!');
+  ['g-valor','g-gort','g-corr','g-km','g-h'].forEach(id=>document.getElementById(id).value='');
+}
+
+function renderGanhos() {
+  const rows = filtraMes(S.ganhos);
+  const tb = document.querySelector('#tb-g tbody');
+  tb.innerHTML = rows.length ? rows.map(g=>`<tr>
+    <td>${g.data}</td><td>${g.plat}</td><td>${g.turno}</td>
+    <td style="color:var(--green);font-weight:600">${fmt(g.val)}</td>
+    <td>${fmt(g.gort)}</td><td>${g.corr}</td><td>${g.km}km</td><td>${g.h}h</td>
+    <td><button class="btn btn-rd" onclick="remGanho('${g.id}')">✕</button></td>
+  </tr>`).join('') : '<tr><td colspan="9" class="empty">Nenhum ganho registrado neste mês.</td></tr>';
+}
+
+function remGanho(id) { S.ganhos=S.ganhos.filter(x=>x.id!==id); save(); renderGanhos(); toast('🗑️ Removido'); }
+
+// ═══════════════════════════════════════════════════════════════
+// CUSTOS OPERACIONAIS
+// ═══════════════════════════════════════════════════════════════
+function addCusto() {
+  const val = +document.getElementById('c-val').value;
+  if (!val) { toast('⚠️ Informe o valor.'); return; }
+  S.custos.push({
+    id:uid(), data:document.getElementById('c-data').value||hoje(),
+    cat:document.getElementById('c-cat').value,
+    desc:document.getElementById('c-desc').value,
+    val, lit:+document.getElementById('c-lit').value||0
+  });
+  save(); renderCustos(); toast('✅ Custo registrado!');
+  ['c-val','c-lit','c-desc'].forEach(id=>document.getElementById(id).value='');
+}
+
+function renderCustos() {
+  const rows = filtraMes(S.custos);
+  const tb = document.querySelector('#tb-c tbody');
+  tb.innerHTML = rows.length ? rows.map(c=>`<tr>
+    <td>${c.data}</td><td>${c.cat}</td><td>${c.desc||'—'}</td>
+    <td style="color:var(--red);font-weight:600">${fmt(c.val)}</td>
+    <td>${c.lit||'—'}</td>
+    <td><button class="btn btn-rd" onclick="remCusto('${c.id}')">✕</button></td>
+  </tr>`).join('') : '<tr><td colspan="6" class="empty">Nenhum custo registrado neste mês.</td></tr>';
+}
+
+function remCusto(id) { S.custos=S.custos.filter(x=>x.id!==id); save(); renderCustos(); toast('🗑️ Removido'); }
+
+// ═══════════════════════════════════════════════════════════════
+// DESPESAS PESSOAIS
+// ═══════════════════════════════════════════════════════════════
+function updSubcat() {
+  const cat = document.getElementById('dp-cat').value;
+  const sel = document.getElementById('dp-sub');
+  sel.innerHTML = (SUBCATS[cat]||['Outros']).map(s=>`<option>${s}</option>`).join('');
+}
+
+function addDespesa() {
+  const val = +document.getElementById('dp-val').value;
+  if (!val) { toast('⚠️ Informe o valor.'); return; }
+  S.despesas.push({
+    id:uid(),
+    cat:document.getElementById('dp-cat').value,
+    sub:document.getElementById('dp-sub').value,
+    desc:document.getElementById('dp-desc').value,
+    val, venc:+document.getElementById('dp-venc').value||1,
+    rec:document.getElementById('dp-rec').checked, ativa:true
+  });
+  save(); renderDespesas(); toast('✅ Despesa adicionada!');
+  ['dp-val','dp-desc','dp-venc'].forEach(id=>document.getElementById(id).value='');
+}
+
+function renderDespesas() {
+  const ativas = S.despesas.filter(d=>d.ativa);
+  const total = ativas.reduce((a,d)=>a+d.val,0);
+  const porCat = {};
+  ativas.forEach(d=>{ porCat[d.cat]=(porCat[d.cat]||0)+d.val; });
+
+  const resumo = document.getElementById('dp-resumo');
+  resumo.innerHTML = `<div style="font-size:26px;font-weight:700;color:var(--amber);margin-bottom:.6rem">${fmt(total)}<span style="font-size:13px;color:var(--text3);margin-left:6px">/ mês</span></div>
+    ${Object.entries(porCat).map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:.28rem 0;border-bottom:1px solid var(--border);font-size:13px">
+      <span style="color:var(--text2)">${catEmoji(k)} ${k}</span><span style="color:var(--amber);font-weight:600">${fmt(v)}</span></div>`).join('')}
+    <div style="display:flex;justify-content:space-between;padding:.4rem 0;font-weight:600;margin-top:.2rem">
+      <span>Total mensal</span><span style="color:var(--amber)">${fmt(total)}</span></div>`;
+
+  const lista = document.getElementById('dp-lista');
+  if (!ativas.length) { lista.innerHTML='<div class="empty">🏠 Nenhuma despesa cadastrada.<br>Adicione seus gastos fixos mensais.</div>'; return; }
+  const cats = [...new Set(ativas.map(d=>d.cat))];
+  lista.innerHTML = cats.map(cat=>{
+    const items = ativas.filter(d=>d.cat===cat);
+    const tot = items.reduce((a,d)=>a+d.val,0);
+    return `<div class="desp-cat">
+      <div class="desp-cat-hd"><span class="desp-cat-name">${catEmoji(cat)} ${cat}</span><span class="desp-cat-total">${fmt(tot)}/mês</span></div>
+      ${items.map(d=>`<div class="desp-item">
+        <div style="flex:1"><div class="desp-desc">${d.sub||d.cat}${d.desc?' — '+d.desc:''}</div>
+        <div class="desp-sub">Vence dia ${d.venc} · ${d.rec?'Recorrente':'Pontual'}</div></div>
+        <div class="desp-val">${fmt(d.val)}</div>
+        <button class="btn btn-rd" onclick="remDesp('${d.id}')">✕</button>
+      </div>`).join('')}
+    </div>`;
+  }).join('');
+}
+
+function catEmoji(c) {
+  return {'Moradia':'🏠','Utilidades':'⚡','Alimentação':'🛒','Saúde':'💊','Educação':'📚','Lazer':'🎮','Transporte pessoal':'🚌','Outros':'📦'}[c]||'📌';
+}
+function remDesp(id) { S.despesas=S.despesas.filter(x=>x.id!==id); save(); renderDespesas(); toast('🗑️ Removida'); }
+
+// ═══════════════════════════════════════════════════════════════
+// DÍVIDAS
+// ═══════════════════════════════════════════════════════════════
+function addDivida() {
+  const desc=document.getElementById('d-desc').value.trim(), tot=+document.getElementById('d-tot').value;
+  if (!desc||!tot) { toast('⚠️ Preencha descrição e total.'); return; }
+  S.dividas.push({
+    id:uid(), desc, cred:document.getElementById('d-cred').value,
+    tot, parc:+document.getElementById('d-parc').value||tot,
+    np:+document.getElementById('d-np').value||1,
+    pagas:0, venc:+document.getElementById('d-venc').value||10
+  });
+  save(); renderDividas(); toast('✅ Dívida adicionada!');
+  ['d-desc','d-cred','d-tot','d-parc','d-np','d-venc'].forEach(id=>document.getElementById(id).value='');
+}
+
+function renderDividas() {
+  const el = document.getElementById('div-lista');
+  if (!S.dividas.length) { el.innerHTML='<div class="empty">💳 Nenhuma dívida cadastrada.</div>'; return; }
+  el.innerHTML = S.dividas.map(d=>{
+    const pct=d.np>0?Math.round(d.pagas/d.np*100):0, quit=d.pagas>=d.np, rest=d.np-d.pagas;
+    return `<div class="card" style="${quit?'opacity:.5':''}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.75rem">
+        <div><div style="font-size:14px;font-weight:600">${d.desc}</div>
+          <div style="font-size:12px;color:var(--text3)">${d.cred||'—'} · Vence dia ${d.venc}</div></div>
+        <div style="text-align:right">
+          <div style="font-size:16px;font-weight:700;color:var(--amber)">${fmt(d.parc)}<span style="font-size:11px;color:var(--text3)">/parc.</span></div>
+          <div style="font-size:11px;color:var(--text3)">${fmt(d.tot)} total</div></div>
+      </div>
+      <div style="margin-bottom:.5rem">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text3);margin-bottom:3px"><span>${d.pagas}/${d.np} parcelas pagas</span><span>${pct}%</span></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${quit?'var(--green)':'var(--amber)'}"></div></div>
+      </div>
+      <div style="display:flex;gap:.5rem;align-items:center">
+        ${!quit?`<button class="btn btn-gr" onclick="pagarParc('${d.id}')">✓ Pagar parcela</button>
+          <span style="font-size:12px;color:var(--text2)">${rest} restante${rest!==1?'s':''} · ${fmt(rest*d.parc)}</span>`:
+          '<span class="tag tag-gr">✓ Quitada</span>'}
+        <div style="flex:1"></div>
+        <button class="btn btn-rd" onclick="remDiv('${d.id}')">✕</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function pagarParc(id) {
+  const d = S.dividas.find(x=>x.id===id); if(!d) return;
+  d.pagas = Math.min(d.pagas+1, d.np);
+  save(); renderDividas();
+  toast(d.pagas>=d.np ? '🎉 Dívida quitada!' : '✅ Parcela paga!');
+}
+function remDiv(id) { S.dividas=S.dividas.filter(x=>x.id!==id); save(); renderDividas(); toast('🗑️ Removida'); }
+
+// ═══════════════════════════════════════════════════════════════
+// RÉGUA DO DIA
+// ═══════════════════════════════════════════════════════════════
+function renderRegua() {
+  document.getElementById('r-sal').value  = S.regua.sal||3000;
+  document.getElementById('r-dias').value = S.regua.dias||22;
+  document.getElementById('r-res').value  = S.regua.res||10;
+  document.getElementById('r-taxa').value = S.regua.taxa||22;
+  document.getElementById('r-das').value  = S.regua.das||75.90;
+  document.getElementById('r-desp').checked = !!S.regua.inclDesp;
+  calcRegua();
+}
+
+function salvarRegua() {
+  S.regua = {
+    sal:+document.getElementById('r-sal').value||3000,
+    dias:+document.getElementById('r-dias').value||22,
+    res:+document.getElementById('r-res').value||10,
+    taxa:+document.getElementById('r-taxa').value||22,
+    das:+document.getElementById('r-das').value||75.90,
+    inclDesp:document.getElementById('r-desp').checked
+  };
+  save(); calcRegua(); toast('✅ Régua configurada!');
+}
+
+function calcRegua() {
+  const r = S.regua;
+  const sal=r.sal||3000, dias=r.dias||22, resP=r.res||10, taxa=r.taxa||22, das=r.das||75.90;
+  const inclDesp=r.inclDesp!==false;
+  const desp = inclDesp ? S.despesas.filter(d=>d.ativa&&d.rec).reduce((a,d)=>a+d.val,0) : 0;
+  const divM = S.dividas.filter(d=>d.pagas<d.np).reduce((a,d)=>a+d.parc,0);
+
+  let custoV = 0;
+  if (S.perfil==='owner') {
+    const v=S.veiculo;
+    const depr = v.cmp&&v.res&&v.kmm ? (v.cmp-v.res)/100000*v.kmm : 0;
+    custoV = depr+(v.ipva||0)+(v.seg||0)+(v.fin||0)+(v.comb||0);
+  } else {
+    const a=S.cfgAluguel;
+    custoV = (a.val||0)*4.33 + (a.comb||0)*30;
+  }
+
+  const reservaMes = sal*(resP/100);
+  const conta = sal + custoV + das + divM + reservaMes + desp;
+  const bruto = conta / (1 - taxa/100);
+  const metaDia = bruto / dias;
+
+  const gM = filtraMes(S.ganhos);
+  const ganhoM = gM.reduce((a,g)=>a+g.val+g.gort,0);
+  const diasTrab = new Set(gM.map(g=>g.data)).size;
+  const diasRest = Math.max(1, dias-diasTrab);
+  const falta = Math.max(0, bruto-ganhoM);
+  const metaAjust = falta/diasRest;
+  const ganhoHj = S.ganhos.filter(g=>g.data===hoje()).reduce((a,g)=>a+g.val+g.gort,0);
+  const pct = metaDia>0 ? Math.min(100,(ganhoHj/metaDia)*100) : 0;
+  const cor = pct>=100?'var(--green)':pct>=70?'var(--amber)':'var(--red)';
+  const status = pct>=100?'Meta atingida! 🎉':pct>=70?'No caminho certo 💪':'Precisa acelerar 🚗';
+
+  const rLinha = (l,v,bold=false,c='') =>
+    `<div style="display:flex;justify-content:space-between;padding:.28rem 0;border-bottom:1px solid var(--border)">
+      <span style="font-size:13px;color:var(--text2);${bold?'font-weight:600':''}">${l}</span>
+      <span style="font-size:13px;font-weight:${bold?700:500};color:${c||'var(--text)'}">${fmt(v)}</span></div>`;
+
+  document.getElementById('regua-conta').innerHTML =
+    rLinha('Salário líquido desejado', sal) +
+    rLinha('Custos do veículo/mês', custoV) +
+    (inclDesp ? rLinha('Despesas pessoais fixas', desp) : '') +
+    rLinha('Parcelas de dívidas', divM) +
+    rLinha('Reserva de emergência', reservaMes) +
+    rLinha('DAS MEI', das) +
+    '<div class="divider"></div>' +
+    rLinha('Total necessário/mês', conta, true) +
+    rLinha('Bruto necessário (taxa '+taxa+'%)', bruto, true, 'var(--amber)') +
+    `<div style="background:var(--bg3);border-radius:var(--rs);padding:.75rem;text-align:center;margin-top:.75rem">
+      <div style="font-size:11px;color:var(--text3);margin-bottom:4px">META DIÁRIA BASE</div>
+      <div style="font-size:28px;font-weight:700;color:var(--amber)">${fmt(metaDia)}</div>
+      <div style="font-size:12px;color:var(--text2)">para ${dias} dias de trabalho/mês</div>
+    </div>`;
+
+  document.getElementById('regua-hoje').innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:.75rem">
+      <div style="width:12px;height:12px;border-radius:50%;background:${cor};box-shadow:0 0 8px ${cor}"></div>
+      <span style="font-size:13px;font-weight:600;color:${cor}">${status}</span>
+    </div>
+    <div class="progress-bar" style="height:10px;margin-bottom:.75rem">
+      <div class="progress-fill" style="width:${pct}%;background:${cor}"></div>
+    </div>
+    <div class="g3">
+      <div style="background:var(--bg3);border-radius:var(--rs);padding:.65rem">
+        <div style="font-size:10px;color:var(--text3);margin-bottom:3px">Ganho hoje</div>
+        <div style="font-size:16px;font-weight:600;color:var(--green)">${fmt(ganhoHj)}</div>
+      </div>
+      <div style="background:var(--bg3);border-radius:var(--rs);padding:.65rem">
+        <div style="font-size:10px;color:var(--text3);margin-bottom:3px">Meta base/dia</div>
+        <div style="font-size:16px;font-weight:600;color:var(--amber)">${fmt(metaDia)}</div>
+      </div>
+      <div style="background:var(--bg3);border-radius:var(--rs);padding:.65rem">
+        <div style="font-size:10px;color:var(--text3);margin-bottom:3px">Meta ajustada</div>
+        <div style="font-size:16px;font-weight:600;color:var(--amber)">${fmt(metaAjust)}</div>
+      </div>
+      <div style="background:var(--bg3);border-radius:var(--rs);padding:.65rem">
+        <div style="font-size:10px;color:var(--text3);margin-bottom:3px">Ganho no mês</div>
+        <div style="font-size:16px;font-weight:600;color:var(--blue)">${fmt(ganhoM)}</div>
+      </div>
+      <div style="background:var(--bg3);border-radius:var(--rs);padding:.65rem">
+        <div style="font-size:10px;color:var(--text3);margin-bottom:3px">Dias trabalhados</div>
+        <div style="font-size:16px;font-weight:600">${diasTrab} de ${dias}</div>
+      </div>
+      <div style="background:var(--bg3);border-radius:var(--rs);padding:.65rem">
+        <div style="font-size:10px;color:var(--text3);margin-bottom:3px">Dias restantes</div>
+        <div style="font-size:16px;font-weight:600">${diasRest}</div>
+      </div>
+    </div>`;
+
+  const {seg} = semanaAtual();
+  const nomes = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+  const semHtml = nomes.map((n,i)=>{
+    const d=new Date(seg); d.setDate(seg.getDate()+i);
+    const ds=d.toISOString().slice(0,10);
+    const g=S.ganhos.filter(x=>x.data===ds).reduce((a,x)=>a+x.val+x.gort,0);
+    const ok=g>=metaDia, isHj=ds===hoje(), passado=ds<hoje();
+    return `<div style="background:var(--bg3);border-radius:var(--rs);padding:.5rem .25rem;text-align:center;border:1px solid ${isHj?'var(--amber)':ok&&passado?'var(--green)':'var(--border)'}">
+      <div style="font-size:10px;color:var(--text3);margin-bottom:3px">${n}</div>
+      <div style="font-size:11px;font-weight:600;color:${g>0?(ok?'var(--green)':'var(--amber)'):'var(--text3)'}">${g>0?fmt(g):'—'}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('regua-semana').innerHTML = `<div class="week-grid">${semHtml}</div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// METAS
+// ═══════════════════════════════════════════════════════════════
+function salvarMetas() {
+  S.metas = {
+    bruto:+document.getElementById('m-bruto').value||0,
+    liq:+document.getElementById('m-liq').value||0,
+    sem:+document.getElementById('m-sem').value||0,
+    dia:+document.getElementById('m-dia').value||0,
+    km:+document.getElementById('m-km').value||0,
+    cor:+document.getElementById('m-cor').value||0,
+    h:+document.getElementById('m-h').value||0,
+    eco:+document.getElementById('m-eco').value||0
+  };
+  save(); toast('✅ Metas salvas!'); renderMetas();
+}
+
+function renderMetas() {
+  const mt = S.metas;
+  ['bruto','liq','sem','dia','km','cor','h','eco'].forEach(k=>{
+    const el=document.getElementById('m-'+k); if(el&&mt[k]) el.value=mt[k];
+  });
+
+  const gM=filtraMes(S.ganhos), cM=filtraMes(S.custos);
+  const dpA=S.despesas.filter(d=>d.ativa);
+  const gSem=filtraSemana(S.ganhos);
+  const ganhoM=gM.reduce((a,g)=>a+g.val+g.gort,0);
+  const custoM=cM.reduce((a,c)=>a+c.val,0);
+  const despM=dpA.reduce((a,d)=>a+d.val,0);
+  const liqM=ganhoM-custoM-despM;
+  const kmM=gM.reduce((a,g)=>a+g.km,0);
+  const corrM=gM.reduce((a,g)=>a+g.corr,0);
+  const horasM=gM.reduce((a,g)=>a+g.h,0);
+  const ganhoSem=gSem.reduce((a,g)=>a+g.val+g.gort,0);
+
+  // Semana atual
+  const {seg}=semanaAtual();
+  const nomes=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+  document.getElementById('week-grid').innerHTML = nomes.map((n,i)=>{
+    const d=new Date(seg); d.setDate(seg.getDate()+i);
+    const ds=d.toISOString().slice(0,10);
+    const g=S.ganhos.filter(x=>x.data===ds).reduce((a,x)=>a+x.val+x.gort,0);
+    const ok=mt.dia>0&&g>=mt.dia, isHj=ds===hoje(), passado=ds<hoje();
+    return `<div class="wd ${isHj?'today':ok&&passado?'ok':''}">
+      <div class="wd-name">${n}</div>
+      <div class="wd-val" style="color:${g>0?(ok?'var(--green)':'var(--amber)'):'var(--text3)'}">${g>0?fmt(g):'—'}</div>
+      ${ok&&passado?'<div style="font-size:9px;color:var(--green)">✓</div>':''}
+    </div>`;
+  }).join('');
+
+  const pctSem=mt.sem>0?Math.min(100,(ganhoSem/mt.sem)*100):0;
+  document.getElementById('sem-resumo').innerHTML = `
+    <div style="display:flex;justify-content:space-between;margin-bottom:5px">
+      <span style="font-size:13px;color:var(--text2)">Ganho esta semana</span>
+      <span style="font-weight:600;color:var(--green)">${fmt(ganhoSem)}</span>
+    </div>
+    ${mt.sem>0?`<div style="display:flex;justify-content:space-between;margin-bottom:5px;font-size:13px">
+      <span style="color:var(--text2)">Meta semanal</span><span style="font-weight:600;color:var(--amber)">${fmt(mt.sem)}</span></div>
+    <div class="progress-bar"><div class="progress-fill" style="width:${pctSem}%;background:${pctSem>=100?'var(--green)':'var(--amber)'}"></div></div>
+    <div style="font-size:11px;color:var(--text3);text-align:right;margin-top:2px">${pctSem.toFixed(0)}% da meta</div>`:''}`;
+
+  // Progresso mensal
+  const prog = (l,a,b,c) => {
+    if (!b) return '';
+    const pct=Math.min(100,(a/b)*100);
+    return `<div style="margin-bottom:.65rem">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px">
+        <span style="color:var(--text2)">${l}</span>
+        <span style="color:var(--${c});font-weight:600">${fmtN(a)} / ${fmtN(b)} (${pct.toFixed(0)}%)</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:var(--${c})"></div></div>
+    </div>`;
+  };
+  document.getElementById('metas-prog').innerHTML =
+    prog('Ganho bruto',ganhoM,mt.bruto,'green')+
+    prog('Ganho líquido',liqM,mt.liq,'amber')+
+    prog('Km rodados',kmM,mt.km,'blue')+
+    prog('Corridas',corrM,mt.cor,'purple')+
+    prog('Horas trabalhadas',horasM,mt.h,'teal') || '<div class="empty">Configure metas acima para ver o progresso.</div>';
+
+  // Comparativo semanas
+  const sems=[];
+  for(let i=3;i>=0;i--){
+    const s=new Date(seg); s.setDate(s.getDate()-i*7);
+    const e=new Date(s); e.setDate(s.getDate()+6);
+    const gv=S.ganhos.filter(g=>{const d=new Date(g.data+'T12:00:00');return d>=s&&d<=e;}).reduce((a,g)=>a+g.val+g.gort,0);
+    sems.push({l:i===0?'Esta semana':'Há '+(i===1?'1 semana':i+' semanas'),v:gv});
+  }
+  const maxS=Math.max(...sems.map(s=>s.v),1);
+  document.getElementById('sem-comp').innerHTML = sems.map(s=>`
+    <div style="margin-bottom:.6rem">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px">
+        <span style="color:var(--text2)">${s.l}</span>
+        <span style="color:var(--amber);font-weight:600">${fmt(s.v)}</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${(s.v/maxS*100).toFixed(0)}%;background:var(--amber)"></div></div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ALUGUEL SEMANAL
+// ═══════════════════════════════════════════════════════════════
+function salvarCfgAluguel() {
+  S.cfgAluguel = {
+    val:+document.getElementById('al-val').value||0,
+    dias:+document.getElementById('al-dias').value||6,
+    comb:+document.getElementById('al-comb').value||0,
+    out:+document.getElementById('al-out').value||0
+  };
+  save(); toast('✅ Configuração salva!');
+}
+
+function addAluguel() {
+  const sem=document.getElementById('al-sem').value.trim(), val=+document.getElementById('al-pago').value;
+  if(!sem||!val){toast('⚠️ Preencha semana e valor.');return;}
+  S.pagAluguel.push({id:uid(),sem,val,dias:+document.getElementById('al-dt').value||6,data:hoje()});
+  save(); renderAluguel(); toast('✅ Pagamento registrado!');
+  ['al-sem','al-pago'].forEach(id=>document.getElementById(id).value='');
+}
+
+function renderAluguel() {
+  const a=S.cfgAluguel;
+  if(a.val){
+    document.getElementById('al-val').value=a.val; document.getElementById('al-dias').value=a.dias;
+    document.getElementById('al-comb').value=a.comb; document.getElementById('al-out').value=a.out;
+  }
+  const tb=document.querySelector('#tb-al tbody');
+  tb.innerHTML=S.pagAluguel.length?S.pagAluguel.map(p=>{
+    const cd=p.dias>0?p.val/p.dias:0;
+    return `<tr><td>${p.sem}</td><td style="color:var(--red);font-weight:600">${fmt(p.val)}</td>
+      <td>${p.dias} dias</td><td>${fmt(cd)}/dia</td><td>${p.data}</td>
+      <td><button class="btn btn-rd" onclick="remAlug('${p.id}')">✕</button></td></tr>`;
+  }).join(''):'<tr><td colspan="6" class="empty">Nenhum pagamento registrado.</td></tr>';
+}
+
+function remAlug(id){S.pagAluguel=S.pagAluguel.filter(x=>x.id!==id);save();renderAluguel();toast('🗑️ Removido');}
+
+// ═══════════════════════════════════════════════════════════════
+// MANUTENÇÃO
+// ═══════════════════════════════════════════════════════════════
+function addManut() {
+  const custo=+document.getElementById('mt-custo').value;
+  if(!custo){toast('⚠️ Informe o custo.');return;}
+  S.manutencao.push({id:uid(),data:document.getElementById('mt-data').value||hoje(),
+    tipo:document.getElementById('mt-tipo').value, desc:document.getElementById('mt-desc').value,
+    km:+document.getElementById('mt-km').value||0, custo,
+    prox:+document.getElementById('mt-prox').value||0,
+    oficina:document.getElementById('mt-of').value});
+  save();renderManut();toast('✅ Manutenção registrada!');
+  ['mt-custo','mt-km','mt-prox','mt-desc','mt-of'].forEach(id=>document.getElementById(id).value='');
+}
+
+function renderManut() {
+  const tb=document.querySelector('#tb-mt tbody');
+  tb.innerHTML=S.manutencao.length?S.manutencao.map(m=>`<tr>
+    <td>${m.data}</td><td>${m.tipo}</td><td>${m.km?m.km+'km':'—'}</td>
+    <td style="color:var(--red);font-weight:600">${fmt(m.custo)}</td>
+    <td>${m.prox?m.prox+'km':'—'}</td><td>${m.oficina||'—'}</td>
+    <td><button class="btn btn-rd" onclick="remManut('${m.id}')">✕</button></td>
+  </tr>`).join(''):'<tr><td colspan="7" class="empty">Nenhuma manutenção registrada.</td></tr>';
+}
+
+function remManut(id){S.manutencao=S.manutencao.filter(x=>x.id!==id);save();renderManut();toast('🗑️ Removida');}
+
+// ═══════════════════════════════════════════════════════════════
+// VEÍCULO
+// ═══════════════════════════════════════════════════════════════
+function calcV() {
+  const cmp=+document.getElementById('v-cmp').value||0;
+  const res=+document.getElementById('v-res').value||0;
+  const kmm=+document.getElementById('v-kmm').value||0;
+  const ipva=+document.getElementById('v-ipva').value||0;
+  const seg=+document.getElementById('v-seg').value||0;
+  const fin=+document.getElementById('v-fin').value||0;
+  const comb=+document.getElementById('v-comb').value||0;
+  if(!cmp)return;
+  const depr=(cmp-res)/100000*kmm;
+  const fixo=ipva+seg+fin;
+  const tot=depr+fixo+comb;
+  document.getElementById('v-res-card').style.display='block';
+  document.getElementById('v-calc').innerHTML=`
+    <div class="g3" style="margin-bottom:.75rem">
+      <div style="background:var(--bg3);border-radius:var(--rs);padding:.65rem"><div style="font-size:10px;color:var(--text3);margin-bottom:3px">Depreciação/mês</div><div style="font-size:16px;font-weight:600;color:var(--red)">${fmt(depr)}</div></div>
+      <div style="background:var(--bg3);border-radius:var(--rs);padding:.65rem"><div style="font-size:10px;color:var(--text3);margin-bottom:3px">Custos fixos/mês</div><div style="font-size:16px;font-weight:600;color:var(--amber)">${fmt(fixo)}</div></div>
+      <div style="background:var(--bg3);border-radius:var(--rs);padding:.65rem"><div style="font-size:10px;color:var(--text3);margin-bottom:3px">Combustível/mês</div><div style="font-size:16px;font-weight:600;color:var(--amber)">${fmt(comb)}</div></div>
+    </div>
+    <div style="background:rgba(239,68,68,.06);border:1px solid rgba(239,68,68,.15);border-radius:var(--rs);padding:.75rem;text-align:center">
+      <div style="font-size:11px;color:var(--text3);margin-bottom:4px">CUSTO TOTAL DO VEÍCULO/MÊS</div>
+      <div style="font-size:28px;font-weight:700;color:var(--red)">${fmt(tot)}</div>
+      <div style="font-size:12px;color:var(--text2);margin-top:3px">${fmt(tot/30)}/dia · R$ ${(kmm>0?tot/kmm:0).toFixed(2)}/km</div>
+    </div>`;
+}
+
+function renderVeiculo() {
+  const v=S.veiculo;
+  const map={nome:'v-nome',ano:'v-ano',kma:'v-kma',cmp:'v-cmp',res:'v-res',kmm:'v-kmm',ipva:'v-ipva',seg:'v-seg',fin:'v-fin',comb:'v-comb'};
+  Object.entries(map).forEach(([k,id])=>{ const el=document.getElementById(id); if(el&&v[k]) el.value=v[k]; });
+  if(v.cmp) calcV();
+}
+
+function salvarV() {
+  S.veiculo={nome:document.getElementById('v-nome').value,ano:+document.getElementById('v-ano').value||0,
+    kma:+document.getElementById('v-kma').value||0,cmp:+document.getElementById('v-cmp').value||0,
+    res:+document.getElementById('v-res').value||0,kmm:+document.getElementById('v-kmm').value||0,
+    ipva:+document.getElementById('v-ipva').value||0,seg:+document.getElementById('v-seg').value||0,
+    fin:+document.getElementById('v-fin').value||0,comb:+document.getElementById('v-comb').value||0};
+  save();calcV();toast('✅ Veículo salvo!');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MEI
+// ═══════════════════════════════════════════════════════════════
+function salvarMei() {
+  const m=document.getElementById('mei-mes').value;
+  const idx=S.meiMeses.findIndex(x=>x.mes===m);
+  const rec={mes:m,fat:+document.getElementById('mei-fat').value||0,das:+document.getElementById('mei-das').value||0,ret:+document.getElementById('mei-ret').value||0};
+  if(idx>=0) S.meiMeses[idx]=rec; else S.meiMeses.push(rec);
+  save();renderMei();toast('✅ MEI salvo!');
+}
+
+function renderMei() {
+  const tb=document.querySelector('#tb-mei tbody');
+  tb.innerHTML=S.meiMeses.length?S.meiMeses.map(m=>`<tr>
+    <td>${m.mes}</td><td style="color:var(--green);font-weight:600">${fmt(m.fat)}</td>
+    <td style="color:var(--red)">${fmt(m.das)}</td><td style="color:var(--amber)">${fmt(m.ret)}</td>
+    <td style="font-weight:600">${fmt(m.fat-m.das-m.ret)}</td>
+  </tr>`).join(''):'<tr><td colspan="5" class="empty">Nenhum lançamento MEI.</td></tr>';
+  const ano=new Date().getFullYear().toString();
+  const totAno=S.meiMeses.filter(m=>m.mes.startsWith(ano)).reduce((a,m)=>a+m.fat,0);
+  const lim=81000,pct=Math.min(100,(totAno/lim)*100);
+  const cor=pct>90?'var(--red)':pct>75?'var(--amber)':'var(--green)';
+  document.getElementById('mei-lim').innerHTML=`
+    <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px">
+      <span style="color:var(--text2)">Faturado em ${ano}</span>
+      <span style="font-weight:600;color:${cor}">${fmt(totAno)} / ${fmt(lim)}</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${cor}"></div></div>
+    <div style="font-size:11px;color:var(--text3);margin-top:3px">${pct.toFixed(1)}% do limite · Restam ${fmt(lim-totAno)}</div>
+    ${pct>90?'<div class="alert alert-w" style="margin-top:.65rem">⚠️ Próximo do limite MEI! Considere migrar para ME.</div>':''}`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RELATÓRIO
+// ═══════════════════════════════════════════════════════════════
+function initRel() { document.getElementById('rel-mes').value=mes(); }
+
+function gerarRel() {
+  const m=document.getElementById('rel-mes').value;
+  const gM=filtraMes(S.ganhos,'data',m), cM=filtraMes(S.custos,'data',m);
+  const dpA=S.despesas.filter(d=>d.ativa);
+  const divA=S.dividas.filter(d=>d.pagas<d.np);
+  const ganho=gM.reduce((a,g)=>a+g.val+g.gort,0);
+  const custo=cM.reduce((a,c)=>a+c.val,0);
+  const desp=dpA.reduce((a,d)=>a+d.val,0);
+  const parcel=divA.reduce((a,d)=>a+d.parc,0);
+  const liq=ganho-custo-desp-parcel;
+  const km=gM.reduce((a,g)=>a+g.km,0);
+  const corr=gM.reduce((a,g)=>a+g.corr,0);
+  const horas=gM.reduce((a,g)=>a+g.h,0);
+  const rl=(l,v,c='var(--text2)')=>`<div style="display:flex;justify-content:space-between;padding:.28rem 0;border-bottom:1px solid var(--border);font-size:13px"><span style="color:${c}">${l}</span><span style="font-weight:600;color:${c}">${fmt(v)}</span></div>`;
+  document.getElementById('rel-content').innerHTML=`
+    <div style="background:var(--bg3);border-radius:var(--r);padding:1.25rem;margin-bottom:1rem">
+      <div style="font-size:17px;font-weight:700;margin-bottom:1rem">Relatório — ${m}</div>
+      <div class="kpi-grid" style="margin-bottom:1rem">
+        <div class="kpi gr"><div class="kpi-l">Ganho bruto</div><div class="kpi-v">${fmt(ganho)}</div></div>
+        <div class="kpi ${liq>=0?'am':'rd'}"><div class="kpi-l">Saldo líquido</div><div class="kpi-v">${fmt(liq)}</div></div>
+        <div class="kpi bl"><div class="kpi-l">Km rodados</div><div class="kpi-v">${km.toFixed(0)}</div></div>
+        <div class="kpi am"><div class="kpi-l">Corridas</div><div class="kpi-v">${corr}</div></div>
+      </div>
+      ${rl('Custos operacionais',custo,'var(--red)')}
+      ${rl('Despesas pessoais',desp,'var(--red)')}
+      ${rl('Parcelas de dívidas',parcel,'var(--red)')}
+      <div class="divider"></div>
+      <div style="display:flex;justify-content:space-between;font-weight:700;padding:.3rem 0">
+        <span>Saldo final</span><span style="color:${liq>=0?'var(--green)':'var(--red)'}">${fmt(liq)}</span>
+      </div>
+    </div>
+    <div style="background:var(--bg3);border-radius:var(--r);padding:1rem">
+      <div style="font-size:13px;font-weight:600;margin-bottom:.75rem">Desempenho operacional</div>
+      <div class="g3">
+        <div><div style="font-size:11px;color:var(--text3)">Corridas</div><div style="font-size:20px;font-weight:600">${corr}</div></div>
+        <div><div style="font-size:11px;color:var(--text3)">Horas trabalhadas</div><div style="font-size:20px;font-weight:600">${horas.toFixed(1)}h</div></div>
+        <div><div style="font-size:11px;color:var(--text3)">Média/corrida</div><div style="font-size:20px;font-weight:600">${corr>0?fmt(ganho/corr):'—'}</div></div>
+      </div>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PERFIL
+// ═══════════════════════════════════════════════════════════════
+function renderPerfil() {
+  document.getElementById('pf-nome').value=S.nome;
+  document.getElementById('pf-cidade').value=S.cidade||'';
+  Array.from(document.getElementById('pf-plat').options).forEach(o=>o.selected=o.value===S.plataformas);
+  const cur=S.perfil;
+  ['owner','renter'].forEach(t=>{
+    const card=document.getElementById('pf-'+t);
+    const badge=document.getElementById('pf-badge-'+t);
+    const stats=document.getElementById('pf-stats-'+t);
+    const ativo=t===cur;
+    card.style.borderColor=ativo?'var(--amber)':'transparent';
+    card.style.background=ativo?'rgba(245,166,35,.04)':'';
+    badge.style.display=ativo?'inline-flex':'none';
+    if(ativo){
+      const gM=filtraMes(S.ganhos), cM=filtraMes(S.custos);
+      const g=gM.reduce((a,x)=>a+x.val+x.gort,0), c=cM.reduce((a,x)=>a+x.val,0);
+      stats.innerHTML=`<div class="g3">
+        <div><div style="font-size:10px;color:var(--text3)">Ganho/mês</div><div style="font-size:14px;font-weight:600;color:var(--green)">${fmt(g)}</div></div>
+        <div><div style="font-size:10px;color:var(--text3)">Custo/mês</div><div style="font-size:14px;font-weight:600;color:var(--red)">${fmt(c)}</div></div>
+        <div><div style="font-size:10px;color:var(--text3)">Saldo</div><div style="font-size:14px;font-weight:600;color:var(--amber)">${fmt(g-c)}</div></div>
+      </div>`;
+    } else {
+      stats.innerHTML='<div style="font-size:12px;color:var(--text3)">Clique para ativar e ver os dados deste perfil.</div>';
+    }
+  });
+}
+
+function salvarMotorista() {
+  S.nome=document.getElementById('pf-nome').value||S.nome;
+  S.cidade=document.getElementById('pf-cidade').value;
+  S.plataformas=document.getElementById('pf-plat').value;
+  save();updSidebar();toast('✅ Dados salvos!');
+}
+
+function trocarPerfil(tipo) {
+  if(tipo===S.perfil) return;
+  save();
+  S.perfil=tipo;
+  if(!PROFILES[tipo]) PROFILES[tipo]={};
+  loadProfile(tipo);
+  save();
+  updSidebar();
+  renderPerfil();
+  toast(tipo==='owner'?'🔑 Perfil Carro próprio ativado!':'🤝 Perfil Carro alugado ativado!');
+  nav('dashboard');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════════════
+if (load()) {
+  initApp();
+} else {
+  document.getElementById('setup').style.display='flex';
+}
+</script>
+</body>
+</html>
