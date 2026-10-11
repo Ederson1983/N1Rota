@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Domain\Identity\Actions;
+
+use App\Domain\Finance\Enums\ProfileType;
+use App\Domain\Finance\Models\DriverProfile;
+use App\Domain\Identity\Models\User;
+use App\Domain\Tenancy\Enums\MembershipRole;
+use App\Domain\Tenancy\Models\Tenant;
+use App\Domain\Tenancy\Models\TenantMembership;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Cadastro do motorista (doc. mestre §7.1): cria, de forma atômica, a
+ * identidade, o tenant próprio, o vínculo de titular e o primeiro perfil
+ * operacional escolhido (carro próprio ou alugado).
+ */
+final class RegisterDriver
+{
+    public function handle(string $name, string $email, string $password, ProfileType $profileType): User
+    {
+        return DB::transaction(function () use ($name, $email, $password, $profileType): User {
+            $user = User::create([
+                'name' => $name,
+                'email' => $email,
+                'password' => $password,
+            ]);
+
+            $tenant = Tenant::create(['display_name' => $name]);
+
+            TenantMembership::create([
+                'tenant_id' => $tenant->getKey(),
+                'user_id' => $user->getKey(),
+                'role' => MembershipRole::Owner,
+            ]);
+
+            // Ainda não há contexto autorizado nesta etapa; o tenant é explícito.
+            $profile = new DriverProfile(['profile_type' => $profileType]);
+            $profile->tenant_id = $tenant->getKey();
+            $profile->save();
+
+            return $user;
+        });
+    }
+}

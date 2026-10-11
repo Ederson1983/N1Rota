@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Domain\Identity\Models;
+
+use App\Domain\Identity\Enums\UserStatus;
+use App\Domain\Tenancy\Enums\MembershipStatus;
+use App\Domain\Tenancy\Models\TenantMembership;
+use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+
+/**
+ * Identidade autenticável. Não é sinônimo de tenant (doc. mestre §5).
+ *
+ * @property string $id
+ * @property string $name
+ * @property string $email
+ * @property UserStatus $status
+ */
+#[UseFactory(UserFactory::class)]
+#[Hidden(['password', 'remember_token'])]
+class User extends Authenticatable
+{
+    /** @use HasFactory<UserFactory> */
+    use HasFactory, HasUuids, Notifiable;
+
+    protected $table = 'core.users';
+
+    protected $fillable = ['name', 'email', 'password', 'status'];
+
+    protected $attributes = [
+        'status' => 'active',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+            'status' => UserStatus::class,
+        ];
+    }
+
+    /** E-mail sempre normalizado; o banco rejeita valores fora do padrão. */
+    protected function email(): Attribute
+    {
+        return Attribute::make(
+            set: fn (string $value): string => mb_strtolower(trim($value)),
+        );
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === UserStatus::Active;
+    }
+
+    /** @return HasMany<TenantMembership, $this> */
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(TenantMembership::class);
+    }
+
+    /** @return HasMany<TenantMembership, $this> */
+    public function activeMemberships(): HasMany
+    {
+        return $this->memberships()->where('status', MembershipStatus::Active);
+    }
+}
