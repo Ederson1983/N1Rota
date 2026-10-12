@@ -2,8 +2,9 @@
 
 Micro SaaS financeiro para motoristas de aplicativo — Nissitech. Evolução web do Rota Livre desktop.
 
-> Estado: **Sprint 03** — os 13 módulos do Rota Livre operacionais (React + Laravel + PostgreSQL).
-> Pendência crítica antes de produção: RLS no PostgreSQL ([ADR-0006](docs/adr/0006-modulos-f2-f4-e-regua-estruturada.md)).
+> Estado: **Sprint 04** — 13 módulos, RLS no PostgreSQL com role de runtime restrita
+> ([ADR-0007](docs/adr/0007-row-level-security.md)), confirmação de e-mail, recuperação de senha e
+> billing com provedor simulado ([ADR-0008](docs/adr/0008-billing.md)). Sem gateway real.
 
 ## Estrutura
 
@@ -11,9 +12,9 @@ Micro SaaS financeiro para motoristas de aplicativo — Nissitech. Evolução we
 |---|---|
 | `backend/` | API Laravel 13 (`app/Domain/{Identity,Tenancy,Finance,Vehicle}`) |
 | `frontend/` | SPA React 19 + TypeScript (Vite) |
-| `infra/` | Docker Compose do PostgreSQL e `php/n1rota.ini` (extensões PHP locais) |
+| `infra/` | Docker Compose do PostgreSQL e do Mailpit, `php/n1rota.ini` (extensões PHP locais) |
 | `docs/` | Auditoria do legado, ADRs, Design System, contrato da API, evidências |
-| `scripts/` | `setup.ps1` (preparação inicial) |
+| `scripts/` | `setup.ps1` (preparação inicial), `api-pool.mjs` (servidor PHP concorrente de desenvolvimento) |
 | `legacy/rota-livre/` | Código original preservado — **somente referência, não executar** |
 
 ## Pré-requisitos
@@ -28,23 +29,26 @@ projeto são carregadas por `PHP_INI_SCAN_DIR=infra/php`.
 powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
 ```
 
-O script cria `infra/.env` e `backend/.env` com senha local aleatória, sobe o PostgreSQL
-(`127.0.0.1:54329`), instala as dependências e aplica as migrations. Opcionalmente, crie a conta de
-demonstração: `php artisan db:seed` (em `backend/`, somente ambiente local).
+O script cria `infra/.env` e `backend/.env` com senhas locais aleatórias (identidade de migrations e
+identidade de runtime separadas), sobe o PostgreSQL (`127.0.0.1:54329`) e o Mailpit, instala as
+dependências, aplica as migrations, provisiona a role de runtime e verifica o RLS. Opcionalmente, crie a
+conta de demonstração: `php artisan db:seed` (em `backend/`, somente local; a senha é exibida ao final).
+
+E-mails locais (confirmação, redefinição de senha) ficam no Mailpit do projeto: **http://127.0.0.1:54326**.
 
 ## Rodando pelo VS Code
 
 Abra a pasta `C:\dev\N1Rota`. Os terminais integrados já recebem `PHP_INI_SCAN_DIR`
 (`.vscode/settings.json`).
 
-**Terminal → Run Task → `N1Rota: iniciar tudo`** inicia o banco, a API (`http://127.0.0.1:8000`) e o
-frontend (**http://localhost:5173**, o endereço que deve ser aberto no navegador).
+**Terminal → Run Task → `N1Rota: iniciar tudo`** inicia o banco, a API (`http://127.0.0.1:8000`, pool de
+4 workers PHP) e o frontend (**http://localhost:5173**, o endereço que deve ser aberto no navegador).
 
 Manualmente, em três terminais:
 
 ```powershell
 docker compose -f infra/docker-compose.yml --env-file infra/.env up -d
-cd backend;  php artisan serve --host=127.0.0.1 --port=8000
+node scripts/api-pool.mjs --port 8000 --workers 4 --base-port 8100
 cd frontend; npm run dev
 ```
 
@@ -56,15 +60,19 @@ cd frontend; npm run dev
 | `vendor/bin/pint --test` | `backend/` | Estilo PSR-12/Laravel |
 | `npm test` | `frontend/` | Vitest + Testing Library |
 | `npm run lint` · `npm run typecheck` · `npm run format:check` | `frontend/` | ESLint (inclui jsx-a11y), TypeScript, Prettier |
-| `npm run test:e2e` | `frontend/` | Playwright com a pilha real (banco `n1rota_e2e`, portas 8001/5174), celular e desktop; capturas em `docs/evidence/` |
+| `npm run test:e2e` | `frontend/` | Playwright com a pilha real (banco `n1rota_e2e`, pool PHP em 8001, Vite em 5174, Mailpit), celular e desktop; capturas em `docs/evidence/` |
 
 A suíte do backend recusa-se a rodar contra bancos cujo nome não termine em `_test`.
 
 ## Segurança e dados
 
 - Sessão por cookie HttpOnly (Sanctum SPA), CSRF, nenhum token no navegador.
-- Tenant resolvido sempre no servidor; isolamento em várias camadas (ADR-0002).
-- `.env` e `infra/.env` não são versionados.
+- Tenant resolvido sempre no servidor; isolamento em várias camadas (ADR-0002), incluindo RLS forçado no
+  PostgreSQL para a role de runtime (`php artisan n1rota:db:verify-rls`).
+- `.env` e `infra/.env` não são versionados; modelos em `backend/.env.{staging,production}.example`,
+  validados por `php artisan n1rota:env:check`.
+- Billing: `n1rota:billing:plan` cadastra planos (valores informados pela operação);
+  `n1rota:billing:simulate` envia webhooks do provedor **simulado** (somente local, sem pagamentos reais).
 
 ## Documentação
 

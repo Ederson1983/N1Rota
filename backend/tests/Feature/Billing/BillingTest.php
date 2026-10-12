@@ -247,6 +247,22 @@ final class BillingTest extends TestCase
         $this->actingAsDriver($this->driver)->deleteJson("{$earnings}/{$created->json('data.id')}")->assertNoContent();
     }
 
+    public function test_simulation_command_sends_a_signed_event_with_plan_values(): void
+    {
+        $this->subscribe();
+        $email = $this->driver->email;
+
+        $this->artisan('n1rota:billing:simulate', ['email' => $email, 'type' => 'payment_succeeded'])->assertSuccessful();
+
+        $this->billing()
+            ->assertJsonPath('data.subscription.status', 'active')
+            ->assertJsonPath('data.subscription.transactions.0.amount', '10.00')
+            ->assertJsonPath('data.subscription.transactions.0.is_simulated', true);
+        $this->assertNotNull($this->billing()->json('data.subscription.current_period_end'));
+
+        $this->artisan('n1rota:billing:simulate', ['email' => 'ninguem@example.com', 'type' => 'payment_succeeded'])->assertFailed();
+    }
+
     public function test_simulated_gateway_refuses_to_exist_in_production(): void
     {
         $this->expectException(LogicException::class);
