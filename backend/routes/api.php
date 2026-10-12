@@ -5,6 +5,8 @@ use App\Http\Controllers\Api\V1\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
 use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
+use App\Http\Controllers\Api\V1\BillingController;
+use App\Http\Controllers\Api\V1\BillingWebhookController;
 use App\Http\Controllers\Api\V1\DailyTargetController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\DebtController;
@@ -25,6 +27,7 @@ use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureGuest;
 use App\Http\Middleware\RequireStatefulSession;
 use App\Http\Middleware\RequireVerifiedEmail;
+use App\Http\Middleware\RequireWritableSubscription;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function (): void {
@@ -50,6 +53,12 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 ->name('email.verify');
         });
 
+    // Webhooks dos provedores de pagamento: autenticados pela assinatura do provedor, sem sessão.
+    Route::post('billing/webhooks/{provider}', BillingWebhookController::class)
+        ->where('provider', '[a-z_]{1,30}')
+        ->middleware('throttle:billing-webhook')
+        ->name('billing.webhook');
+
     Route::middleware(['auth:sanctum', EnsureActiveUser::class])->group(function (): void {
         Route::post('auth/logout', [SessionController::class, 'destroy'])
             ->middleware(RequireStatefulSession::class)
@@ -59,7 +68,10 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->name('auth.email.resend');
         Route::get('me', MeController::class)->name('me');
 
-        Route::middleware([RequireVerifiedEmail::class, 'tenant'])->group(function (): void {
+        Route::middleware([RequireVerifiedEmail::class, 'tenant', RequireWritableSubscription::class])->group(function (): void {
+            Route::get('billing/subscription', [BillingController::class, 'show'])->name('billing.subscription.show');
+            Route::post('billing/subscription', [BillingController::class, 'subscribe'])->name('billing.subscription.store');
+
             Route::get('tenant-context', TenantContextController::class)->name('tenant-context');
 
             Route::put('account', [AccountController::class, 'update'])->name('account.update');

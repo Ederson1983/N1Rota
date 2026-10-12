@@ -28,6 +28,21 @@ final class ApiProblem extends RuntimeException
         return new self(422, 'invalid_verification_link', 'Link de confirmação inválido ou expirado. Solicite um novo.');
     }
 
+    public static function subscriptionInactive(): self
+    {
+        return new self(402, 'subscription_inactive', 'Sua assinatura não está ativa. Seus dados continuam disponíveis para consulta, exportação, correção e exclusão.');
+    }
+
+    public static function billingUnavailable(): self
+    {
+        return new self(503, 'billing_unavailable', 'A contratação de planos ainda não está disponível.');
+    }
+
+    public static function invalidWebhookSignature(): self
+    {
+        return new self(401, 'invalid_signature', 'Assinatura do webhook inválida.');
+    }
+
     public static function sessionInvalid(): self
     {
         return new self(401, 'session_invalid', 'Sua sessão foi encerrada. Entre novamente.');

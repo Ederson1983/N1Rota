@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Domain\Billing;
+
+use App\Domain\Billing\Enums\AccessLevel;
+use App\Domain\Billing\Enums\SubscriptionStatus;
+use App\Domain\Billing\Models\Subscription;
+use Carbon\CarbonImmutable;
+
+/**
+ * Nível de acesso do tenant a partir da assinatura.
+ *
+ * Regra literal, sem política comercial inventada: acesso completo somente
+ * com assinatura ativa dentro da vigência informada pelo provedor. Fora
+ * disso o acesso é de leitura: o titular segue consultando, exportando,
+ * corrigindo e excluindo os próprios dados. Enquanto a cobrança não estiver
+ * habilitada (n1rota.billing.enforce), todos têm acesso completo.
+ */
+final class SubscriptionAccess
+{
+    public function __construct(
+        public readonly AccessLevel $level,
+        public readonly string $reason,
+        public readonly bool $enforced,
+    ) {}
+
+    public static function evaluate(?Subscription $subscription, CarbonImmutable $now): self
+    {
+        $enforced = (bool) config('n1rota.billing.enforce');
+
+        if (! $enforced) {
+            return new self(AccessLevel::Full, 'billing_not_enforced', false);
+        }
+
+        if ($subscription === null) {
+            return new self(AccessLevel::ReadOnly, 'no_subscription', true);
+        }
+
+        if ($subscription->status !== SubscriptionStatus::Active) {
+            return new self(AccessLevel::ReadOnly, 'subscription_'.$subscription->status->value, true);
+        }
+
+        return $subscription->isWithinPeriod($now)
+            ? new self(AccessLevel::Full, 'subscription_active', true)
+            : new self(AccessLevel::ReadOnly, 'period_ended', true);
+    }
+
+    /** Assinatura em aberto do tenant corrente ou, se não houver, a mais recente. */
+    public static function currentSubscription(): ?Subscription
+    {
+        return Subscription::query()
+            ->with('plan')
+            ->orderByRaw("case when status in ('canceled', 'expired') then 1 else 0 end")
+            ->orderByDesc('created_at')
+            ->first();
+    }
+}

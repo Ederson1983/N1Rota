@@ -106,5 +106,7 @@ class AppServiceProvider extends ServiceProvider
         );
 
         RateLimiter::for('verification-link', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
+
+        RateLimiter::for('billing-webhook', fn (Request $request) => Limit::perMinute(300)->by($request->ip()));
     }
 }

@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Domain\Billing\Actions;
+
+use App\Domain\Billing\Enums\EventSource;
+use App\Domain\Billing\Enums\ProviderEventType;
+use App\Domain\Billing\Gateway\PaymentGateway;
+use App\Domain\Billing\Gateway\WebhookEvent;
+use App\Domain\Billing\Models\PaymentTransaction;
+use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\WebhookInbox;
+use App\Domain\Tenancy\Database\TenantTransaction;
+use App\Domain\Tenancy\Scopes\TenantScope;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Aplica um evento autenticado do provedor à assinatura correspondente.
+ *
+ * O tenant é descoberto pela referência da assinatura no provedor (função
+ * SECURITY DEFINER que devolve apenas o tenant_id); todo o resto roda sob o
+ * RLS desse tenant. Não existe usuário nem vínculo nesta operação, por isso
+ * o isolamento aqui é o do banco.
+ */
+final class ApplyProviderEvent
+{
+    public function __construct(private readonly TenantTransaction $tenantTransaction) {}
+
+    /** @return array{status: string, note: string|null, subscription_id: string|null} */
+    public function handle(PaymentGateway $gateway, WebhookEvent $event, string $paymentEventId): array
+    {
+        $tenantId = DB::scalar(
+            'select billing.tenant_for_provider_subscription(?, ?)',
+            [$gateway->name(), $event->subscriptionReference],
+        );
+
+        if ($tenantId === null) {
+            return $this->outcome(WebhookInbox::IGNORED, 'Assinatura desconhecida para este provedor.');
+        }
+
+        return $this->tenantTransaction->run(
+            (string) $tenantId,
+            fn () => $this->applyWithinTenant($gateway, $event, $paymentEventId),
+        );
+    }
+
+    /** @return array{status: string, note: string|null, subscription_id: string|null} */
+    private function applyWithinTenant(PaymentGateway $gateway, WebhookEvent $event, string $paymentEventId): array
+    {
+        $subscription = Subscription::withoutGlobalScope(TenantScope::class)
+            ->where('provider', $gateway->name())
+            ->where('provider_subscription_ref', $event->subscriptionReference)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        $this->recordPayment($gateway, $subscription, $event, $paymentEventId);
+
+        if ($subscription->last_provider_event_at !== null && $event->occurredAt->lessThan($subscription->last_provider_event_at)) {
+            return $this->outcome(WebhookInbox::IGNORED, 'Evento anterior ao último aplicado; estado mantido.', $subscription);
+        }
+
+        $target = $event->type->targetStatus($subscription->status);
+
+        if ($target === null) {
+            $this->touch($subscription, $event);
+
+            return $this->outcome(WebhookInbox::PROCESSED, null, $subscription);
+        }
+
+        if (! $subscription->status->canTransitionTo($target)) {
+            return $this->outcome(
+                WebhookInbox::IGNORED,
+                "Transição {$subscription->status->value} → {$target->value} não permitida.",
+                $subscription,
+            );
+        }
+
+        match ($event->type) {
+            ProviderEventType::PaymentSucceeded => $this->applyPeriod($subscription, $event),
+            ProviderEventType::SubscriptionCanceled => $subscription->canceled_at = $event->occurredAt,
+            ProviderEventType::SubscriptionExpired => $subscription->ended_at = $event->occurredAt,
+            default => null,
+        };
+
+        $subscription->last_provider_event_at = $event->occurredAt;
+        $subscription->transitionTo($target, EventSource::Provider, $event->type->value, $paymentEventId);
+
+        return $this->outcome(WebhookInbox::PROCESSED, null, $subscription);
+    }
+
+    /** Uma transação por referência de pagamento do provedor; reentregas atualizam a mesma. */
+    private function recordPayment(PaymentGateway $gateway, Subscription $subscription, WebhookEvent $event, string $paymentEventId): void
+    {
+        $status = $event->type->paymentStatus();
+
+        if ($status === null || $event->paymentReference === null) {
+            return;
+        }
+
+        $transaction = PaymentTransaction::withoutGlobalScope(TenantScope::class)
+            ->where('provider', $gateway->name())
+            ->where('provider_reference', $event->paymentReference)
+            ->first();
+
+        if ($transaction === null) {
+            if ($event->amount === null || $event->currency === null) {
+                return;
+            }
+
+            $transaction = new PaymentTransaction([
+                'provider' => $gateway->name(),
+                'is_simulated' => $gateway->isSimulated(),
+                'provider_reference' => $event->paymentReference,
+                'amount' => $event->amount,
+                'currency' => $event->currency,
+            ]);
+            $transaction->tenant_id = $subscription->tenant_id;
+            $transaction->subscription_id = $subscription->getKey();
+        }
+
+        $transaction->status = $status;
+        $transaction->failure_reason = $event->failureReason;
+        $transaction->occurred_at = $event->occurredAt;
+        $transaction->payment_event_id = $paymentEventId;
+        $transaction->save();
+    }
+
+    /** Vigência informada pelo provedor; sem período no evento, a anterior é mantida. */
+    private function applyPeriod(Subscription $subscription, WebhookEvent $event): void
+    {
+        if ($event->periodStart !== null && $event->periodEnd !== null && $event->periodEnd->greaterThan($event->periodStart)) {
+            $subscription->current_period_start = $event->periodStart;
+            $subscription->current_period_end = $event->periodEnd;
+        }
+    }
+
+    private function touch(Subscription $subscription, WebhookEvent $event): void
+    {
+        $subscription->last_provider_event_at = $event->occurredAt;
+        $subscription->save();
+    }
+
+    /** @return array{status: string, note: string|null, subscription_id: string|null} */
+    private function outcome(string $status, ?string $note, ?Subscription $subscription = null): array
+    {
+        return ['status' => $status, 'note' => $note, 'subscription_id' => $subscription?->getKey()];
+    }
+}

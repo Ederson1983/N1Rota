@@ -18,6 +18,17 @@ return [
         'password_reset_attempts_per_15_minutes' => (int) env('N1ROTA_PASSWORD_RESET_ATTEMPTS', 10),
     ],
 
+    /*
+     * Billing (ADR-0008). Nenhum provedor real integrado. "simulated" só é
+     * aceito em local/testing e nunca movimenta dinheiro. Com enforce=false
+     * (padrão, até o lançamento comercial) todo tenant tem acesso completo.
+     */
+    'billing' => [
+        'enforce' => (bool) env('N1ROTA_BILLING_ENFORCE', false),
+        'gateway' => env('N1ROTA_BILLING_GATEWAY'),
+        'simulated_webhook_secret' => (string) env('N1ROTA_BILLING_SIMULATED_WEBHOOK_SECRET', ''),
+    ],
+
     // Endereço do SPA usado nos links enviados por e-mail.
     'frontend_url' => rtrim((string) env('FRONTEND_URL', 'http://localhost:5173'), '/'),
 
@@ -29,7 +40,7 @@ return [
         'runtime_connection' => 'pgsql',
         'migrations_connection' => 'pgsql_migrations',
         // Comandos executados com a identidade dona do schema.
-        'schema_commands' => ['migrate', 'migrate:fresh', 'migrate:install', 'migrate:refresh', 'migrate:reset', 'migrate:rollback', 'migrate:status', 'db:seed', 'db:wipe', 'schema:dump'],
+        'schema_commands' => ['migrate', 'migrate:fresh', 'migrate:install', 'migrate:refresh', 'migrate:reset', 'migrate:rollback', 'migrate:status', 'db:seed', 'db:wipe', 'schema:dump', 'n1rota:billing:plan'],
         // Schemas em que toda tabela com tenant_id precisa de RLS forçado.
         'rls_schemas' => ['finance', 'vehicle', 'billing'],
     ],
