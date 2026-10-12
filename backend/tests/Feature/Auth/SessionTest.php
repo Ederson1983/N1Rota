@@ -87,6 +87,18 @@ final class SessionTest extends TestCase
         $this->assertGuest('web');
     }
 
+    public function test_login_from_unauthorized_origin_is_refused(): void
+    {
+        $this->withHeaders(['Accept' => 'application/json'])
+            ->postJson('/api/v1/auth/login', [
+                'email' => 'ana@example.com',
+                'password' => UserFactory::DEFAULT_PASSWORD,
+            ])
+            ->assertForbidden();
+
+        $this->assertGuest('web');
+    }
+
     public function test_unauthenticated_request_returns_stable_error_envelope(): void
     {
         $response = $this->fromSpa()->getJson('/api/v1/me');

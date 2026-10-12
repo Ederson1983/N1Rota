@@ -13,15 +13,6 @@ use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /** Tentativas de login por e-mail + IP, por minuto. */
-    private const LOGIN_ATTEMPTS_PER_MINUTE = 5;
-
-    /** Cadastros por IP, por hora. */
-    private const REGISTRATIONS_PER_HOUR = 10;
-
-    /** Comprimento mínimo de senha (política provisória, ver ADR-0003). */
-    private const PASSWORD_MIN_LENGTH = 8;
-
     /** Parâmetros de rota que identificam registros por UUID. */
     private const UUID_ROUTE_PARAMETERS = ['profile', 'earning'];
 
@@ -37,7 +28,9 @@ class AppServiceProvider extends ServiceProvider
     {
         Model::shouldBeStrict(! $this->app->isProduction());
 
-        Password::defaults(fn () => Password::min(self::PASSWORD_MIN_LENGTH)->letters()->numbers());
+        Password::defaults(
+            fn () => Password::min(config('n1rota.auth.password_min_length'))->letters()->numbers(),
+        );
 
         // IDs malformados resultam em 404 sem chegar ao banco.
         foreach (self::UUID_ROUTE_PARAMETERS as $parameter) {
@@ -52,12 +45,12 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('login', function (Request $request) {
             $email = mb_strtolower((string) $request->input('email'));
 
-            return Limit::perMinute(self::LOGIN_ATTEMPTS_PER_MINUTE)->by($email.'|'.$request->ip());
+            return Limit::perMinute(config('n1rota.auth.login_attempts_per_minute'))->by($email.'|'.$request->ip());
         });
 
         RateLimiter::for(
             'register',
-            fn (Request $request) => Limit::perHour(self::REGISTRATIONS_PER_HOUR)->by($request->ip()),
+            fn (Request $request) => Limit::perHour(config('n1rota.auth.registrations_per_hour'))->by($request->ip()),
         );
     }
 }

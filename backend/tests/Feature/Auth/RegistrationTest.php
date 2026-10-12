@@ -116,6 +116,17 @@ final class RegistrationTest extends TestCase
             ->assertJsonPath('error.fields.email.0', 'O campo e-mail é obrigatório.');
     }
 
+    public function test_registration_from_unauthorized_origin_is_refused_without_side_effects(): void
+    {
+        $this->withHeaders(['Origin' => 'https://site-malicioso.example', 'Accept' => 'application/json'])
+            ->postJson('/api/v1/auth/register', $this->payload())
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'forbidden');
+
+        $this->assertDatabaseCount('core.users', 0);
+        $this->assertDatabaseCount('core.tenants', 0);
+    }
+
     public function test_authenticated_driver_cannot_register_again(): void
     {
         $user = $this->registerDriver();
