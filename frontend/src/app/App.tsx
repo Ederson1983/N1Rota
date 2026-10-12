@@ -2,8 +2,11 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AppShell } from '../components/layout/AppShell'
 import { ToastProvider } from '../components/ui/toast/ToastProvider'
 import { ProfilePage } from '../features/account/ProfilePage'
+import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { RegisterPage } from '../features/auth/RegisterPage'
+import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
+import { VerifyEmailPage } from '../features/auth/VerifyEmailPage'
 import { CostsPage } from '../features/costs/CostsPage'
 import { DailyTargetPage } from '../features/dailyTarget/DailyTargetPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
@@ -50,6 +53,17 @@ export function AppRoutes() {
           </GuestOnly>
         }
       />
+      <Route
+        path="/esqueci-senha"
+        element={
+          <GuestOnly>
+            <ForgotPasswordPage />
+          </GuestOnly>
+        }
+      />
+      {/* Abertos com ou sem sessão: chegam por links de e-mail. */}
+      <Route path="/redefinir-senha" element={<ResetPasswordPage />} />
+      <Route path="/verificar-email" element={<VerifyEmailPage />} />
       <Route
         element={
           <RequireSession>

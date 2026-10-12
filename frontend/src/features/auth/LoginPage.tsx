@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { TextField } from '../../components/ui/Field'
@@ -9,7 +9,9 @@ import { AuthLayout } from './AuthLayout'
 import styles from './auth.module.css'
 
 export function LoginPage() {
-  const { signIn } = useSession()
+  const { signIn, notice: sessionNotice } = useSession()
+  const location = useLocation()
+  const notice = (location.state as { notice?: string } | null)?.notice ?? sessionNotice
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -45,6 +47,7 @@ export function LoginPage() {
       }
     >
       <form className={styles.form} onSubmit={handleSubmit} noValidate>
+        {notice && !formMessage && <Alert tone="info">{notice}</Alert>}
         {formMessage && <Alert tone="danger">{formMessage}</Alert>}
         <TextField
           label="E-mail"
@@ -63,6 +66,9 @@ export function LoginPage() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
+        <Link className={`${styles.link} ${styles.forgot}`} to="/esqueci-senha">
+          Esqueci minha senha
+        </Link>
         <Button type="submit" fullWidth loading={submitting} className={styles.submit}>
           Entrar
         </Button>

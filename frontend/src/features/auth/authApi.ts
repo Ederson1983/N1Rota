@@ -40,3 +40,50 @@ export async function register(input: RegisterInput): Promise<User> {
 export async function logout(): Promise<void> {
   await apiRequest<undefined>('/auth/logout', { method: 'POST' })
 }
+
+export interface ResetPasswordInput {
+  token: string
+  email: string
+  password: string
+  password_confirmation: string
+}
+
+/** Parâmetros do link de confirmação enviado por e-mail. */
+export interface EmailVerificationLink {
+  id: string
+  hash: string
+  expires: string
+  signature: string
+}
+
+interface MessageResponse {
+  data: { message: string }
+}
+
+/** Resposta sempre genérica: não revela se o e-mail tem conta. */
+export async function requestPasswordReset(email: string): Promise<string> {
+  const response = await apiRequest<MessageResponse>('/auth/forgot-password', {
+    method: 'POST',
+    body: { email },
+  })
+  return response.data.message
+}
+
+export async function resetPassword(input: ResetPasswordInput): Promise<string> {
+  const response = await apiRequest<MessageResponse>('/auth/reset-password', {
+    method: 'POST',
+    body: input,
+  })
+  return response.data.message
+}
+
+export async function verifyEmail(link: EmailVerificationLink): Promise<void> {
+  await apiRequest<unknown>(
+    `/auth/email/verify/${encodeURIComponent(link.id)}/${encodeURIComponent(link.hash)}`,
+    { method: 'POST', query: { expires: link.expires, signature: link.signature } },
+  )
+}
+
+export async function resendEmailVerification(): Promise<void> {
+  await apiRequest<unknown>('/auth/email/verification-notification', { method: 'POST' })
+}

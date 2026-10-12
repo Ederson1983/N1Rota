@@ -5,6 +5,7 @@ import { Alert } from '../components/ui/Alert'
 import { Button } from '../components/ui/Button'
 import { LoadingState } from '../components/ui/StatusViews'
 import type { ProfileType } from '../lib/api/contracts'
+import { VerifyEmailNotice } from '../features/auth/VerifyEmailNotice'
 import { useSession } from '../features/session/SessionContext'
 import styles from './RouteGuards.module.css'
 
@@ -23,6 +24,10 @@ export function RequireSession({ children }: { children: ReactNode }) {
 
   if (session.status === 'guest') {
     return <Navigate to="/entrar" replace state={{ from: location.pathname }} />
+  }
+
+  if (session.status === 'unverified') {
+    return <VerifyEmailNotice />
   }
 
   if (session.status === 'unavailable' || session.activeProfile === null) {
@@ -53,7 +58,7 @@ export function RequireSession({ children }: { children: ReactNode }) {
   return children
 }
 
-/** Login e cadastro: usuário autenticado é levado ao Dashboard. */
+/** Login, cadastro e recuperação de senha: usuário autenticado é levado ao app. */
 export function GuestOnly({ children }: { children: ReactNode }) {
   const session = useSession()
 
@@ -65,7 +70,7 @@ export function GuestOnly({ children }: { children: ReactNode }) {
     )
   }
 
-  if (session.status === 'authenticated') {
+  if (session.status === 'authenticated' || session.status === 'unverified') {
     return <Navigate to="/" replace />
   }
 

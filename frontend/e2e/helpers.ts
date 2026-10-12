@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import path from 'node:path'
 import { E2E_WEB_URL } from './environment'
+import { linkFromLatestEmail } from './mailbox'
 
 const EVIDENCE_DIR = path.resolve(import.meta.dirname, '../../docs/evidence')
 
@@ -49,6 +50,15 @@ export async function register(
   await page.getByLabel('Senha', { exact: true }).fill(PASSWORD)
   await page.getByLabel('Confirme a senha').fill(PASSWORD)
   await page.getByRole('button', { name: 'Começar →' }).click()
+  await confirmEmail(page, email)
+}
+
+/** Confirma o e-mail pelo link recebido no Mailpit, como faria o motorista. */
+export async function confirmEmail(page: Page, email: string) {
+  await expect(page.getByRole('heading', { name: 'Confirme seu e-mail' })).toBeVisible()
+  await page.goto(await linkFromLatestEmail(email, 'Confirme seu e-mail no N1Rota'))
+  await expect(page.getByText('E-mail confirmado!')).toBeVisible()
+  await page.getByRole('link', { name: 'Ir para o N1Rota' }).click()
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
 }
 
@@ -98,4 +108,13 @@ export async function goHome(page: Page) {
       .click()
   }
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
+}
+
+export async function signOut(page: Page) {
+  await page
+    .getByRole('button', { name: /Trocar perfil ou sair/ })
+    .filter({ visible: true })
+    .click()
+  await page.getByRole('button', { name: 'Sair', exact: true }).filter({ visible: true }).click()
+  await expect(page.getByRole('heading', { name: 'Entrar no N1Rota' })).toBeVisible()
 }

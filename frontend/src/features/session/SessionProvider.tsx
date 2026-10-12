@@ -17,6 +17,7 @@ interface SessionState {
   context: TenantContext | null
   activeProfileId: string | null
   loadError: ApiError | null
+  notice: string | null
 }
 
 const GUEST_STATE: SessionState = {
@@ -25,9 +26,13 @@ const GUEST_STATE: SessionState = {
   context: null,
   activeProfileId: null,
   loadError: null,
+  notice: null,
 }
 
 const LOADING_STATE: SessionState = { ...GUEST_STATE, status: 'loading' }
+
+const EMAIL_NOT_VERIFIED = 'email_not_verified'
+const SESSION_ENDED_NOTICE = 'Sua sessão terminou. Entre novamente para continuar.'
 
 /**
  * Estado de autenticação do SPA. O tenant e os perfis são sempre obtidos do
@@ -45,9 +50,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         context,
         activeProfileId: pickActiveProfile(context.profiles)?.id ?? null,
         loadError: null,
+        notice: null,
       })
     } catch (error) {
-      setState({ ...GUEST_STATE, status: 'unavailable', user, loadError: toApiError(error) })
+      const apiError = toApiError(error)
+      setState(
+        apiError.code === EMAIL_NOT_VERIFIED
+          ? { ...GUEST_STATE, status: 'unverified', user }
+          : { ...GUEST_STATE, status: 'unavailable', user, loadError: apiError },
+      )
     }
   }, [])
 
@@ -75,7 +86,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void authApi.fetchCurrentUser().then(loadAuthenticated, handleRestoreFailure)
   }, [loadAuthenticated, handleRestoreFailure])
 
-  useEffect(() => onUnauthenticated(() => setState(GUEST_STATE)), [])
+  // Sessão encerrada pelo servidor (expirada, senha redefinida, conta suspensa).
+  useEffect(
+    () =>
+      onUnauthenticated(() =>
+        setState((current) =>
+          current.status === 'authenticated' || current.status === 'unverified'
+            ? { ...GUEST_STATE, notice: SESSION_ENDED_NOTICE }
+            : GUEST_STATE,
+        ),
+      ),
+    [],
+  )
 
   const signIn = useCallback(
     async (input: authApi.LoginInput) => {
@@ -139,6 +161,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       profiles,
       activeProfile: profiles.find((profile) => profile.id === state.activeProfileId) ?? null,
       loadError: state.loadError,
+      notice: state.notice,
       signIn,
       signUp,
       signOut,
