@@ -6,6 +6,7 @@ use App\Domain\Finance\Enums\ProfileType;
 use App\Domain\Identity\Actions\RegisterDriver;
 use App\Domain\Identity\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -15,8 +16,6 @@ use RuntimeException;
 class DatabaseSeeder extends Seeder
 {
     public const DEMO_EMAIL = 'motorista.demo@n1rota.local';
-
-    public const DEMO_PASSWORD = 'demo12345';
 
     public function run(RegisterDriver $registerDriver): void
     {
@@ -30,8 +29,12 @@ class DatabaseSeeder extends Seeder
             return;
         }
 
-        $registerDriver->handle('Motorista Demo', self::DEMO_EMAIL, self::DEMO_PASSWORD, ProfileType::Owner);
+        // Nenhuma senha fixa no repositório: informada no .env local ou gerada agora.
+        $password = (string) (env('N1ROTA_DEMO_PASSWORD') ?: Str::password(16, symbols: false));
 
-        $this->command?->info('Conta de demonstração criada: '.self::DEMO_EMAIL.' / '.self::DEMO_PASSWORD);
+        $registerDriver->handle('Motorista Demo', self::DEMO_EMAIL, $password, ProfileType::Owner)
+            ->markEmailAsVerified();
+
+        $this->command?->info('Conta de demonstração criada: '.self::DEMO_EMAIL.' / '.$password);
     }
 }

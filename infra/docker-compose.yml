@@ -25,6 +25,19 @@ services:
       timeout: 3s
       retries: 20
 
+  # Caixa de e-mail local (verificação de e-mail e redefinição de senha).
+  # Nada sai para a internet. Portas próprias: o rede-acolher usa 8025/8026.
+  mailpit:
+    image: axllent/mailpit:v1.30.4
+    container_name: n1rota_mailpit
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: 500
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${N1ROTA_MAIL_SMTP_PORT:-54325}:1025"
+      - "127.0.0.1:${N1ROTA_MAIL_UI_PORT:-54326}:8025"
+
 volumes:
   n1rota_pgdata:
     name: n1rota_pgdata

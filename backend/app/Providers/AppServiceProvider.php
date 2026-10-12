@@ -83,5 +83,28 @@ class AppServiceProvider extends ServiceProvider
             'register',
             fn (Request $request) => Limit::perHour(config('n1rota.auth.registrations_per_hour'))->by($request->ip()),
         );
+
+        // Por e-mail e por IP: impede tanto o bombardeio de uma caixa quanto a varredura de endereços.
+        RateLimiter::for('password-reset-request', function (Request $request) {
+            $perWindow = config('n1rota.auth.password_reset_requests_per_15_minutes');
+            $email = mb_strtolower((string) $request->input('email'));
+
+            return [
+                Limit::perMinutes(15, $perWindow)->by('email|'.$email),
+                Limit::perMinutes(15, $perWindow * 4)->by('ip|'.$request->ip()),
+            ];
+        });
+
+        RateLimiter::for(
+            'password-reset',
+            fn (Request $request) => Limit::perMinutes(15, config('n1rota.auth.password_reset_attempts_per_15_minutes'))->by($request->ip()),
+        );
+
+        RateLimiter::for(
+            'verification-resend',
+            fn (Request $request) => Limit::perMinutes(10, config('n1rota.auth.verification_resends_per_10_minutes'))->by((string) $request->user()?->getAuthIdentifier()),
+        );
+
+        RateLimiter::for('verification-link', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
     }
 }

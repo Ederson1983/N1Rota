@@ -2,6 +2,7 @@
 
 use App\Domain\Tenancy\Exceptions\TenantContextUnavailable;
 use App\Http\ApiErrorResponse;
+use App\Http\ApiProblem;
 use App\Http\Middleware\AssignCorrelationId;
 use App\Http\Middleware\ResolveTenantContext;
 use Illuminate\Foundation\Application;
@@ -34,6 +35,8 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->level(TenantContextUnavailable::class, LogLevel::WARNING);
+        // Erros de domínio esperados (e-mail não confirmado, link expirado...).
+        $exceptions->dontReport(ApiProblem::class);
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

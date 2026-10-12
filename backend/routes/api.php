@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AccountController;
+use App\Http\Controllers\Api\V1\Auth\EmailVerificationController;
+use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
 use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
 use App\Http\Controllers\Api\V1\DailyTargetController;
@@ -19,8 +21,10 @@ use App\Http\Controllers\Api\V1\RentalController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\TenantContextController;
 use App\Http\Controllers\Api\V1\VehicleController;
+use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureGuest;
 use App\Http\Middleware\RequireStatefulSession;
+use App\Http\Middleware\RequireVerifiedEmail;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function (): void {
@@ -32,13 +36,30 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::post('login', [SessionController::class, 'store'])->middleware('throttle:login')->name('login');
         });
 
-    Route::middleware('auth:sanctum')->group(function (): void {
+    // Recuperação de senha e confirmação de e-mail: respostas sem enumeração de contas.
+    Route::middleware(RequireStatefulSession::class)
+        ->prefix('auth')
+        ->name('auth.')
+        ->group(function (): void {
+            Route::post('forgot-password', [PasswordResetController::class, 'forgot'])->middleware('throttle:password-reset-request')->name('password.forgot');
+            Route::post('reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:password-reset')->name('password.reset');
+            Route::post('email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+                ->whereUuid('id')
+                ->where('hash', '[0-9a-f]{40}')
+                ->middleware('throttle:verification-link')
+                ->name('email.verify');
+        });
+
+    Route::middleware(['auth:sanctum', EnsureActiveUser::class])->group(function (): void {
         Route::post('auth/logout', [SessionController::class, 'destroy'])
             ->middleware(RequireStatefulSession::class)
             ->name('auth.logout');
+        Route::post('auth/email/verification-notification', [EmailVerificationController::class, 'resend'])
+            ->middleware([RequireStatefulSession::class, 'throttle:verification-resend'])
+            ->name('auth.email.resend');
         Route::get('me', MeController::class)->name('me');
 
-        Route::middleware('tenant')->group(function (): void {
+        Route::middleware([RequireVerifiedEmail::class, 'tenant'])->group(function (): void {
             Route::get('tenant-context', TenantContextController::class)->name('tenant-context');
 
             Route::put('account', [AccountController::class, 'update'])->name('account.update');

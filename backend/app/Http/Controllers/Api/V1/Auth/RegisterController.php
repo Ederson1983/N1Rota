@@ -10,6 +10,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
+use function Illuminate\Support\defer;
+
 final class RegisterController extends Controller
 {
     public function __invoke(RegisterRequest $request, RegisterDriver $registerDriver): JsonResponse
@@ -23,6 +25,9 @@ final class RegisterController extends Controller
 
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
+
+        // Depois da resposta: falha no envio não desfaz o cadastro (há reenvio).
+        defer(fn () => rescue(fn () => $user->sendEmailVerificationNotification()));
 
         return UserResource::make($user)
             ->response()

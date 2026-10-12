@@ -40,7 +40,19 @@ final class RegistrationTest extends TestCase
     {
         $this->fromSpa()->postJson('/api/v1/auth/register', $this->payload())->assertCreated();
 
-        $this->fromSpa()->getJson('/api/v1/me')->assertOk()->assertJsonPath('data.email', 'carlos@example.com');
+        $this->fromSpa()->getJson('/api/v1/me')
+            ->assertOk()
+            ->assertJsonPath('data.email', 'carlos@example.com')
+            ->assertJsonPath('data.email_verified', false);
+
+        // Dados financeiros só depois de confirmar o e-mail.
+        $this->fromSpa()->getJson('/api/v1/tenant-context')
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'email_not_verified');
+
+        User::query()->where('email', 'carlos@example.com')->sole()->markEmailAsVerified();
+        $this->app['auth']->forgetGuards(); // o próximo request relê o usuário, como em produção
+
         $this->fromSpa()->getJson('/api/v1/tenant-context')
             ->assertOk()
             ->assertJsonPath('data.membership.role', 'owner')

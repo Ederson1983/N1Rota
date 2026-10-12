@@ -10,7 +10,16 @@ return [
         'login_attempts_per_minute' => (int) env('N1ROTA_LOGIN_ATTEMPTS_PER_MINUTE', 5),
         'registrations_per_hour' => (int) env('N1ROTA_REGISTRATIONS_PER_HOUR', 10),
         'password_min_length' => (int) env('N1ROTA_PASSWORD_MIN_LENGTH', 8),
+        // Dados financeiros só depois de confirmar a posse do e-mail.
+        'require_verified_email' => (bool) env('N1ROTA_REQUIRE_VERIFIED_EMAIL', true),
+        'verification_link_minutes' => (int) env('N1ROTA_VERIFICATION_LINK_MINUTES', 60),
+        'verification_resends_per_10_minutes' => (int) env('N1ROTA_VERIFICATION_RESENDS', 3),
+        'password_reset_requests_per_15_minutes' => (int) env('N1ROTA_PASSWORD_RESET_REQUESTS', 5),
+        'password_reset_attempts_per_15_minutes' => (int) env('N1ROTA_PASSWORD_RESET_ATTEMPTS', 10),
     ],
+
+    // Endereço do SPA usado nos links enviados por e-mail.
+    'frontend_url' => rtrim((string) env('FRONTEND_URL', 'http://localhost:5173'), '/'),
 
     /*
      * Identidades do PostgreSQL (ADR-0007). Comandos que alteram o schema usam a

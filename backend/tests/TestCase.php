@@ -48,17 +48,27 @@ abstract class TestCase extends BaseTestCase
         return $this->fromSpa()->actingAs($user, 'web');
     }
 
-    /** Cadastra um motorista pelo mesmo fluxo de produção. */
+    /**
+     * Cadastra um motorista pelo mesmo fluxo de produção. Por padrão o e-mail
+     * já está confirmado (pré-requisito dos módulos financeiros).
+     */
     protected function registerDriver(
         ProfileType $profileType = ProfileType::Owner,
         ?string $email = null,
+        bool $verified = true,
     ): User {
-        return app(RegisterDriver::class)->handle(
+        $user = app(RegisterDriver::class)->handle(
             name: fake()->name(),
             email: $email ?? fake()->unique()->safeEmail(),
             password: UserFactory::DEFAULT_PASSWORD,
             profileType: $profileType,
         );
+
+        if ($verified) {
+            $user->markEmailAsVerified();
+        }
+
+        return $user;
     }
 
     protected function tenantOf(User $user): Tenant

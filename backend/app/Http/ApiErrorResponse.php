@@ -50,6 +50,7 @@ final class ApiErrorResponse
                 'Verifique os campos destacados.',
                 $exception->errors(),
             ),
+            $exception instanceof ApiProblem => self::make($exception->status, $exception->errorCode, $exception->getMessage()),
             $exception instanceof AuthenticationException => self::fromStatus(401),
             $exception instanceof TenantContextUnavailable => self::make(
                 403,

@@ -3,9 +3,12 @@
 namespace App\Domain\Identity\Models;
 
 use App\Domain\Identity\Enums\UserStatus;
+use App\Domain\Identity\Notifications\ResetPasswordNotification;
+use App\Domain\Identity\Notifications\VerifyEmailNotification;
 use App\Domain\Tenancy\Enums\MembershipStatus;
 use App\Domain\Tenancy\Models\TenantMembership;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -25,7 +28,7 @@ use Illuminate\Notifications\Notifiable;
  */
 #[UseFactory(UserFactory::class)]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasUuids, Notifiable;
@@ -38,6 +41,7 @@ class User extends Authenticatable
         'status' => 'active',
         // Explícito para que a instância recém-criada tenha todos os atributos lidos pelos Resources.
         'email_verified_at' => null,
+        'remember_token' => null,
     ];
 
     protected function casts(): array
@@ -55,6 +59,17 @@ class User extends Authenticatable
         return Attribute::make(
             set: fn (string $value): string => mb_strtolower(trim($value)),
         );
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new VerifyEmailNotification);
+    }
+
+    /** @param  string  $token */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        $this->notify(new ResetPasswordNotification($token));
     }
 
     public function isActive(): bool
