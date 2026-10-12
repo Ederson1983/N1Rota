@@ -216,20 +216,20 @@ ganhos 01/10 250 + 10 gorjeta, 02/10 300 e 50; custos 01/10 combustível 120, 02
 
 | ID | Achado | Impacto | Tratamento no N1Rota |
 |---|---|---|---|
-| L01 | Campo "Valor líquido" + Régua aplica `/(1 − taxa)` sobre a meta, mas o progresso compara ganhos **líquidos** com meta **bruta** | Meta superestimada (≈ +28% com taxa 22%) | **[N1Rota]** `amount_basis` (net/gross) registrado por lançamento (Sprint 01). Fórmula da Régua: homologar (doc. mestre §10.2) |
+| L01 | Campo "Valor líquido" + Régua aplica `/(1 − taxa)` sobre a meta, mas o progresso compara ganhos **líquidos** com meta **bruta** | Meta superestimada (≈ +28% com taxa 22%) | **Corrigido (regua-v1)**: base líquida, taxa nunca reaplicada; aguardando homologação |
 | L02 | `hoje()`/`mes()` usam UTC (`toISOString`) | Ganhos após 21h caem no dia seguinte; virada de mês errada | **Corrigido**: data civil no fuso do tenant (`Tenant::today()`), coberto por teste |
-| L03 | Defaults via `\|\|` impedem valores zero (reserva 0%, DAS 0, taxa 0) | Motorista sem MEI/sem reserva não consegue configurar | **[N1Rota]** validar `null` ≠ `0` |
-| L04 | `diasRest = max(1, …)` | Mascara "sem dias restantes" | **[N1Rota]** estado específico quando `Dr = 0` (§10.2) |
-| L05 | Taxa 100% ou > 100% não validada | Divisão por zero / meta negativa | **[N1Rota]** validar `0 ≤ taxa < 100` |
+| L03 | Defaults via `\|\|` impedem valores zero (reserva 0%, DAS 0, taxa 0) | Motorista sem MEI/sem reserva não consegue configurar | **Corrigido**: zero aceito e respeitado |
+| L04 | `diasRest = max(1, …)` | Mascara "sem dias restantes" | **Corrigido**: estado "sem dias restantes" e Dr limitado ao calendário |
+| L05 | Taxa 100% ou > 100% não validada | Divisão por zero / meta negativa | **Corrigido**: taxa validada (0 ≤ t < 100) |
 | L06 | Dashboard soma despesas recorrentes **e pontuais** sem mês; Régua só recorrentes | Indicadores divergentes entre telas | Separar recorrência, previsão e pagamento (M06) |
 | L07 | Parcelas contam todo mês enquanto `pagas < np`, sem data de pagamento | Sem histórico; relatório retroativo muda | `debt_installments` com `due_date`/`paid_at` (M07) |
 | L08 | Owner: `fin` (financiamento) no custo do veículo **e** possível dívida "Financiamento do carro" (exemplo do próprio formulário) | Dupla contagem | Regra de não duplicidade (§10.4) |
 | L09 | Owner: combustível estimado do veículo na Régua × combustível lançado em custos operacionais no Dashboard | Bases diferentes entre telas | Definir fonte única por indicador |
 | L10 | Renter: `cfgAluguel.dias` e `out` coletados e nunca usados; combustível × 30 dias corridos (não dias trabalhados) | Custos subestimados/inconsistentes | Homologar rateio (M08) |
-| L11 | Metas "líquido" ignora parcelas; Dashboard as inclui | Dois "líquidos" diferentes | Semânticas distintas (§10.1) |
+| L11 | Metas "líquido" ignora parcelas; Dashboard as inclui | Dois "líquidos" diferentes | **Corrigido**: "Recebido" e "Resultado após custos" nomeados e calculados separadamente |
 | L12 | Reserva = % apenas do salário | Premissa não documentada | Registrar como regra versionada |
 | L13 | Relatório usa despesas/dívidas atuais para meses passados | Relatório não reprodutível | Dados históricos por competência (M12) |
-| L14 | Troca de perfil: `loadProfile` só sobrescreve `regua/veiculo/cfgAluguel/metas` se existirem no perfil novo | **Configurações do owner vazam para o renter** na primeira troca | Perfis isolados por chave (Sprint 01) |
+| L14 | Troca de perfil: `loadProfile` só sobrescreve `regua/veiculo/cfgAluguel/metas` se existirem no perfil novo | **Configurações do owner vazam para o renter** na primeira troca | **Corrigido**: parâmetros e metas por perfil e competência (Sprint 02) |
 | L15 | Valores negativos aceitos em ganhos/custos (`if (!val)`) | Lançamentos inválidos | CHECK no banco + validação (Sprint 01 para ganhos) |
 | L16 | Float binário em todos os cálculos | Erros de centavos acumulados | NUMERIC/bcmath (Sprint 01) |
 | L17 | `innerHTML` com textos do usuário (descrição, credor, oficina) | XSS local | React escapa por padrão |

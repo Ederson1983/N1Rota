@@ -58,3 +58,38 @@ Todo response traz o header `X-Correlation-Id`, gerado pelo servidor e registrad
 | `tenant_id`, `profile_id` | **proibidos** (422) |
 
 Saída adicional: `received_total` = `amount + tips` (equivalente ao "ganho" do Rota Livre).
+
+## Sprint 02
+
+Todas as rotas de competência aceitam `?month=YYYY-MM` (padrão: mês corrente no fuso do tenant) e
+recusam meses futuros (422).
+
+| Método | Rota | Descrição |
+|---|---|---|
+| PUT | `/account` | `name, city, platforms[] (uber\|ninety_nine\|indrive\|private), timezone` (fusos do Brasil) → contexto do tenant |
+| GET / POST | `/profiles/{profile}/operating-expenses?month=&category=&page=` | Custos do mês (50/página) / cria → 201 |
+| GET / PUT / DELETE | `/profiles/{profile}/operating-expenses/{id}` | Consulta, substitui, exclui (lógica) |
+| GET / PUT | `/profiles/{profile}/financial-settings` | Parâmetros vigentes (ou `null`) / grava a versão do mês → 200 |
+| GET | `/profiles/{profile}/daily-target` | `{ month, configured, settings, result }` — Régua do Dia calculada no servidor |
+| GET / PUT | `/profiles/{profile}/goals` | Metas vigentes + progresso (`monthly[]`, `week`, `today`, `week_days[7]`, `recent_weeks[4]`) / grava metas do mês |
+
+`GET /tenant-context` passou a incluir `tenant.city` e `tenant.platforms`. `GET /profiles/{profile}/dashboard`
+ganhou `costs` (total, litros, por categoria) e `results` (`received_net`, `operating_result`,
+`operating_result_per_km`, `unconverted_gross_amount`).
+
+### Custo operacional (entrada)
+
+| Campo | Regra |
+|---|---|
+| `expense_date` | `YYYY-MM-DD`, não futura |
+| `category` | `fuel`, `car_wash`, `toll`, `parking`, `fine`, `other` |
+| `amount` | decimal > 0, até 2 casas, ≤ 100.000 |
+| `fuel_liters` | opcional, só para `fuel`; > 0, até 3 casas |
+| `description` | opcional, até 255 caracteres |
+
+### Parâmetros da Régua (entrada)
+
+`desired_income` (≥ 0), `include_personal_expenses` (bool), `personal_expenses_monthly`,
+`debt_installments_monthly`, `operating_costs_monthly`, `taxes_monthly` (≥ 0, opcionais),
+`reserve_percentage` (0–100), `platform_rate` (0 ≤ t < 100), `planned_workdays` (1–31), `month`.
+Semântica do cálculo: [homologacao-regua-do-dia.md](homologacao-regua-do-dia.md).
