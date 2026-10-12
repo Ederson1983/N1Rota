@@ -56,4 +56,10 @@ class DriverProfile extends Model
     {
         return $this->hasMany(Earning::class, 'profile_id');
     }
+
+    /** @return HasMany<OperatingExpense, $this> */
+    public function operatingExpenses(): HasMany
+    {
+        return $this->hasMany(OperatingExpense::class, 'profile_id');
+    }
 }

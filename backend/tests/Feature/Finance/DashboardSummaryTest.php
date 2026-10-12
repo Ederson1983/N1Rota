@@ -5,6 +5,7 @@ namespace Tests\Feature\Finance;
 use App\Domain\Finance\Enums\ProfileType;
 use App\Domain\Finance\Models\DriverProfile;
 use App\Domain\Finance\Models\Earning;
+use App\Domain\Finance\Models\OperatingExpense;
 use App\Domain\Identity\Models\User;
 use Carbon\CarbonImmutable;
 use Tests\Concerns\RefreshTestDatabase;
@@ -113,6 +114,27 @@ final class DashboardSummaryTest extends TestCase
             ->getJson($this->dashboardUrl().'?month=2026-02')
             ->assertJsonPath('data.period.end', '2026-02-28')
             ->assertJsonPath('data.totals.amount_total', '10.00');
+    }
+
+    public function test_operating_costs_and_result_are_included(): void
+    {
+        $this->earning(['amount' => '500.00', 'tips' => '20.00', 'distance_km' => '200']);
+        OperatingExpense::factory()->forProfile($this->profile)->fuel('40')->create([
+            'expense_date' => '2026-10-05', 'amount' => '240.00', 'created_by' => $this->driver->id,
+        ]);
+        OperatingExpense::factory()->forProfile($this->profile)->create([
+            'expense_date' => '2026-10-06', 'amount' => '20.00', 'created_by' => $this->driver->id,
+        ]);
+
+        // Resultado = 520 − 260 = 260; por km = 260 / 200 = 1,30 (Rota Livre: (ganho − custo) / km).
+        $this->actingAsDriver($this->driver)
+            ->getJson($this->dashboardUrl())
+            ->assertJsonPath('data.costs.amount_total', '260.00')
+            ->assertJsonPath('data.costs.fuel_liters', '40.000')
+            ->assertJsonPath('data.costs.by_category.0.category', 'fuel')
+            ->assertJsonPath('data.results.received_net', '520.00')
+            ->assertJsonPath('data.results.operating_result', '260.00')
+            ->assertJsonPath('data.results.operating_result_per_km', '1.30');
     }
 
     private function earning(array $attributes): Earning

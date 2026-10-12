@@ -5,25 +5,32 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Finance\Models\DriverProfile;
 use App\Domain\Finance\Models\Earning;
 use App\Domain\Finance\Queries\MonthlyEarningsSummary;
+use App\Domain\Finance\Queries\MonthlyResultsSummary;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Finance\MonthPeriodRequest;
 use Illuminate\Http\JsonResponse;
 
 /**
- * Indicadores do Dashboard (M01). Nesta etapa cobre apenas os ganhos;
- * custos, despesas e parcelas entram com os respectivos módulos.
+ * Indicadores do Dashboard (M01): ganhos, custos operacionais e resultado
+ * operacional. Despesas pessoais e parcelas entram com M06/M07.
  */
 final class DashboardController extends Controller
 {
     public function __invoke(
         MonthPeriodRequest $request,
         DriverProfile $profile,
-        MonthlyEarningsSummary $summary,
+        MonthlyEarningsSummary $earnings,
+        MonthlyResultsSummary $results,
     ): JsonResponse {
         $this->authorize('viewAny', [Earning::class, $profile]);
 
+        $period = $request->period();
+
         return response()->json([
-            'data' => $summary->forProfile($profile, $request->period()),
+            'data' => [
+                ...$earnings->forProfile($profile, $period),
+                ...$results->forProfile($profile, $period),
+            ],
         ]);
     }
 }

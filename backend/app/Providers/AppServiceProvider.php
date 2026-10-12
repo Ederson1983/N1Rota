@@ -14,7 +14,7 @@ use Illuminate\Validation\Rules\Password;
 class AppServiceProvider extends ServiceProvider
 {
     /** Parâmetros de rota que identificam registros por UUID. */
-    private const UUID_ROUTE_PARAMETERS = ['profile', 'earning'];
+    private const UUID_ROUTE_PARAMETERS = ['profile', 'earning', 'operating_expense'];
 
     private const UUID_PATTERN = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 

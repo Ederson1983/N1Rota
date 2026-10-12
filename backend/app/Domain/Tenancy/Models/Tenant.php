@@ -4,9 +4,11 @@ namespace App\Domain\Tenancy\Models;
 
 use App\Domain\Finance\Models\DriverProfile;
 use App\Domain\Tenancy\Enums\TenantStatus;
+use App\Domain\Tenancy\Policies\TenantPolicy;
 use Carbon\CarbonImmutable;
 use Database\Factories\TenantFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,8 +21,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $display_name
  * @property TenantStatus $status
  * @property string $timezone
+ * @property string|null $city
+ * @property list<string> $platforms
  */
 #[UseFactory(TenantFactory::class)]
+#[UsePolicy(TenantPolicy::class)]
 class Tenant extends Model
 {
     /** @use HasFactory<TenantFactory> */
@@ -30,17 +35,19 @@ class Tenant extends Model
 
     protected $table = 'core.tenants';
 
-    protected $fillable = ['display_name', 'status', 'timezone'];
+    protected $fillable = ['display_name', 'status', 'timezone', 'city', 'platforms'];
 
     protected $attributes = [
         'status' => 'active',
         'timezone' => self::DEFAULT_TIMEZONE,
+        'platforms' => '[]',
     ];
 
     protected function casts(): array
     {
         return [
             'status' => TenantStatus::class,
+            'platforms' => 'array',
         ];
     }
 

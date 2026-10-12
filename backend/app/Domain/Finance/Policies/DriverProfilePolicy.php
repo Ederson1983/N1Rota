@@ -24,4 +24,10 @@ final class DriverProfilePolicy
     {
         return $this->actsWithinCurrentTenant($user);
     }
+
+    /** Configurar parâmetros da Régua e metas do perfil. */
+    public function configure(User $user, DriverProfile $profile): bool
+    {
+        return $this->ownsTenantResource($user, $profile->tenant_id) && $profile->isActive();
+    }
 }

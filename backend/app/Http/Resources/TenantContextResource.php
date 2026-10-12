@@ -31,6 +31,8 @@ final class TenantContextResource extends JsonResource
                 'id' => $tenant->id,
                 'display_name' => $tenant->display_name,
                 'timezone' => $tenant->timezone,
+                'city' => $tenant->city,
+                'platforms' => $tenant->platforms,
                 'today' => $tenant->today()->toDateString(),
             ],
             'membership' => [
