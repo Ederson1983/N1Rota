@@ -16,7 +16,10 @@ use Carbon\CarbonImmutable;
  */
 final class DailyTargetQuery
 {
-    public function __construct(private readonly DailyTargetCalculator $calculator) {}
+    public function __construct(
+        private readonly DailyTargetCalculator $calculator,
+        private readonly MonthlyCommitments $commitments,
+    ) {}
 
     public function forProfile(
         DriverProfile $profile,
@@ -37,13 +40,15 @@ final class DailyTargetQuery
             ? EarningTotals::forPeriod($profile, $today, $today)
             : null;
 
+        $commitments = $this->commitments->resolve($profile, $period, $settings);
+
         $input = new DailyTargetInput(
             desiredIncome: $settings->desired_income,
             includePersonalExpenses: $settings->include_personal_expenses,
-            personalExpenses: $settings->personal_expenses_monthly,
-            debtInstallments: $settings->debt_installments_monthly,
-            operatingCosts: $settings->operating_costs_monthly,
-            taxes: $settings->taxes_monthly,
+            personalExpenses: $commitments['values']['personal_expenses'],
+            debtInstallments: $commitments['values']['debt_installments'],
+            operatingCosts: $commitments['values']['operating_costs'],
+            taxes: $commitments['values']['taxes'],
             reservePercentage: $settings->reserve_percentage,
             platformRate: $settings->platform_rate,
             plannedWorkdays: $settings->planned_workdays,
@@ -55,6 +60,6 @@ final class DailyTargetQuery
             calendarDaysRemaining: $isCurrentMonth ? (int) $today->diffInDays($period->end) + 1 : 0,
         );
 
-        return new DailyTargetEvaluation($settings, $this->calculator->calculate($input));
+        return new DailyTargetEvaluation($settings, $this->calculator->calculate($input), $commitments['sources']);
     }
 }

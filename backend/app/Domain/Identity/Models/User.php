@@ -36,6 +36,8 @@ class User extends Authenticatable
 
     protected $attributes = [
         'status' => 'active',
+        // Explícito para que a instância recém-criada tenha todos os atributos lidos pelos Resources.
+        'email_verified_at' => null,
     ];
 
     protected function casts(): array

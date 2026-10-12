@@ -14,7 +14,7 @@ use Illuminate\Validation\Rules\Password;
 class AppServiceProvider extends ServiceProvider
 {
     /** Parâmetros de rota que identificam registros por UUID. */
-    private const UUID_ROUTE_PARAMETERS = ['profile', 'earning', 'operating_expense'];
+    private const UUID_ROUTE_PARAMETERS = ['profile', 'earning', 'operating_expense', 'personal_expense', 'debt', 'rental_payment', 'maintenance_record'];
 
     private const UUID_PATTERN = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 
@@ -36,6 +36,8 @@ class AppServiceProvider extends ServiceProvider
         foreach (self::UUID_ROUTE_PARAMETERS as $parameter) {
             Route::pattern($parameter, self::UUID_PATTERN);
         }
+
+        Route::pattern('number', '[0-9]{1,3}');
 
         $this->configureRateLimiting();
     }

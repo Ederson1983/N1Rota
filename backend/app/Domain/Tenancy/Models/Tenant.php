@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $timezone
  * @property string|null $city
  * @property list<string> $platforms
+ * @property string|null $mei_annual_limit
  */
 #[UseFactory(TenantFactory::class)]
 #[UsePolicy(TenantPolicy::class)]
@@ -48,6 +49,7 @@ class Tenant extends Model
         return [
             'status' => TenantStatus::class,
             'platforms' => 'array',
+            'mei_annual_limit' => 'decimal:2',
         ];
     }
 

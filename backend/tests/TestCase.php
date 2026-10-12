@@ -27,8 +27,23 @@ abstract class TestCase extends BaseTestCase
         ]);
     }
 
+    private ?string $currentDriverId = null;
+
+    /**
+     * Requisições como o motorista informado. Ao trocar de motorista, inicia
+     * sessão e guards novos: o Laravel compartilha a mesma sessão em memória
+     * entre requisições de um teste, e dois motoristas reais nunca
+     * compartilham a sessão (cada navegador tem o próprio cookie).
+     */
     protected function actingAsDriver(User $user): static
     {
+        if ($this->currentDriverId !== null && $this->currentDriverId !== $user->id) {
+            $this->app['session']->driver()->flush();
+            $this->app['auth']->forgetGuards();
+        }
+
+        $this->currentDriverId = $user->id;
+
         return $this->fromSpa()->actingAs($user, 'web');
     }
 

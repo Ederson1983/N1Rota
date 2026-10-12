@@ -11,5 +11,7 @@ final readonly class DailyTargetEvaluation
     public function __construct(
         public FinancialSettings $settings,
         public DailyTargetResult $result,
+        /** @var array<string, string> Origem de cada componente: structured | estimate */
+        public array $sources = [],
     ) {}
 }

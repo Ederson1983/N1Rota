@@ -6,6 +6,8 @@ use App\Domain\Finance\Enums\ProfileStatus;
 use App\Domain\Finance\Enums\ProfileType;
 use App\Domain\Finance\Policies\DriverProfilePolicy;
 use App\Domain\Tenancy\Concerns\BelongsToTenant;
+use App\Domain\Vehicle\Models\MaintenanceRecord;
+use App\Domain\Vehicle\Models\RentalPayment;
 use Database\Factories\DriverProfileFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
@@ -55,6 +57,30 @@ class DriverProfile extends Model
     public function earnings(): HasMany
     {
         return $this->hasMany(Earning::class, 'profile_id');
+    }
+
+    /** @return HasMany<PersonalExpense, $this> */
+    public function personalExpenses(): HasMany
+    {
+        return $this->hasMany(PersonalExpense::class, 'profile_id');
+    }
+
+    /** @return HasMany<Debt, $this> */
+    public function debts(): HasMany
+    {
+        return $this->hasMany(Debt::class, 'profile_id');
+    }
+
+    /** @return HasMany<RentalPayment, $this> */
+    public function rentalPayments(): HasMany
+    {
+        return $this->hasMany(RentalPayment::class, 'profile_id');
+    }
+
+    /** @return HasMany<MaintenanceRecord, $this> */
+    public function maintenanceRecords(): HasMany
+    {
+        return $this->hasMany(MaintenanceRecord::class, 'profile_id');
     }
 
     /** @return HasMany<OperatingExpense, $this> */

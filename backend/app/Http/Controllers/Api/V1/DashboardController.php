@@ -6,6 +6,7 @@ use App\Domain\Finance\Models\DriverProfile;
 use App\Domain\Finance\Models\Earning;
 use App\Domain\Finance\Queries\MonthlyEarningsSummary;
 use App\Domain\Finance\Queries\MonthlyResultsSummary;
+use App\Domain\Tenancy\TenantContext;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Finance\MonthPeriodRequest;
 use Illuminate\Http\JsonResponse;
@@ -21,6 +22,7 @@ final class DashboardController extends Controller
         DriverProfile $profile,
         MonthlyEarningsSummary $earnings,
         MonthlyResultsSummary $results,
+        TenantContext $context,
     ): JsonResponse {
         $this->authorize('viewAny', [Earning::class, $profile]);
 
@@ -29,7 +31,7 @@ final class DashboardController extends Controller
         return response()->json([
             'data' => [
                 ...$earnings->forProfile($profile, $period),
-                ...$results->forProfile($profile, $period),
+                ...$results->forProfile($profile, $period, $context->tenant()->today()),
             ],
         ]);
     }

@@ -30,6 +30,7 @@ final class DailyTargetController extends Controller
                 'configured' => $evaluation !== null,
                 'settings' => $evaluation === null ? null : FinancialSettingsResource::make($evaluation->settings),
                 'result' => $evaluation?->result->toArray(),
+                'sources' => $evaluation?->sources,
             ],
         ]);
     }

@@ -7,7 +7,7 @@ use App\Domain\Finance\PlatformFee;
 use InvalidArgumentException;
 
 /**
- * Régua do Dia (M03) — política "regua-v1", aguardando homologação.
+ * Régua do Dia (M03) — política "regua-v1", homologada (REG-D1, REG-D2, REG-D3).
  *
  * Base de cálculo: valor LÍQUIDO (o que efetivamente cai na conta).
  *
@@ -27,6 +27,8 @@ use InvalidArgumentException;
 final class DailyTargetCalculator
 {
     public const POLICY_VERSION = 'regua-v1';
+
+    /** Decisões homologadas: REG-D1 (hoje conta como dia restante), REG-D2, REG-D3. */
 
     /** Limiar "no caminho certo" herdado do Rota Livre (pct ≥ 70). */
     public const ON_TRACK_PERCENT = 70;

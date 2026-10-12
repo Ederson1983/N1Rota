@@ -12,6 +12,11 @@ final class TenantPolicy
 {
     use AuthorizesWithinTenant;
 
+    public function view(User $user, Tenant $tenant): bool
+    {
+        return $this->ownsTenantResource($user, $tenant->id);
+    }
+
     /** Dados do motorista e fuso operacional: apenas o titular do tenant. */
     public function update(User $user, Tenant $tenant): bool
     {
