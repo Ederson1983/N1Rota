@@ -1,0 +1,127 @@
+import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AppRoutes } from '../../app/App'
+import { ToastProvider } from '../../components/ui/toast/ToastProvider'
+import type { BillingOverview } from '../../lib/api/contracts'
+import { SessionProvider } from '../session/SessionProvider'
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+const USER = { id: 'u1', name: 'Ana', email: 'ana@example.com', email_verified: true }
+const CONTEXT = {
+  tenant: { id: 't1', display_name: 'Ana', timezone: 'America/Sao_Paulo', today: '2026-10-15' },
+  membership: { role: 'owner' },
+  profiles: [{ id: 'p1', profile_type: 'owner', status: 'active' }],
+}
+
+function renderWith(billing: BillingOverview) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === '/api/v1/me') return Promise.resolve(json(200, { data: USER }))
+      if (url === '/api/v1/tenant-context') return Promise.resolve(json(200, { data: CONTEXT }))
+      if (url === '/api/v1/billing/subscription') {
+        return Promise.resolve(json(200, { data: billing }))
+      }
+      return Promise.resolve(json(404, { error: { code: 'not_found', message: 'x' } }))
+    }),
+  )
+
+  return render(
+    <MemoryRouter initialEntries={['/assinatura']}>
+      <ToastProvider>
+        <SessionProvider>
+          <AppRoutes />
+        </SessionProvider>
+      </ToastProvider>
+    </MemoryRouter>,
+  )
+}
+
+const NOT_ENFORCED = { level: 'full', reason: 'billing_not_enforced', enforced: false } as const
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('SubscriptionPage', () => {
+  it('sem planos publicados não mostra preço nem cobrança', async () => {
+    renderWith({
+      access: NOT_ENFORCED,
+      gateway: { available: false, simulated: false },
+      subscription: null,
+      plans: [],
+    })
+
+    expect(await screen.findByText('Nenhum plano disponível')).toBeVisible()
+    expect(screen.getByText(/cobrança ainda não está habilitada/)).toBeVisible()
+    expect(screen.queryByText(/R\$/)).toBeNull()
+    expect(screen.queryByText('Ambiente de simulação')).toBeNull()
+  })
+
+  it('ambiente simulado é identificado e transações aparecem como simuladas', async () => {
+    renderWith({
+      access: { level: 'full', reason: 'subscription_active', enforced: true },
+      gateway: { available: true, simulated: true },
+      plans: [],
+      subscription: {
+        id: 's1',
+        status: 'active',
+        plan: {
+          code: 'teste',
+          name: 'Plano de teste',
+          description: null,
+          price_amount: '10.00',
+          currency: 'BRL',
+          billing_interval: 'month',
+        },
+        provider: 'simulated',
+        is_simulated: true,
+        current_period_start: '2026-10-12T10:00:00+00:00',
+        current_period_end: '2026-11-12T10:00:00+00:00',
+        canceled_at: null,
+        ended_at: null,
+        history: [
+          {
+            from_status: null,
+            to_status: 'pending',
+            source: 'user',
+            occurred_at: '2026-10-12T09:00:00+00:00',
+          },
+          {
+            from_status: 'pending',
+            to_status: 'active',
+            source: 'provider',
+            occurred_at: '2026-10-12T10:00:00+00:00',
+          },
+        ],
+        transactions: [
+          {
+            id: 't1',
+            status: 'succeeded',
+            amount: '10.00',
+            currency: 'BRL',
+            is_simulated: true,
+            failure_reason: null,
+            occurred_at: '2026-10-12T10:00:00+00:00',
+          },
+        ],
+      },
+    })
+
+    expect(await screen.findByText('Ambiente de simulação')).toBeVisible()
+    expect(screen.getByText(/Nenhum pagamento real é processado/)).toBeVisible()
+    expect(screen.getByText('12/10/2026 a 12/11/2026')).toBeVisible()
+
+    const payments = screen.getByRole('region', { name: 'Pagamentos' })
+    expect(within(payments).getByText('Simulada')).toBeVisible()
+    expect(within(payments).getByText(/Aprovado/)).toBeVisible()
+  })
+})

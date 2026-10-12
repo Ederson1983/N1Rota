@@ -3,6 +3,7 @@ import {
   PASSWORD,
   evidence,
   expectNoHorizontalScroll,
+  openModule,
   register,
   signOut,
   uniqueEmail,
@@ -51,4 +52,17 @@ test('pedido para e-mail sem conta tem a mesma resposta', async ({ page }) => {
   await page.getByLabel('E-mail').fill(uniqueEmail('ninguem'))
   await page.getByRole('button', { name: 'Enviar link' }).click()
   await expect(page.getByText(/Se houver uma conta com este e-mail/)).toBeVisible()
+})
+
+test('assinatura mostra a situação real: sem planos publicados e sem cobranças', async ({
+  page,
+}) => {
+  await register(page, 'Rita Motorista', uniqueEmail('rita'), 'Carro alugado')
+
+  await openModule(page, 'Assinatura')
+  await expect(page.getByText('Nenhum plano disponível')).toBeVisible()
+  await expect(page.getByText(/cobrança ainda não está habilitada/)).toBeVisible()
+  await expect(page.getByRole('main')).not.toContainText('R$')
+  await expectNoHorizontalScroll(page)
+  await evidence(page, '23-assinatura')
 })

@@ -7,6 +7,7 @@ import { LoginPage } from '../features/auth/LoginPage'
 import { RegisterPage } from '../features/auth/RegisterPage'
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
 import { VerifyEmailPage } from '../features/auth/VerifyEmailPage'
+import { SubscriptionPage } from '../features/billing/SubscriptionPage'
 import { CostsPage } from '../features/costs/CostsPage'
 import { DailyTargetPage } from '../features/dailyTarget/DailyTargetPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
@@ -105,6 +106,7 @@ export function AppRoutes() {
         />
         <Route path="mei" element={<MeiPage />} />
         <Route path="relatorios" element={<ReportsPage />} />
+        <Route path="assinatura" element={<SubscriptionPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

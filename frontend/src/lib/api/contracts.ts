@@ -537,3 +537,54 @@ export interface MonthlyReport extends MonthlySummary {
 }
 
 export type CommitmentSource = 'structured' | 'estimate'
+
+// Billing (Sprint 04) ---------------------------------------------------------
+
+export type SubscriptionStatus =
+  'pending' | 'active' | 'past_due' | 'suspended' | 'canceled' | 'expired'
+
+export interface BillingPlan {
+  code: string
+  name: string
+  description: string | null
+  price_amount: string
+  currency: string
+  billing_interval: 'month' | 'year'
+}
+
+export interface BillingTransaction {
+  id: string
+  status: 'pending' | 'succeeded' | 'failed' | 'refunded'
+  amount: string
+  currency: string
+  /** Transação do provedor de simulação: nunca é cobrança real. */
+  is_simulated: boolean
+  failure_reason: string | null
+  occurred_at: string
+}
+
+export interface BillingSubscription {
+  id: string
+  status: SubscriptionStatus
+  plan: BillingPlan
+  provider: string
+  is_simulated: boolean
+  current_period_start: string | null
+  current_period_end: string | null
+  canceled_at: string | null
+  ended_at: string | null
+  history: {
+    from_status: SubscriptionStatus | null
+    to_status: SubscriptionStatus
+    source: 'system' | 'provider' | 'user'
+    occurred_at: string
+  }[]
+  transactions: BillingTransaction[]
+}
+
+export interface BillingOverview {
+  access: { level: 'full' | 'read_only'; reason: string; enforced: boolean }
+  gateway: { available: boolean; simulated: boolean }
+  subscription: BillingSubscription | null
+  plans: BillingPlan[]
+}
