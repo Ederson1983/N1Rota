@@ -71,7 +71,7 @@ export function RentalPage() {
             <div className={styles.stack}>
               <Card title="Configuração do aluguel" titleId="rental-settings-title">
                 <SettingsForm
-                  key={`${month}-${refreshToken}`}
+                  key={`${month}-${JSON.stringify(resource.data.settings)}`}
                   overview={resource.data}
                   onSave={async (input) => {
                     await saveRentalSettings(activeProfile.id, { month, ...input })
@@ -82,7 +82,7 @@ export function RentalPage() {
               </Card>
               <Card title="Registrar pagamento semanal" titleId="rental-payment-title">
                 <PaymentForm
-                  key={refreshToken}
+                  key={`${JSON.stringify(resource.data.settings)}-${resource.data.payments.length}`}
                   today={tenant.today}
                   suggestion={resource.data.settings}
                   onSave={async (input) => {

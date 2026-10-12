@@ -99,7 +99,7 @@ export function MeiPage() {
               </Card>
               <Card title="Limite anual do MEI" titleId="mei-limit-title">
                 <LimitForm
-                  key={`${resource.data.annual_limit}-${refreshToken}`}
+                  key={resource.data.annual_limit ?? 'none'}
                   limit={resource.data.annual_limit}
                   onSave={async (limit) => {
                     await saveMeiLimit(limit)

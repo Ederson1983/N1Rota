@@ -79,7 +79,7 @@ export function VehiclePage() {
           <div className={layout.formColumn}>
             <Card title="Dados do veículo" titleId="vehicle-form-title">
               <VehicleForm
-                key={refreshToken}
+                key={JSON.stringify(resource.data.vehicle)}
                 overview={resource.data}
                 onSave={async (input) => {
                   await saveVehicle(activeProfile.id, input)
