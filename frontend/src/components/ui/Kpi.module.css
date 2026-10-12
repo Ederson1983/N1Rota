@@ -1,0 +1,51 @@
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.label {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text2);
+}
+
+.value {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) {
+  .value {
+    font-size: var(--text-xl);
+  }
+}
+
+.detail {
+  font-size: var(--text-xs);
+  color: var(--text2);
+}
+
+.green .value {
+  color: var(--green);
+}
+
+.amber .value {
+  color: var(--amber);
+}
+
+.red .value {
+  color: var(--red);
+}
+
+.blue .value {
+  color: var(--blue);
+}

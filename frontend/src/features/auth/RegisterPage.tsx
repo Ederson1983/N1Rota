@@ -1,0 +1,124 @@
+import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
+import { Alert } from '../../components/ui/Alert'
+import { Button } from '../../components/ui/Button'
+import { ChoiceCards, type Choice } from '../../components/ui/ChoiceCards'
+import { TextField } from '../../components/ui/Field'
+import { ApiError } from '../../lib/api/ApiError'
+import type { ProfileType } from '../../lib/api/contracts'
+import { PROFILE_DESCRIPTIONS, PROFILE_LABELS } from '../profiles/labels'
+import { useSession } from '../session/SessionContext'
+import { AuthLayout } from './AuthLayout'
+import styles from './auth.module.css'
+
+const PROFILE_CHOICES: Choice<ProfileType>[] = [
+  {
+    value: 'owner',
+    label: PROFILE_LABELS.owner,
+    description: PROFILE_DESCRIPTIONS.owner,
+    icon: 'key',
+  },
+  {
+    value: 'renter',
+    label: PROFILE_LABELS.renter,
+    description: PROFILE_DESCRIPTIONS.renter,
+    icon: 'handshake',
+  },
+]
+
+export function RegisterPage() {
+  const { signUp } = useSession()
+  const [profileType, setProfileType] = useState<ProfileType>('owner')
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [passwordConfirmation, setPasswordConfirmation] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<ApiError | null>(null)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSubmitting(true)
+    setError(null)
+
+    try {
+      await signUp({
+        name,
+        email,
+        password,
+        password_confirmation: passwordConfirmation,
+        profile_type: profileType,
+      })
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught : ApiError.network())
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <AuthLayout
+      title="Bem-vindo ao N1Rota"
+      subtitle="Configure seu perfil para descobrir quanto você realmente ganha."
+      footer={
+        <>
+          Já tem conta?{' '}
+          <Link className={styles.link} to="/entrar">
+            Entrar
+          </Link>
+        </>
+      }
+    >
+      <form className={styles.form} onSubmit={handleSubmit} noValidate>
+        {error && !error.isValidation && <Alert tone="danger">{error.message}</Alert>}
+        <ChoiceCards<ProfileType>
+          legend="Como você trabalha?"
+          name="profile_type"
+          choices={PROFILE_CHOICES}
+          value={profileType}
+          onChange={setProfileType}
+          error={error?.fieldError('profile_type')}
+        />
+        <TextField
+          label="Seu nome"
+          autoComplete="name"
+          placeholder="Ex.: Carlos Silva"
+          required
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          error={error?.fieldError('name')}
+        />
+        <TextField
+          label="E-mail"
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          required
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          error={error?.fieldError('email')}
+        />
+        <TextField
+          label="Senha"
+          type="password"
+          autoComplete="new-password"
+          hint="Mínimo de 8 caracteres, com letras e números."
+          required
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          error={error?.fieldError('password')}
+        />
+        <TextField
+          label="Confirme a senha"
+          type="password"
+          autoComplete="new-password"
+          required
+          value={passwordConfirmation}
+          onChange={(event) => setPasswordConfirmation(event.target.value)}
+        />
+        <Button type="submit" fullWidth loading={submitting} className={styles.submit}>
+          Começar →
+        </Button>
+      </form>
+    </AuthLayout>
+  )
+}

@@ -1,0 +1,82 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--text2);
+}
+
+.control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+/* 16 px nos campos evita zoom automático do iOS ao focar. */
+.input {
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-3);
+  background: var(--bg3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--text-md);
+  transition: border-color var(--transition);
+}
+
+.input::placeholder {
+  color: var(--text3);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--amber);
+}
+
+.input:focus-visible {
+  box-shadow: none;
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--red);
+}
+
+.input[type='date'] {
+  color-scheme: dark;
+}
+
+.withPrefix .input {
+  padding-left: 40px;
+}
+
+.prefix {
+  position: absolute;
+  left: var(--space-3);
+  color: var(--text2);
+  font-size: var(--text-sm);
+  pointer-events: none;
+}
+
+.select {
+  appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238b90a0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+
+.hint {
+  font-size: var(--text-xs);
+  color: var(--text2);
+}
+
+.error {
+  font-size: var(--text-xs);
+  color: var(--red-text);
+}

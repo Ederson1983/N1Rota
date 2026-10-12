@@ -1,0 +1,35 @@
+.navigator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+}
+
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  color: var(--text2);
+}
+
+.arrow:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.arrow:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.label {
+  min-width: 9.5rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+}

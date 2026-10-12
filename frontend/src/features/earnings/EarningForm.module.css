@@ -1,0 +1,75 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.primary {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.amountInput {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.duration {
+  border: 0;
+  min-width: 0;
+}
+
+.durationLegend {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text2);
+}
+
+.durationFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.durationError {
+  margin-top: 6px;
+  font-size: var(--text-xs);
+  color: var(--red-text);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.actions > * {
+  flex: 1;
+}
+
+@media (min-width: 640px) {
+  .primary {
+    grid-template-columns: 2fr 1fr;
+  }
+
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .durationFields {
+    max-width: 50%;
+  }
+
+  .actions > * {
+    flex: 0 0 auto;
+  }
+}

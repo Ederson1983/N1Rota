@@ -1,0 +1,25 @@
+.layout {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.formColumn {
+  scroll-margin-top: calc(var(--topbar-height) + var(--space-3));
+}
+
+/* Card de histórico: o navegador de mês quebra para baixo em telas estreitas. */
+.historyCard > header {
+  flex-wrap: wrap;
+}
+
+@media (min-width: 1280px) {
+  .layout {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .formColumn {
+    position: sticky;
+    top: var(--space-6);
+  }
+}

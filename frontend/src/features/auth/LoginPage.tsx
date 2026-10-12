@@ -1,0 +1,72 @@
+import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
+import { Alert } from '../../components/ui/Alert'
+import { Button } from '../../components/ui/Button'
+import { TextField } from '../../components/ui/Field'
+import { ApiError } from '../../lib/api/ApiError'
+import { useSession } from '../session/SessionContext'
+import { AuthLayout } from './AuthLayout'
+import styles from './auth.module.css'
+
+export function LoginPage() {
+  const { signIn } = useSession()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<ApiError | null>(null)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSubmitting(true)
+    setError(null)
+
+    try {
+      await signIn({ email, password })
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught : ApiError.network())
+      setSubmitting(false)
+    }
+  }
+
+  // Erro de credenciais é exibido no topo: não indica qual campo está errado.
+  const formMessage = error?.isValidation ? error.fieldError('email') : error?.message
+
+  return (
+    <AuthLayout
+      title="Entrar no N1Rota"
+      subtitle="Controle financeiro feito para motoristas de aplicativo."
+      footer={
+        <>
+          Ainda não tem conta?{' '}
+          <Link className={styles.link} to="/cadastro">
+            Criar conta
+          </Link>
+        </>
+      }
+    >
+      <form className={styles.form} onSubmit={handleSubmit} noValidate>
+        {formMessage && <Alert tone="danger">{formMessage}</Alert>}
+        <TextField
+          label="E-mail"
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          required
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+        />
+        <TextField
+          label="Senha"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+        <Button type="submit" fullWidth loading={submitting} className={styles.submit}>
+          Entrar
+        </Button>
+      </form>
+    </AuthLayout>
+  )
+}

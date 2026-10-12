@@ -1,0 +1,73 @@
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (min-width: 1024px) {
+  .kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--amber);
+  color: var(--text-on-amber);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  list-style: none;
+}
+
+.breakdownRow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.breakdownLabel {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.breakdownValue {
+  font-weight: 600;
+  color: var(--green);
+}
+
+.bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--bg4);
+}
+
+.barFill {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--amber);
+  transition: width 400ms ease;
+}
+
+.breakdownMeta {
+  font-size: var(--text-xs);
+  color: var(--text2);
+}
