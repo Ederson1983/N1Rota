@@ -3,6 +3,8 @@ import path from 'node:path'
 /** Instâncias dedicadas ao E2E, em portas distintas do ambiente de desenvolvimento. */
 export const E2E_DATABASE = 'n1rota_e2e'
 export const E2E_API_PORT = 8001
+/** Portas internas dos workers PHP do pool (8110–8113). */
+export const E2E_API_WORKERS_BASE_PORT = 8110
 export const E2E_WEB_PORT = 5174
 export const E2E_WEB_URL = `http://localhost:${E2E_WEB_PORT}`
 

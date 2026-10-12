@@ -13,8 +13,8 @@
     {
       "label": "N1Rota: backend (Laravel :8000)",
       "type": "shell",
-      "command": "php artisan serve --host=127.0.0.1 --port=8000",
-      "options": { "cwd": "${workspaceFolder}/backend" },
+      "command": "node scripts/api-pool.mjs --port 8000 --workers 4 --base-port 8100",
+      "options": { "cwd": "${workspaceFolder}" },
       "isBackground": true,
       "problemMatcher": []
     },

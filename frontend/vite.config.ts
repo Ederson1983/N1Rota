@@ -7,12 +7,11 @@ import { defineConfig } from 'vitest/config'
  * uma única origem (localhost:5173), o que mantém os cookies de sessão
  * same-site e dispensa CORS aberto (doc. mestre §7.2).
  */
-const API_TARGET = process.env.N1ROTA_API_URL ?? 'http://localhost:8000'
+const API_TARGET = process.env.N1ROTA_API_URL ?? 'http://127.0.0.1:8000'
 
 /**
- * O servidor embutido do PHP (php artisan serve) atende uma conexão por vez.
- * Conexões keep-alive do proxy o bloqueariam entre requisições, por isso o
- * proxy abre uma conexão nova por requisição.
+ * Cada worker do pool (scripts/api-pool.mjs) é um php -S de conexão única;
+ * o proxy abre uma conexão nova por requisição para não reter workers.
  */
 const apiAgent = new Agent({ keepAlive: false })
 
