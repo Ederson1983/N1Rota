@@ -5,6 +5,7 @@ namespace Tests\Feature\Tenancy;
 use App\Domain\Finance\Models\DriverProfile;
 use App\Domain\Finance\Models\Earning;
 use App\Domain\Identity\Models\User;
+use App\Domain\Tenancy\Database\TenantTransaction;
 use App\Domain\Tenancy\Exceptions\CrossTenantViolation;
 use App\Domain\Tenancy\Exceptions\TenantContextUnavailable;
 use App\Domain\Tenancy\Models\TenantMembership;
@@ -17,7 +18,9 @@ use Tests\TestCase;
 
 /**
  * Camadas 3 e 4 da defesa em profundidade (doc. mestre §5.2): escopo
- * explícito por tenant na aplicação e FKs compostas no banco.
+ * explícito por tenant na aplicação e FKs compostas no banco. As inserções
+ * diretas rodam sob o tenant que as faz, para que o RLS (camada 5,
+ * RowLevelSecurityTest) não mascare a constraint verificada.
  */
 final class TenantScopeGuardTest extends TestCase
 {
@@ -101,7 +104,7 @@ final class TenantScopeGuardTest extends TestCase
         $this->expectExceptionMessageMatches('/earnings_tenant_id_profile_id_foreign/');
 
         // Inserção direta, contornando a aplicação: a FK composta precisa barrar.
-        DB::table('finance.earnings')->insert([
+        $this->asTenantOf($bob, fn () => DB::table('finance.earnings')->insert([
             'id' => (string) Str::uuid(),
             'tenant_id' => $this->tenantOf($bob)->id,
             'profile_id' => $this->profileOf($alice)->id,
@@ -111,7 +114,7 @@ final class TenantScopeGuardTest extends TestCase
             'amount' => '100.00',
             'amount_basis' => 'net',
             'created_by' => $bob->id,
-        ]);
+        ]));
     }
 
     public function test_database_rejects_invalid_financial_values(): void
@@ -121,7 +124,7 @@ final class TenantScopeGuardTest extends TestCase
         $this->expectException(QueryException::class);
         $this->expectExceptionMessageMatches('/earnings_amount_positive_check/');
 
-        DB::table('finance.earnings')->insert([
+        $this->asTenantOf($alice, fn () => DB::table('finance.earnings')->insert([
             'id' => (string) Str::uuid(),
             'tenant_id' => $this->tenantOf($alice)->id,
             'profile_id' => $this->profileOf($alice)->id,
@@ -131,7 +134,7 @@ final class TenantScopeGuardTest extends TestCase
             'amount' => '-10.00',
             'amount_basis' => 'net',
             'created_by' => $alice->id,
-        ]);
+        ]));
     }
 
     public function test_database_enforces_one_profile_per_type_per_tenant(): void
@@ -139,18 +142,19 @@ final class TenantScopeGuardTest extends TestCase
         $alice = $this->registerDriver();
 
         $this->expectException(QueryException::class);
+        $this->expectExceptionMessageMatches('/unique|duplicate|duplicada/i');
 
-        DB::table('finance.driver_profiles')->insert([
+        $this->asTenantOf($alice, fn () => DB::table('finance.driver_profiles')->insert([
             'id' => (string) Str::uuid(),
             'tenant_id' => $this->tenantOf($alice)->id,
             'profile_type' => 'owner',
-        ]);
+        ]));
     }
 
     private function runAsTenantOf(User $user, callable $callback): mixed
     {
         $membership = TenantMembership::query()->where('user_id', $user->id)->sole();
 
-        return app(TenantContext::class)->runAs($membership->tenant, $membership, $callback);
+        return app(TenantTransaction::class)->runAs($membership->tenant, $membership, $callback);
     }
 }

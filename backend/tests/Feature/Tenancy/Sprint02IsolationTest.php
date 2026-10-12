@@ -52,8 +52,8 @@ final class Sprint02IsolationTest extends TestCase
             ->postJson($base, ['expense_date' => now()->toDateString(), 'category' => 'toll', 'amount' => '1'])
             ->assertNotFound();
 
-        $this->assertDatabaseCount('finance.operating_expenses', 1);
-        $this->assertDatabaseHas('finance.operating_expenses', ['id' => $this->aliceExpense->id, 'deleted_at' => null]);
+        $this->assertRowsPerTenant('finance.operating_expenses', [[$this->alice, 1], [$this->bob, 0]]);
+        $this->asTenantOf($this->alice, fn () => $this->assertDatabaseHas('finance.operating_expenses', ['id' => $this->aliceExpense->id, 'deleted_at' => null]));
     }
 
     public function test_foreign_settings_goals_and_daily_target_are_not_reachable(): void
@@ -70,8 +70,8 @@ final class Sprint02IsolationTest extends TestCase
         ])->assertNotFound();
         $this->actingAsDriver($this->bob)->putJson("{$profile}/goals", ['monthly_received' => '1'])->assertNotFound();
 
-        $this->assertDatabaseCount('finance.financial_settings', 0);
-        $this->assertDatabaseCount('finance.financial_goals', 0);
+        $this->assertRowsPerTenant('finance.financial_settings', [[$this->alice, 0], [$this->bob, 0]]);
+        $this->assertRowsPerTenant('finance.financial_goals', [[$this->alice, 0], [$this->bob, 0]]);
     }
 
     public function test_expense_is_not_reachable_through_other_profile_of_same_tenant(): void

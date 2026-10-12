@@ -37,9 +37,13 @@ export default function globalSetup(): void {
     ])
   }
 
-  execFileSync('php', ['artisan', 'migrate:fresh', '--force', '--no-interaction'], {
-    cwd: path.resolve(import.meta.dirname, '../../backend'),
-    env: backendEnv(),
-    stdio: 'inherit',
-  })
+  execFileSync(
+    'php',
+    ['artisan', 'migrate:fresh', '--database=pgsql_migrations', '--force', '--no-interaction'],
+    {
+      cwd: path.resolve(import.meta.dirname, '../../backend'),
+      env: backendEnv(),
+      stdio: 'inherit',
+    },
+  )
 }

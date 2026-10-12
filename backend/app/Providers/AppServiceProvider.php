@@ -4,8 +4,11 @@ namespace App\Providers;
 
 use App\Domain\Tenancy\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Events\CommandFinished;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -40,6 +43,32 @@ class AppServiceProvider extends ServiceProvider
         Route::pattern('number', '[0-9]{1,3}');
 
         $this->configureRateLimiting();
+        $this->useMigrationIdentityForSchemaCommands();
+    }
+
+    /**
+     * migrate, db:seed e afins rodam com a identidade dona do schema; a
+     * aplicação continua com a de runtime (ADR-0007). A conexão padrão é
+     * restaurada ao fim do comando (relevante nos testes, que migram em processo).
+     */
+    private function useMigrationIdentityForSchemaCommands(): void
+    {
+        $previous = [];
+
+        Event::listen(CommandStarting::class, function (CommandStarting $event) use (&$previous): void {
+            if (! in_array($event->command, config('n1rota.database.schema_commands'), true)) {
+                return;
+            }
+
+            $previous[] = config('database.default');
+            config(['database.default' => config('n1rota.database.migrations_connection')]);
+        });
+
+        Event::listen(CommandFinished::class, function (CommandFinished $event) use (&$previous): void {
+            if (in_array($event->command, config('n1rota.database.schema_commands'), true) && $previous !== []) {
+                config(['database.default' => array_pop($previous)]);
+            }
+        });
     }
 
     private function configureRateLimiting(): void

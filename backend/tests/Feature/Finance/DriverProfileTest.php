@@ -32,10 +32,10 @@ final class DriverProfileTest extends TestCase
             ->assertJsonPath('data.profile_type', 'renter')
             ->assertJsonPath('data.status', 'active');
 
-        $this->assertDatabaseHas('finance.driver_profiles', [
+        $this->asTenantOf($driver, fn () => $this->assertDatabaseHas('finance.driver_profiles', [
             'tenant_id' => $this->tenantOf($driver)->id,
             'profile_type' => 'renter',
-        ]);
+        ]));
     }
 
     public function test_duplicate_profile_type_returns_conflict(): void
@@ -61,9 +61,9 @@ final class DriverProfileTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrorFor('tenant_id', 'error.fields');
 
-        $this->assertDatabaseMissing('finance.driver_profiles', [
+        $this->asTenantOf($alice, fn () => $this->assertDatabaseMissing('finance.driver_profiles', [
             'tenant_id' => $this->tenantOf($alice)->id,
             'profile_type' => 'renter',
-        ]);
+        ]));
     }
 }

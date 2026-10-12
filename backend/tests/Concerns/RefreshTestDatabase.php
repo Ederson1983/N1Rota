@@ -21,4 +21,20 @@ trait RefreshTestDatabase
             throw new RuntimeException("Testes recusados: o banco [{$database}] não é um banco de testes.");
         }
     }
+
+    /**
+     * O schema é recriado pela identidade de migrations; os testes em si rodam
+     * com a conexão padrão, a role de runtime sujeita ao RLS (ADR-0007).
+     *
+     * @return array<string, mixed>
+     */
+    protected function migrateFreshUsing()
+    {
+        return [
+            '--database' => config('n1rota.database.migrations_connection'),
+            '--drop-views' => $this->shouldDropViews(),
+            '--drop-types' => $this->shouldDropTypes(),
+            '--seed' => false,
+        ];
+    }
 }

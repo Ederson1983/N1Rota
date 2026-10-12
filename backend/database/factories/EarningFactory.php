@@ -9,6 +9,7 @@ use App\Domain\Finance\Models\DriverProfile;
 use App\Domain\Finance\Models\Earning;
 use App\Domain\Identity\Models\User;
 use App\Domain\Tenancy\Models\Tenant;
+use Database\Factories\Concerns\CreatesWithinTenant;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -19,6 +20,8 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class EarningFactory extends Factory
 {
+    use CreatesWithinTenant;
+
     protected $model = Earning::class;
 
     /** @return array<string, mixed> */

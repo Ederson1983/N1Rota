@@ -6,6 +6,7 @@ use App\Domain\Finance\Enums\ProfileStatus;
 use App\Domain\Finance\Enums\ProfileType;
 use App\Domain\Finance\Models\DriverProfile;
 use App\Domain\Tenancy\Models\Tenant;
+use Database\Factories\Concerns\CreatesWithinTenant;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -13,6 +14,8 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class DriverProfileFactory extends Factory
 {
+    use CreatesWithinTenant;
+
     protected $model = DriverProfile::class;
 
     /** @return array<string, mixed> */

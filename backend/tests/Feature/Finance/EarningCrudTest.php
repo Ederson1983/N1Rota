@@ -50,13 +50,13 @@ final class EarningCrudTest extends TestCase
             ->assertJsonPath('data.worked_minutes', 510)
             ->assertJsonPath('data.profile_id', $this->profile->id);
 
-        $this->assertDatabaseHas('finance.earnings', [
+        $this->asTenantOf($this->driver, fn () => $this->assertDatabaseHas('finance.earnings', [
             'id' => $response->json('data.id'),
             'tenant_id' => $this->profile->tenant_id,
             'profile_id' => $this->profile->id,
             'amount' => '187.35',
             'created_by' => $this->driver->id,
-        ]);
+        ]));
     }
 
     public function test_optional_fields_default_to_zero(): void
@@ -97,7 +97,7 @@ final class EarningCrudTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrorFor($field, 'error.fields');
 
-        $this->assertDatabaseCount('finance.earnings', 0);
+        $this->asTenantOf($this->driver, fn () => $this->assertDatabaseCount('finance.earnings', 0));
     }
 
     public function test_listing_is_filtered_by_month_and_ordered_by_date(): void
@@ -144,11 +144,11 @@ final class EarningCrudTest extends TestCase
             ->assertJsonPath('data.amount_basis', 'gross')
             ->assertJsonPath('data.work_date', '2026-10-11');
 
-        $this->assertDatabaseHas('finance.earnings', [
+        $this->asTenantOf($this->driver, fn () => $this->assertDatabaseHas('finance.earnings', [
             'id' => $earning->id,
             'amount' => '99.90',
             'updated_by' => $this->driver->id,
-        ]);
+        ]));
     }
 
     public function test_deletion_is_logical_and_hides_the_record(): void
@@ -159,7 +159,7 @@ final class EarningCrudTest extends TestCase
             ->deleteJson($this->earningsUrl($earning))
             ->assertNoContent();
 
-        $this->assertSoftDeleted('finance.earnings', ['id' => $earning->id]);
+        $this->asTenantOf($this->driver, fn () => $this->assertSoftDeleted('finance.earnings', ['id' => $earning->id]));
 
         $this->actingAsDriver($this->driver)->getJson($this->earningsUrl($earning))->assertNotFound();
         $this->actingAsDriver($this->driver)->getJson($this->earningsUrl())->assertJsonCount(0, 'data');
@@ -167,7 +167,7 @@ final class EarningCrudTest extends TestCase
 
     public function test_archived_profile_does_not_accept_new_earnings(): void
     {
-        DriverProfile::withoutGlobalScopes()->whereKey($this->profile->id)->update(['status' => ProfileStatus::Archived]);
+        $this->asTenantOf($this->driver, fn () => DriverProfile::withoutGlobalScopes()->whereKey($this->profile->id)->update(['status' => ProfileStatus::Archived]));
 
         $this->actingAsDriver($this->driver)
             ->postJson($this->earningsUrl(), $this->payload())

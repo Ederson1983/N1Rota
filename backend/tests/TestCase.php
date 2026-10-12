@@ -6,6 +6,7 @@ use App\Domain\Finance\Enums\ProfileType;
 use App\Domain\Finance\Models\DriverProfile;
 use App\Domain\Identity\Actions\RegisterDriver;
 use App\Domain\Identity\Models\User;
+use App\Domain\Tenancy\Database\TenantTransaction;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\Models\TenantMembership;
 use App\Domain\Tenancy\Scopes\TenantScope;
@@ -65,12 +66,38 @@ abstract class TestCase extends BaseTestCase
         return TenantMembership::query()->where('user_id', $user->id)->sole()->tenant;
     }
 
-    /** Leitura de verificação, fora do escopo de tenant (apenas em testes). */
+    /**
+     * Executa leituras/gravações de verificação sob o tenant do motorista,
+     * também no PostgreSQL: a suíte usa a role de runtime, sujeita ao RLS.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    protected function asTenantOf(User $user, callable $callback): mixed
+    {
+        return app(TenantTransaction::class)->run($this->tenantOf($user)->id, $callback);
+    }
+
+    /**
+     * Sob o RLS não há visão global: a contagem é conferida tenant a tenant.
+     *
+     * @param  list<array{User, int}>  $expected  [motorista, linhas esperadas no tenant dele]
+     */
+    protected function assertRowsPerTenant(string $table, array $expected): void
+    {
+        foreach ($expected as [$user, $count]) {
+            $this->asTenantOf($user, fn () => $this->assertDatabaseCount($table, $count));
+        }
+    }
+
+    /** Leitura de verificação, fora do escopo da aplicação (apenas em testes). */
     protected function profileOf(User $user, ProfileType $profileType = ProfileType::Owner): DriverProfile
     {
-        return DriverProfile::withoutGlobalScope(TenantScope::class)
+        return $this->asTenantOf($user, fn () => DriverProfile::withoutGlobalScope(TenantScope::class)
             ->where('tenant_id', $this->tenantOf($user)->id)
             ->where('profile_type', $profileType)
-            ->sole();
+            ->sole());
     }
 }

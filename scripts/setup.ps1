@@ -10,7 +10,11 @@ function Invoke-Step([string] $description, [scriptblock] $command) {
     if ($LASTEXITCODE -ne 0) { throw "Falha: $description (código $LASTEXITCODE)." }
 }
 
-function New-Secret { -join ((48..57) + (97..102) | Get-Random -Count 32 | ForEach-Object { [char]$_ }) }
+function New-Secret {
+    $bytes = New-Object byte[] 24
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    -join ($bytes | ForEach-Object { $_.ToString('x2') })
+}
 
 # 1. Segredos locais (nunca versionados)
 $infraEnv = Join-Path $root 'infra\.env'
@@ -31,10 +35,14 @@ Push-Location (Join-Path $root 'backend')
 try {
     Invoke-Step 'composer install' { php $composer install --no-interaction }
     if (-not (Test-Path '.env')) {
-        (Get-Content '.env.example') -replace '^DB_PASSWORD=$', "DB_PASSWORD=$dbPassword" | Set-Content -Encoding utf8 '.env'
+        # Runtime e migrations usam identidades distintas (ADR-0007).
+        (Get-Content '.env.example') -replace '^DB_PASSWORD=$', "DB_PASSWORD=$(New-Secret)" -replace '^DB_MIGRATION_PASSWORD=$', "DB_MIGRATION_PASSWORD=$dbPassword" |
+            Set-Content -Encoding utf8 '.env'
         Invoke-Step 'gerar APP_KEY' { php artisan key:generate --no-interaction }
     }
     Invoke-Step 'aplicar migrations' { php artisan migrate --force --no-interaction }
+    Invoke-Step 'provisionar a role de runtime' { php artisan n1rota:db:provision-runtime-role }
+    Invoke-Step 'verificar o RLS' { php artisan n1rota:db:verify-rls }
 } finally { Pop-Location }
 
 # 4. Frontend

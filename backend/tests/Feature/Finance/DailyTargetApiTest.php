@@ -120,7 +120,7 @@ final class DailyTargetApiTest extends TestCase
             ->getJson($this->url('2026-11'))
             ->assertJsonPath('data.settings.desired_income', '4000.00');
 
-        $this->assertDatabaseCount('finance.financial_settings', 2);
+        $this->asTenantOf($this->driver, fn () => $this->assertDatabaseCount('finance.financial_settings', 2));
     }
 
     public function test_settings_of_owner_and_renter_profiles_are_independent(): void

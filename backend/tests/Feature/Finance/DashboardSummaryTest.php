@@ -82,7 +82,8 @@ final class DashboardSummaryTest extends TestCase
     public function test_soft_deleted_earnings_are_excluded(): void
     {
         $this->earning(['amount' => '50.00']);
-        $this->earning(['amount' => '70.00'])->delete();
+        $deleted = $this->earning(['amount' => '70.00']);
+        $this->asTenantOf($this->driver, fn () => $deleted->delete());
 
         $this->actingAsDriver($this->driver)
             ->getJson($this->dashboardUrl())

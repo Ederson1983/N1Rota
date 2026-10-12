@@ -79,10 +79,10 @@ final class EarningIsolationTest extends TestCase
             ->putJson($this->earningUrl(), $this->validPayload(['amount' => '1.00']))
             ->assertNotFound();
 
-        $this->assertDatabaseHas('finance.earnings', [
+        $this->asTenantOf($this->alice, fn () => $this->assertDatabaseHas('finance.earnings', [
             'id' => $this->aliceEarning->id,
             'amount' => $this->aliceEarning->amount,
-        ]);
+        ]));
     }
 
     public function test_other_driver_cannot_delete_earning(): void
@@ -91,10 +91,10 @@ final class EarningIsolationTest extends TestCase
             ->deleteJson($this->earningUrl())
             ->assertNotFound();
 
-        $this->assertDatabaseHas('finance.earnings', [
+        $this->asTenantOf($this->alice, fn () => $this->assertDatabaseHas('finance.earnings', [
             'id' => $this->aliceEarning->id,
             'deleted_at' => null,
-        ]);
+        ]));
     }
 
     public function test_other_driver_cannot_create_earning_in_foreign_profile(): void
@@ -103,7 +103,7 @@ final class EarningIsolationTest extends TestCase
             ->postJson("/api/v1/profiles/{$this->aliceProfile->id}/earnings", $this->validPayload())
             ->assertNotFound();
 
-        $this->assertDatabaseCount('finance.earnings', 1);
+        $this->assertRowsPerTenant('finance.earnings', [[$this->alice, 1], [$this->bob, 0]]);
     }
 
     public function test_listing_only_returns_own_earnings(): void
@@ -132,7 +132,7 @@ final class EarningIsolationTest extends TestCase
             ->assertJsonValidationErrorFor('tenant_id', 'error.fields')
             ->assertJsonValidationErrorFor('profile_id', 'error.fields');
 
-        $this->assertDatabaseCount('finance.earnings', 1);
+        $this->assertRowsPerTenant('finance.earnings', [[$this->alice, 1], [$this->bob, 0]]);
     }
 
     public function test_earning_is_not_reachable_through_another_profile_of_same_tenant(): void

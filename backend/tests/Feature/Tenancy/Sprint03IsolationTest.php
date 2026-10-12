@@ -45,10 +45,10 @@ final class Sprint03IsolationTest extends TestCase
             'display_name' => 'X', 'acquisition_value' => '1', 'residual_value' => '0', 'depreciation_km' => 100000,
         ])->assertNotFound();
 
-        $this->assertDatabaseHas('finance.personal_expenses', ['id' => $expense, 'deleted_at' => null]);
-        $this->assertDatabaseMissing('finance.personal_expense_payments', ['expense_id' => $expense]);
-        $this->assertDatabaseHas('finance.debt_installments', ['debt_id' => $debt, 'paid_at' => null]);
-        $this->assertDatabaseCount('vehicle.vehicles', 0);
+        $this->asTenantOf($alice, fn () => $this->assertDatabaseHas('finance.personal_expenses', ['id' => $expense, 'deleted_at' => null]));
+        $this->asTenantOf($alice, fn () => $this->assertDatabaseMissing('finance.personal_expense_payments', ['expense_id' => $expense]));
+        $this->asTenantOf($alice, fn () => $this->assertDatabaseHas('finance.debt_installments', ['debt_id' => $debt, 'paid_at' => null]));
+        $this->assertRowsPerTenant('vehicle.vehicles', [[$alice, 0], [$bob, 0]]);
     }
 
     public function test_mei_records_are_per_tenant(): void

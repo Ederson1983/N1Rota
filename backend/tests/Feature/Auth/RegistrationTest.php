@@ -30,10 +30,10 @@ final class RegistrationTest extends TestCase
             'role' => 'owner',
             'status' => 'active',
         ]);
-        $this->assertDatabaseHas('finance.driver_profiles', [
+        $this->asTenantOf($user, fn () => $this->assertDatabaseHas('finance.driver_profiles', [
             'tenant_id' => $tenant->id,
             'profile_type' => 'renter',
-        ]);
+        ]));
     }
 
     public function test_registered_driver_is_authenticated_with_resolved_tenant(): void

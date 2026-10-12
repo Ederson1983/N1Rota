@@ -45,12 +45,12 @@ final class OperatingExpenseCrudTest extends TestCase
             ->assertJsonPath('data.fuel_liters', '41.500')
             ->assertJsonPath('data.description', 'Posto Shell');
 
-        $this->assertDatabaseHas('finance.operating_expenses', [
+        $this->asTenantOf($this->driver, fn () => $this->assertDatabaseHas('finance.operating_expenses', [
             'id' => $response->json('data.id'),
             'tenant_id' => $this->profile->tenant_id,
             'profile_id' => $this->profile->id,
             'created_by' => $this->driver->id,
-        ]);
+        ]));
     }
 
     /** @return array<string, array{array<string, mixed>, string}> */
@@ -76,7 +76,7 @@ final class OperatingExpenseCrudTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrorFor($field, 'error.fields');
 
-        $this->assertDatabaseCount('finance.operating_expenses', 0);
+        $this->asTenantOf($this->driver, fn () => $this->assertDatabaseCount('finance.operating_expenses', 0));
     }
 
     public function test_listing_filters_by_month_and_category(): void
@@ -115,11 +115,11 @@ final class OperatingExpenseCrudTest extends TestCase
             ->assertJsonPath('data.category', 'car_wash')
             ->assertJsonPath('data.fuel_liters', null);
 
-        $this->assertDatabaseHas('finance.operating_expenses', [
+        $this->asTenantOf($this->driver, fn () => $this->assertDatabaseHas('finance.operating_expenses', [
             'id' => $expense->id,
             'updated_by' => $this->driver->id,
             'fuel_liters' => null,
-        ]);
+        ]));
     }
 
     public function test_deletion_is_logical(): void
@@ -128,13 +128,13 @@ final class OperatingExpenseCrudTest extends TestCase
 
         $this->actingAsDriver($this->driver)->deleteJson($this->url($expense))->assertNoContent();
 
-        $this->assertSoftDeleted('finance.operating_expenses', ['id' => $expense->id]);
+        $this->asTenantOf($this->driver, fn () => $this->assertSoftDeleted('finance.operating_expenses', ['id' => $expense->id]));
         $this->actingAsDriver($this->driver)->getJson($this->url())->assertJsonCount(0, 'data');
     }
 
     public function test_archived_profile_does_not_accept_new_costs(): void
     {
-        DriverProfile::withoutGlobalScopes()->whereKey($this->profile->id)->update(['status' => ProfileStatus::Archived]);
+        $this->asTenantOf($this->driver, fn () => DriverProfile::withoutGlobalScopes()->whereKey($this->profile->id)->update(['status' => ProfileStatus::Archived]));
 
         $this->actingAsDriver($this->driver)
             ->postJson($this->url(), $this->payload())

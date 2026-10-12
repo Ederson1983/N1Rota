@@ -11,4 +11,17 @@ return [
         'registrations_per_hour' => (int) env('N1ROTA_REGISTRATIONS_PER_HOUR', 10),
         'password_min_length' => (int) env('N1ROTA_PASSWORD_MIN_LENGTH', 8),
     ],
+
+    /*
+     * Identidades do PostgreSQL (ADR-0007). Comandos que alteram o schema usam a
+     * conexão de migrations; a aplicação usa somente a de runtime.
+     */
+    'database' => [
+        'runtime_connection' => 'pgsql',
+        'migrations_connection' => 'pgsql_migrations',
+        // Comandos executados com a identidade dona do schema.
+        'schema_commands' => ['migrate', 'migrate:fresh', 'migrate:install', 'migrate:refresh', 'migrate:reset', 'migrate:rollback', 'migrate:status', 'db:seed', 'db:wipe', 'schema:dump'],
+        // Schemas em que toda tabela com tenant_id precisa de RLS forçado.
+        'rls_schemas' => ['finance', 'vehicle', 'billing'],
+    ],
 ];

@@ -5,6 +5,7 @@ namespace App\Domain\Identity\Actions;
 use App\Domain\Finance\Enums\ProfileType;
 use App\Domain\Finance\Models\DriverProfile;
 use App\Domain\Identity\Models\User;
+use App\Domain\Tenancy\Database\TenantTransaction;
 use App\Domain\Tenancy\Enums\MembershipRole;
 use App\Domain\Tenancy\Models\Tenant;
 use App\Domain\Tenancy\Models\TenantMembership;
@@ -17,6 +18,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class RegisterDriver
 {
+    public function __construct(private readonly TenantTransaction $tenantTransaction) {}
+
     public function handle(string $name, string $email, string $password, ProfileType $profileType): User
     {
         return DB::transaction(function () use ($name, $email, $password, $profileType): User {
@@ -34,10 +37,13 @@ final class RegisterDriver
                 'role' => MembershipRole::Owner,
             ]);
 
-            // Ainda não há contexto autorizado nesta etapa; o tenant é explícito.
-            $profile = new DriverProfile(['profile_type' => $profileType]);
-            $profile->tenant_id = $tenant->getKey();
-            $profile->save();
+            // Ainda não há sessão autorizada nesta etapa; o tenant é explícito,
+            // inclusive para o RLS do PostgreSQL.
+            $this->tenantTransaction->run($tenant->getKey(), function () use ($tenant, $profileType): void {
+                $profile = new DriverProfile(['profile_type' => $profileType]);
+                $profile->tenant_id = $tenant->getKey();
+                $profile->save();
+            });
 
             return $user;
         });
