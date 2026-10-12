@@ -167,12 +167,7 @@ export interface FinancialSettings {
 export type FinancialSettingsInput = Omit<FinancialSettings, 'effective_from'> & { month: string }
 
 export type DailyTargetStatus =
-  | 'goal_reached'
-  | 'no_days_left'
-  | 'month_closed'
-  | 'met_today'
-  | 'on_track'
-  | 'behind'
+  'goal_reached' | 'no_days_left' | 'month_closed' | 'met_today' | 'on_track' | 'behind'
 
 export interface DailyTargetResult {
   policy_version: string
@@ -218,7 +213,8 @@ export type GoalMetric =
   | 'worked_minutes'
   | 'savings'
 
-export type GoalUnavailableReason = 'platform_rate_not_configured' | 'requires_personal_expenses_module'
+export type GoalUnavailableReason =
+  'platform_rate_not_configured' | 'requires_personal_expenses_module'
 
 export interface GoalMetricProgress {
   metric: GoalMetric
@@ -249,7 +245,12 @@ export interface GoalProgress {
   monthly: GoalMetricProgress[]
   week: GoalMetricProgress & { start: string; end: string }
   today: (GoalMetricProgress & { date: string }) | null
-  week_days: Array<{ date: string; received: DecimalString; is_today: boolean; met_daily_goal: boolean }>
+  week_days: Array<{
+    date: string
+    received: DecimalString
+    is_today: boolean
+    met_daily_goal: boolean
+  }>
   recent_weeks: Array<{ start: string; end: string; received: DecimalString }>
 }
 

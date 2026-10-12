@@ -1,0 +1,121 @@
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.columns {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 1024px) {
+  .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: var(--space-4);
+  list-style: none;
+}
+
+.day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-2) 2px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  text-align: center;
+}
+
+.today {
+  border-color: var(--amber);
+}
+
+.met {
+  border-color: var(--green);
+}
+
+.dayName {
+  font-size: 0.6875rem;
+  color: var(--text2);
+  text-transform: capitalize;
+}
+
+.dayValue {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.met .dayValue {
+  color: var(--green);
+}
+
+.dayMet {
+  color: var(--green);
+}
+
+.periods {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .periods {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.period,
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.metrics {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  list-style: none;
+}
+
+.metricHeader {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.metricValue {
+  color: var(--text2);
+}
+
+.metricValue strong {
+  color: var(--text);
+}
+
+.muted,
+.unavailable {
+  font-size: var(--text-xs);
+  color: var(--text2);
+}
+
+@media (min-width: 768px) {
+  .dayName,
+  .dayValue {
+    font-size: var(--text-xs);
+  }
+}

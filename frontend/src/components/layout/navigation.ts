@@ -26,14 +26,14 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', to: '/' },
       { id: 'earnings', label: 'Ganhos', icon: 'earnings', to: '/ganhos' },
-      { id: 'daily-target', label: 'Régua do Dia', icon: 'dailyTarget' },
-      { id: 'goals', label: 'Metas', icon: 'goals' },
+      { id: 'daily-target', label: 'Régua do Dia', icon: 'dailyTarget', to: '/regua' },
+      { id: 'goals', label: 'Metas', icon: 'goals', to: '/metas' },
     ],
   },
   {
     title: 'Custos',
     items: [
-      { id: 'operating-costs', label: 'Custos operacionais', icon: 'costs' },
+      { id: 'operating-costs', label: 'Custos operacionais', icon: 'costs', to: '/custos' },
       { id: 'personal-expenses', label: 'Despesas pessoais', icon: 'home' },
       { id: 'debts', label: 'Dívidas & parcelas', icon: 'card' },
     ],
@@ -55,7 +55,7 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   {
     title: 'Conta',
-    items: [{ id: 'profile', label: 'Meu perfil', icon: 'user' }],
+    items: [{ id: 'profile', label: 'Meu perfil', icon: 'user', to: '/perfil' }],
   },
 ]
 

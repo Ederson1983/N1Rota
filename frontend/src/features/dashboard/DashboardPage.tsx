@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Alert } from '../../components/ui/Alert'
@@ -11,9 +11,11 @@ import type { MonthlySummary } from '../../lib/api/contracts'
 import { formatCurrency, formatDistance, formatDuration, formatInteger } from '../../lib/format'
 import { useApiResource, type ApiResource } from '../../lib/hooks/useApiResource'
 import { fetchMonthlySummary } from '../earnings/earningsApi'
+import { COST_CATEGORY_LABELS } from '../costs/labels'
 import { PLATFORM_LABELS } from '../earnings/labels'
 import { PROFILE_LABELS } from '../profiles/labels'
 import { useAuthenticatedSession } from '../session/SessionContext'
+import { DailyTargetSummaryCard } from './DailyTargetSummaryCard'
 import styles from './DashboardPage.module.css'
 
 const MONTH_LENGTH = 7
@@ -36,12 +38,21 @@ export function DashboardPage() {
         subtitle={`${user.name} · ${PROFILE_LABELS[activeProfile.profile_type]}`}
         actions={<MonthNavigator month={month} maxMonth={currentMonth} onChange={setMonth} />}
       />
-      <DashboardContent resource={summary} />
+      <DashboardContent resource={summary}>
+        <DailyTargetSummaryCard profileId={activeProfile.id} month={month} />
+      </DashboardContent>
     </>
   )
 }
 
-function DashboardContent({ resource }: { resource: ApiResource<MonthlySummary> }) {
+function DashboardContent({
+  resource,
+  children,
+}: {
+  resource: ApiResource<MonthlySummary>
+  /** Conteúdo inserido após os indicadores principais (Régua do Dia). */
+  children?: ReactNode
+}) {
   if (resource.isLoading) {
     return <LoadingState label="Calculando indicadores…" />
   }
@@ -50,58 +61,111 @@ function DashboardContent({ resource }: { resource: ApiResource<MonthlySummary> 
     return <ErrorState error={resource.error ?? ApiError.network()} onRetry={resource.reload} />
   }
 
-  const { totals, by_platform: byPlatform, by_amount_basis: byBasis } = resource.data
+  const { totals, by_platform: byPlatform, costs, results } = resource.data
 
-  if (totals.entries_count === 0) {
+  if (totals.entries_count === 0 && costs.entries_count === 0) {
     return (
-      <Card>
-        <EmptyState
-          icon="earnings"
-          title="Nenhum ganho registrado neste mês"
-          description="Comece registrando suas corridas para ver seus indicadores."
-          action={
-            <Link className={styles.cta} to="/ganhos#registrar">
-              Registrar ganho
-            </Link>
-          }
-        />
-      </Card>
+      <div className={styles.content}>
+        {children}
+        <Card>
+          <EmptyState
+            icon="earnings"
+            title="Nenhum lançamento neste mês"
+            description="Registre suas corridas e custos para ver seus indicadores."
+            action={
+              <Link className={styles.cta} to="/ganhos#registrar">
+                Registrar ganho
+              </Link>
+            }
+          />
+        </Card>
+      </div>
     )
   }
+
+  const positiveResult = Number(results.operating_result) >= 0
 
   return (
     <div className={styles.content}>
       <div className={styles.kpis}>
         <Kpi
-          label="Recebido no mês"
-          value={formatCurrency(totals.received_total)}
+          label="Recebido (líquido)"
+          value={formatCurrency(results.received_net)}
           detail={`inclui ${formatCurrency(totals.tips_total)} em gorjetas`}
           tone="green"
         />
         <Kpi
-          label="Corridas"
-          value={formatInteger(totals.rides_count)}
-          detail={`${totals.worked_days} ${totals.worked_days === 1 ? 'dia trabalhado' : 'dias trabalhados'}`}
-          tone="amber"
+          label="Custos operacionais"
+          value={formatCurrency(costs.amount_total)}
+          detail={`${costs.entries_count} ${costs.entries_count === 1 ? 'lançamento' : 'lançamentos'}`}
+          tone="red"
         />
-        <Kpi label="Km rodados" value={formatDistance(totals.distance_km)} tone="blue" />
         <Kpi
-          label="Tempo trabalhado"
-          value={formatDuration(totals.worked_minutes)}
-          detail={`${totals.entries_count} ${totals.entries_count === 1 ? 'lançamento' : 'lançamentos'}`}
+          label="Resultado após custos"
+          value={formatCurrency(results.operating_result)}
+          detail={
+            positiveResult ? 'recebido − custos operacionais' : 'custos maiores que o recebido'
+          }
+          tone={positiveResult ? 'amber' : 'red'}
+        />
+        <Kpi
+          label="Resultado por km"
+          value={
+            results.operating_result_per_km === null
+              ? '—'
+              : `${formatCurrency(results.operating_result_per_km)}/km`
+          }
+          detail={formatDistance(totals.distance_km)}
+          tone="blue"
         />
       </div>
 
-      {Number(byBasis.gross) > 0 && (
-        <Alert tone="info">
-          {formatCurrency(byBasis.gross)} deste mês foram informados como valor bruto (antes da taxa
-          da plataforma).
+      {Number(results.unconverted_gross_amount) > 0 && (
+        <Alert tone="warning">
+          {formatCurrency(results.unconverted_gross_amount)} foram lançados como valor bruto e não
+          entram no recebido até você informar a taxa da plataforma na{' '}
+          <Link to="/regua">Régua do Dia</Link>.
         </Alert>
       )}
 
-      <Card title="Recebido por plataforma" titleId="by-platform-title">
-        <PlatformBreakdown rows={byPlatform} />
-      </Card>
+      {children}
+
+      <div className={styles.kpis}>
+        <Kpi
+          label="Corridas"
+          value={formatInteger(totals.rides_count)}
+          detail={`${totals.worked_days} ${totals.worked_days === 1 ? 'dia trabalhado' : 'dias trabalhados'}`}
+        />
+        <Kpi label="Km rodados" value={formatDistance(totals.distance_km)} />
+        <Kpi
+          label="Tempo trabalhado"
+          value={formatDuration(totals.worked_minutes)}
+          detail={`${totals.entries_count} ${totals.entries_count === 1 ? 'ganho' : 'ganhos'}`}
+        />
+        <Kpi label="Gorjetas" value={formatCurrency(totals.tips_total)} />
+      </div>
+
+      <div className={styles.columns}>
+        {byPlatform.length > 0 && (
+          <Card title="Recebido por plataforma" titleId="by-platform-title">
+            <PlatformBreakdown rows={byPlatform} />
+          </Card>
+        )}
+        {costs.by_category.length > 0 && (
+          <Card title="Custos por categoria" titleId="by-category-title">
+            <ul className={styles.breakdown}>
+              {costs.by_category.map((row) => (
+                <li key={row.category} className={styles.breakdownLabel}>
+                  <span>{COST_CATEGORY_LABELS[row.category]}</span>
+                  <span className={`${styles.costValue} tabular`}>
+                    {formatCurrency(row.amount_total)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+      </div>
     </div>
   )
 }

@@ -8,7 +8,7 @@ import {
   formatShortDate,
 } from '../../lib/format'
 import { PLATFORM_LABELS, SHIFT_LABELS } from './labels'
-import styles from './EarningList.module.css'
+import styles from '../../components/data/RecordList.module.css'
 
 interface EarningListProps {
   earnings: Earning[]

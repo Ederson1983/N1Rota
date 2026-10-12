@@ -3,6 +3,17 @@
   gap: var(--space-4);
 }
 
+.historyColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.filters {
+  margin-bottom: var(--space-4);
+}
+
 .formColumn {
   scroll-margin-top: calc(var(--topbar-height) + var(--space-3));
 }

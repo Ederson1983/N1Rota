@@ -13,7 +13,7 @@ import { createEarning, deleteEarning, updateEarning } from './earningsApi'
 import { EarningForm } from './EarningForm'
 import { earningToForm, emptyEarningForm } from './earningFormModel'
 import { MonthEarnings } from './MonthEarnings'
-import styles from './EarningsPage.module.css'
+import styles from '../../components/layout/RecordPage.module.css'
 
 const MONTH_LENGTH = 7
 

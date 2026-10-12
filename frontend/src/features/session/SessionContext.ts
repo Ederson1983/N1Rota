@@ -18,6 +18,8 @@ export interface SessionValue {
   signOut(): Promise<void>
   selectProfile(profileId: string): void
   addProfile(profileType: ProfileType): Promise<void>
+  /** Aplica dados do motorista atualizados no servidor (PUT /account). */
+  applyAccount(context: TenantContext, userName: string): void
   reload(): Promise<void>
 }
 

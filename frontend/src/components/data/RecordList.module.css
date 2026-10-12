@@ -48,6 +48,11 @@
   white-space: nowrap;
 }
 
+/* Saídas (custos) em vermelho, como no Rota Livre. */
+.totalNegative {
+  color: var(--red-text);
+}
+
 .details {
   display: flex;
   flex-wrap: wrap;

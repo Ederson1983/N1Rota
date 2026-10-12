@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef } from 'react'
+import { useId } from 'react'
+import { useModalDialog } from '../../lib/hooks/useModalDialog'
 import { Button } from './Button'
 import styles from './ConfirmDialog.module.css'
 
@@ -25,20 +26,9 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
+  const dialogRef = useModalDialog(open)
   const titleId = useId()
   const descriptionId = useId()
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (dialog === null) return
-
-    if (open && !dialog.open) {
-      dialog.showModal()
-    } else if (!open && dialog.open) {
-      dialog.close()
-    }
-  }, [open])
 
   return (
     <dialog

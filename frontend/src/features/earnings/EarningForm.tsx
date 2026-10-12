@@ -3,6 +3,7 @@ import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { SelectField, TextField, type SelectOption } from '../../components/ui/Field'
 import { ApiError } from '../../lib/api/ApiError'
+import { fieldErrors } from '../../lib/api/fieldErrors'
 import type { AmountBasis, EarningInput, Platform, Shift } from '../../lib/api/contracts'
 import {
   parseEarningForm,
@@ -17,7 +18,7 @@ import {
   SHIFT_LABELS,
   SHIFTS,
 } from './labels'
-import styles from './EarningForm.module.css'
+import styles from '../../components/forms/RecordForm.module.css'
 
 const PLATFORM_OPTIONS: SelectOption<Platform>[] = PLATFORMS.map((value) => ({
   value,
@@ -81,7 +82,7 @@ export function EarningForm({
     } catch (caught) {
       const apiError = caught instanceof ApiError ? caught : ApiError.network()
       if (apiError.isValidation) {
-        setErrors(toFormErrors(apiError))
+        setErrors(fieldErrors(apiError, EARNING_FIELDS))
       } else {
         setFormError(apiError.message)
       }
@@ -213,23 +214,14 @@ export function EarningForm({
   )
 }
 
-function toFormErrors(error: ApiError): EarningFormErrors {
-  const fields: (keyof EarningInput)[] = [
-    'work_date',
-    'platform',
-    'shift',
-    'amount',
-    'amount_basis',
-    'tips',
-    'rides_count',
-    'distance_km',
-    'worked_minutes',
-  ]
-
-  return Object.fromEntries(
-    fields.flatMap((field) => {
-      const message = error.fieldError(field)
-      return message ? [[field, message]] : []
-    }),
-  )
-}
+const EARNING_FIELDS = [
+  'work_date',
+  'platform',
+  'shift',
+  'amount',
+  'amount_basis',
+  'tips',
+  'rides_count',
+  'distance_km',
+  'worked_minutes',
+] as const satisfies readonly (keyof EarningInput)[]

@@ -121,6 +121,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     )
   }, [])
 
+  const applyAccount = useCallback((context: TenantContext, userName: string) => {
+    setState((current) =>
+      current.user === null
+        ? current
+        : { ...current, context, user: { ...current.user, name: userName } },
+    )
+  }, [])
+
   const value = useMemo<SessionValue>(() => {
     const profiles: DriverProfile[] = state.context?.profiles ?? []
 
@@ -136,9 +144,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       signOut,
       selectProfile,
       addProfile,
+      applyAccount,
       reload,
     }
-  }, [state, signIn, signUp, signOut, selectProfile, addProfile, reload])
+  }, [state, signIn, signUp, signOut, selectProfile, addProfile, applyAccount, reload])
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

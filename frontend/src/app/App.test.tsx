@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -64,7 +64,16 @@ const EMPTY_SUMMARY = {
   },
   by_amount_basis: { net: '0.00', gross: '0.00' },
   by_platform: [],
+  costs: { entries_count: 0, amount_total: '0.00', fuel_liters: '0.000', by_category: [] },
+  results: {
+    platform_rate_configured: false,
+    received_net: '0.00',
+    unconverted_gross_amount: '0.00',
+    operating_result: '0.00',
+    operating_result_per_km: null,
+  },
 }
+const UNCONFIGURED_TARGET = { month: '2026-10', configured: false, settings: null, result: null }
 
 describe('App', () => {
   beforeEach(() => {
@@ -114,6 +123,7 @@ describe('App', () => {
       }
       if (!authenticated) return unauthenticated
       if (url.endsWith('/tenant-context')) return jsonResponse(200, { data: CONTEXT })
+      if (url.includes('/daily-target')) return jsonResponse(200, { data: UNCONFIGURED_TARGET })
       if (url.includes('/dashboard')) return jsonResponse(200, { data: EMPTY_SUMMARY })
       return jsonResponse(404, { error: { code: 'not_found', message: 'Não encontrado.' } })
     })
@@ -125,7 +135,8 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
 
     expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
-    expect(await screen.findByText('Nenhum ganho registrado neste mês')).toBeInTheDocument()
+    expect(await screen.findByText('Nenhum lançamento neste mês')).toBeInTheDocument()
+    expect(await screen.findByText(/Configure a Régua/)).toBeInTheDocument()
 
     const loginCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/auth/login'))
     const headers = loginCall?.[1]?.headers as Record<string, string>
@@ -137,6 +148,7 @@ describe('App', () => {
     mockApi((url) => {
       if (url.endsWith('/me')) return jsonResponse(200, { data: USER })
       if (url.endsWith('/tenant-context')) return jsonResponse(200, { data: CONTEXT })
+      if (url.includes('/daily-target')) return jsonResponse(200, { data: UNCONFIGURED_TARGET })
       return jsonResponse(200, { data: EMPTY_SUMMARY })
     })
 
@@ -147,5 +159,9 @@ describe('App', () => {
     expect(nav).toHaveTextContent('Aluguel semanal')
     expect(nav).not.toHaveTextContent('Manutenção')
     expect(nav).toHaveTextContent('Em breve')
+    // Módulos entregues na Sprint 02 são links navegáveis.
+    for (const name of ['Régua do Dia', 'Metas', 'Custos operacionais', 'Meu perfil']) {
+      expect(within(nav).getByRole('link', { name })).toBeInTheDocument()
+    }
   })
 })
