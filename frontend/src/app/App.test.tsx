@@ -69,11 +69,37 @@ const EMPTY_SUMMARY = {
     platform_rate_configured: false,
     received_net: '0.00',
     unconverted_gross_amount: '0.00',
+    work_costs_total: '0.00',
     operating_result: '0.00',
     operating_result_per_km: null,
+    final_balance: '0.00',
+  },
+  vehicle: { maintenance_total: '0.00', rental_paid_total: '0.00' },
+  personal_expenses: {
+    planned_total: '0.00',
+    paid_total: '0.00',
+    pending_total: '0.00',
+    overdue_total: '0.00',
+    overdue_count: 0,
+    by_category: [],
+  },
+  debts: {
+    month_due_total: '0.00',
+    month_paid_total: '0.00',
+    month_due_count: 0,
+    month_paid_count: 0,
+    outstanding_balance: '0.00',
+    overdue_total: '0.00',
+    overdue_count: 0,
   },
 }
-const UNCONFIGURED_TARGET = { month: '2026-10', configured: false, settings: null, result: null }
+const UNCONFIGURED_TARGET = {
+  month: '2026-10',
+  configured: false,
+  settings: null,
+  result: null,
+  sources: null,
+}
 
 describe('App', () => {
   beforeEach(() => {
@@ -144,7 +170,7 @@ describe('App', () => {
     expect(loginCall?.[1]?.credentials).toBe('same-origin')
   })
 
-  it('mostra apenas os módulos do perfil ativo e marca os futuros como "Em breve"', async () => {
+  it('mostra apenas os módulos do perfil ativo, todos navegáveis', async () => {
     mockApi((url) => {
       if (url.endsWith('/me')) return jsonResponse(200, { data: USER })
       if (url.endsWith('/tenant-context')) return jsonResponse(200, { data: CONTEXT })
@@ -158,9 +184,20 @@ describe('App', () => {
     // Perfil alugado: "Aluguel semanal" visível; "Manutenção" (somente carro próprio) oculta.
     expect(nav).toHaveTextContent('Aluguel semanal')
     expect(nav).not.toHaveTextContent('Manutenção')
-    expect(nav).toHaveTextContent('Em breve')
+    // Todos os 13 módulos entregues: nenhum item "Em breve".
+    expect(nav).not.toHaveTextContent('Em breve')
     // Módulos entregues na Sprint 02 são links navegáveis.
-    for (const name of ['Régua do Dia', 'Metas', 'Custos operacionais', 'Meu perfil']) {
+    for (const name of [
+      'Régua do Dia',
+      'Metas',
+      'Custos operacionais',
+      'Despesas pessoais',
+      'Dívidas & parcelas',
+      'Aluguel semanal',
+      'MEI & impostos',
+      'Relatórios',
+      'Meu perfil',
+    ]) {
       expect(within(nav).getByRole('link', { name })).toBeInTheDocument()
     }
   })

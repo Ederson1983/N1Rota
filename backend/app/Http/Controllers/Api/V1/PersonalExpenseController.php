@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domain\Finance\Enums\PersonalExpenseCategory;
 use App\Domain\Finance\Models\DriverProfile;
 use App\Domain\Finance\Models\PersonalExpense;
 use App\Domain\Finance\Models\PersonalExpensePayment;
@@ -42,6 +43,10 @@ final class PersonalExpenseController extends Controller
             'data' => $items->map(fn (array $item): array => $this->present($item))->all(),
             'period' => ['month' => $period->month()],
             'summary' => $this->month->summary($items),
+            // Catálogo do Rota Livre (fonte única para o formulário do frontend).
+            'catalog' => collect(PersonalExpenseCategory::cases())
+                ->mapWithKeys(fn (PersonalExpenseCategory $category): array => [$category->value => $category->subcategories()])
+                ->all(),
         ]);
     }
 

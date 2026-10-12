@@ -7,10 +7,17 @@ import { RegisterPage } from '../features/auth/RegisterPage'
 import { CostsPage } from '../features/costs/CostsPage'
 import { DailyTargetPage } from '../features/dailyTarget/DailyTargetPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
+import { DebtsPage } from '../features/debts/DebtsPage'
 import { EarningsPage } from '../features/earnings/EarningsPage'
 import { GoalsPage } from '../features/goals/GoalsPage'
+import { MeiPage } from '../features/mei/MeiPage'
+import { PersonalExpensesPage } from '../features/personalExpenses/PersonalExpensesPage'
+import { RentalPage } from '../features/rental/RentalPage'
+import { ReportsPage } from '../features/reports/ReportsPage'
 import { SessionProvider } from '../features/session/SessionProvider'
-import { GuestOnly, RequireSession } from './RouteGuards'
+import { MaintenancePage } from '../features/vehicle/MaintenancePage'
+import { VehiclePage } from '../features/vehicle/VehiclePage'
+import { GuestOnly, OnlyForProfile, RequireSession } from './RouteGuards'
 
 export function App() {
   return (
@@ -56,6 +63,34 @@ export function AppRoutes() {
         <Route path="metas" element={<GoalsPage />} />
         <Route path="custos" element={<CostsPage />} />
         <Route path="perfil" element={<ProfilePage />} />
+        <Route path="despesas" element={<PersonalExpensesPage />} />
+        <Route path="dividas" element={<DebtsPage />} />
+        <Route
+          path="aluguel"
+          element={
+            <OnlyForProfile type="renter">
+              <RentalPage />
+            </OnlyForProfile>
+          }
+        />
+        <Route
+          path="veiculo"
+          element={
+            <OnlyForProfile type="owner">
+              <VehiclePage />
+            </OnlyForProfile>
+          }
+        />
+        <Route
+          path="manutencao"
+          element={
+            <OnlyForProfile type="owner">
+              <MaintenancePage />
+            </OnlyForProfile>
+          }
+        />
+        <Route path="mei" element={<MeiPage />} />
+        <Route path="relatorios" element={<ReportsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

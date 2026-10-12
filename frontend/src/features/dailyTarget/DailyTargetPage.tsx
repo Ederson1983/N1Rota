@@ -85,7 +85,11 @@ export function DailyTargetPage() {
         </Card>
       ) : (
         <>
-          <DailyTargetView result={target.data.result} settings={target.data.settings} />
+          <DailyTargetView
+            result={target.data.result}
+            settings={target.data.settings}
+            sources={target.data.sources}
+          />
           <div className={styles.actions}>
             <Button variant="ghost" icon="edit" onClick={() => setEditing(true)}>
               Ajustar parâmetros

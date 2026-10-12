@@ -59,7 +59,26 @@ describe('DailyTargetView', () => {
     expect(normalize(document.body.textContent)).toContain('R$ 6.825,90')
     expect(normalize(document.body.textContent)).toContain('R$ 8.751,15')
     expect(screen.getByText('Reserva (10% da renda)')).toBeInTheDocument()
-    expect(screen.getByText('Política de cálculo regua-v1 · em homologação')).toBeInTheDocument()
+    expect(screen.getByText(/Política de cálculo regua-v1./)).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('homologação')
+  })
+
+  it('identifica componentes cadastrados e estimados', () => {
+    render(
+      <DailyTargetView
+        result={C1}
+        settings={SETTINGS}
+        sources={{
+          personal_expenses: 'structured',
+          debt_installments: 'estimate',
+          operating_costs: 'structured',
+          taxes: 'estimate',
+        }}
+      />,
+    )
+
+    expect(screen.getAllByText('Cadastrado')).toHaveLength(2)
+    expect(screen.getAllByText('Estimativa')).toHaveLength(2)
   })
 
   it('explica o estado sem dias restantes, sem meta fictícia', () => {

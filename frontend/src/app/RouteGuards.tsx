@@ -4,6 +4,7 @@ import { Brand } from '../components/brand/Brand'
 import { Alert } from '../components/ui/Alert'
 import { Button } from '../components/ui/Button'
 import { LoadingState } from '../components/ui/StatusViews'
+import type { ProfileType } from '../lib/api/contracts'
 import { useSession } from '../features/session/SessionContext'
 import styles from './RouteGuards.module.css'
 
@@ -78,4 +79,11 @@ function FullScreen({ children }: { children: ReactNode }) {
       <div className={styles.body}>{children}</div>
     </main>
   )
+}
+
+/** Módulos exclusivos de um tipo de perfil (aluguel: alugado; veículo/manutenção: próprio). */
+export function OnlyForProfile({ type, children }: { type: ProfileType; children: ReactNode }) {
+  const { activeProfile } = useSession()
+
+  return activeProfile?.profile_type === type ? children : <Navigate to="/" replace />
 }

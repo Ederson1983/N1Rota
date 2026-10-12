@@ -131,3 +131,29 @@ function readCookie(name: string): string | null {
 
   return entry === undefined ? null : decodeURIComponent(entry.slice(prefix.length))
 }
+
+/** Baixa um arquivo da API (ex.: CSV) usando a sessão atual. */
+export async function apiDownload(
+  path: string,
+  query: Record<string, string>,
+  filename: string,
+): Promise<void> {
+  let response: Response
+  try {
+    response = await fetch(buildUrl(path, query), {
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    })
+  } catch {
+    throw ApiError.network()
+  }
+
+  if (!response.ok) {
+    throw ApiError.fromResponse(response.status, await response.json().catch(() => null))
+  }
+
+  const url = URL.createObjectURL(await response.blob())
+  const link = Object.assign(document.createElement('a'), { href: url, download: filename })
+  link.click()
+  URL.revokeObjectURL(url)
+}

@@ -15,6 +15,7 @@ import { COST_CATEGORY_LABELS } from '../costs/labels'
 import { PLATFORM_LABELS } from '../earnings/labels'
 import { PROFILE_LABELS } from '../profiles/labels'
 import { useAuthenticatedSession } from '../session/SessionContext'
+import { BalanceCard } from './BalanceCard'
 import { DailyTargetSummaryCard } from './DailyTargetSummaryCard'
 import styles from './DashboardPage.module.css'
 
@@ -63,7 +64,12 @@ function DashboardContent({
 
   const { totals, by_platform: byPlatform, costs, results } = resource.data
 
-  if (totals.entries_count === 0 && costs.entries_count === 0) {
+  const hasAnyEntry =
+    totals.entries_count > 0 ||
+    costs.entries_count > 0 ||
+    Number(resource.data.results.final_balance) !== 0
+
+  if (!hasAnyEntry) {
     return (
       <div className={styles.content}>
         {children}
@@ -129,6 +135,8 @@ function DashboardContent({
       )}
 
       {children}
+
+      <BalanceCard summary={resource.data} />
 
       <div className={styles.kpis}>
         <Kpi

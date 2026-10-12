@@ -92,3 +92,10 @@ svg {
     animation-duration: 0ms !important;
   }
 }
+
+@media print {
+  body {
+    background: #fff;
+    color: #000;
+  }
+}

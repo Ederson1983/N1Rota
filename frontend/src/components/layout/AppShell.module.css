@@ -252,3 +252,22 @@
     padding: var(--space-6) var(--space-8) var(--space-8);
   }
 }
+
+/* Impressão / PDF do relatório: apenas o conteúdo. */
+@media print {
+  .sidebar,
+  .topbar,
+  .bottomNav,
+  .skipLink {
+    display: none !important;
+  }
+
+  .shell {
+    display: block;
+  }
+
+  .main {
+    max-width: none;
+    padding: 0;
+  }
+}

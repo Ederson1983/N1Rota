@@ -2,7 +2,12 @@ import { Alert } from '../../components/ui/Alert'
 import { Card } from '../../components/ui/Card'
 import { Icon } from '../../components/icons/Icon'
 import { ProgressBar } from '../../components/ui/ProgressBar'
-import type { DailyTargetResult, FinancialSettings } from '../../lib/api/contracts'
+import type {
+  CommitmentSource,
+  DailyTarget,
+  DailyTargetResult,
+  FinancialSettings,
+} from '../../lib/api/contracts'
 import { formatCurrency } from '../../lib/format'
 import { STATUS_PRESENTATION } from './statusPresentation'
 import styles from './DailyTargetView.module.css'
@@ -10,15 +15,16 @@ import styles from './DailyTargetView.module.css'
 interface DailyTargetViewProps {
   result: DailyTargetResult
   settings: FinancialSettings
+  sources?: DailyTarget['sources']
 }
 
 /** Apresentação da Régua; todos os valores vêm calculados do servidor. */
-export function DailyTargetView({ result, settings }: DailyTargetViewProps) {
+export function DailyTargetView({ result, settings, sources = null }: DailyTargetViewProps) {
   return (
     <div className={styles.view}>
       <TodayCard result={result} />
       <div className={styles.columns}>
-        <NeedCard result={result} settings={settings} />
+        <NeedCard result={result} settings={settings} sources={sources} />
         <MonthCard result={result} />
       </div>
       <HowItWorks result={result} settings={settings} />
@@ -106,7 +112,8 @@ function ClosedState({ result }: { result: DailyTargetResult }) {
   )
 }
 
-function NeedCard({ result, settings }: DailyTargetViewProps) {
+function NeedCard({ result, settings, sources = null }: DailyTargetViewProps) {
+  const source = (key: keyof NonNullable<DailyTarget['sources']>) => sources?.[key]
   const { components } = result
 
   return (
@@ -114,11 +121,23 @@ function NeedCard({ result, settings }: DailyTargetViewProps) {
       <dl className={styles.lines}>
         <Line label="Renda desejada" value={components.desired_income} />
         {components.personal_expenses !== null && (
-          <Line label="Despesas pessoais fixas" value={components.personal_expenses} />
+          <Line
+            label="Despesas pessoais"
+            value={components.personal_expenses}
+            source={source('personal_expenses')}
+          />
         )}
-        <Line label="Parcelas de dívidas" value={components.debt_installments} />
-        <Line label="Custos do veículo previstos" value={components.operating_costs} />
-        <Line label="Tributos (DAS)" value={components.taxes} />
+        <Line
+          label="Parcelas de dívidas"
+          value={components.debt_installments}
+          source={source('debt_installments')}
+        />
+        <Line
+          label="Custos do veículo"
+          value={components.operating_costs}
+          source={source('operating_costs')}
+        />
+        <Line label="Tributos (DAS)" value={components.taxes} source={source('taxes')} />
         <Line
           label={`Reserva (${formatPercent(settings.reserve_percentage)} da renda)`}
           value={components.reserve}
@@ -198,15 +217,36 @@ function HowItWorks({ result, settings }: DailyTargetViewProps) {
           taxa descontada de novo.
         </li>
       </ol>
-      <p className={styles.policy}>Política de cálculo {result.policy_version} · em homologação</p>
+      <p className={styles.policy}>
+        Política de cálculo {result.policy_version}. Itens com selo de estimativa vêm dos parâmetros
+        e são substituídos automaticamente quando você cadastra os dados nos módulos (despesas,
+        dívidas, veículo/aluguel e MEI).
+      </p>
     </details>
   )
 }
 
-function Line({ label, value }: { label: string; value: string }) {
+function Line({
+  label,
+  value,
+  source,
+}: {
+  label: string
+  value: string
+  source?: CommitmentSource
+}) {
   return (
     <div className={styles.line}>
-      <dt>{label}</dt>
+      <dt>
+        {label}
+        {source && (
+          <span
+            className={source === 'structured' ? styles.sourceStructured : styles.sourceEstimate}
+          >
+            {source === 'structured' ? 'Cadastrado' : 'Estimativa'}
+          </span>
+        )}
+      </dt>
       <dd className="tabular">{formatCurrency(value)}</dd>
     </div>
   )

@@ -40,7 +40,7 @@ final class DebtController extends Controller
             ->get();
 
         return response()->json([
-            'data' => $debts->map(fn (Debt $debt): array => $this->present($debt, $today))->all(),
+            'data' => $debts->map(fn (Debt $debt): array => $this->present($debt, $today, withInstallments: true))->all(),
             'summary' => $this->portfolio->summary($profile, $request->period(), $today),
         ]);
     }

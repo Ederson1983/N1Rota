@@ -89,7 +89,8 @@ export interface MonthPage<T> extends PaginatedResource<T> {
 
 export type EarningsPage = MonthPage<Earning>
 
-export interface MonthlySummary {
+/** Dashboard: ganhos + custos + resultado do mês (inclui os blocos de MonthlyFinancials). */
+export interface MonthlySummary extends MonthlyFinancials {
   period: { month: string; start: string; end: string }
   totals: {
     entries_count: number
@@ -123,8 +124,10 @@ export interface MonthlySummary {
     received_net: DecimalString
     /** Valores brutos ainda não convertidos (sem taxa configurada). */
     unconverted_gross_amount: DecimalString
+    work_costs_total: DecimalString
     operating_result: DecimalString
     operating_result_per_km: DecimalString | null
+    final_balance: DecimalString
   }
 }
 
@@ -202,6 +205,10 @@ export interface DailyTarget {
   configured: boolean
   settings: FinancialSettings | null
   result: DailyTargetResult | null
+  sources: Record<
+    'personal_expenses' | 'debt_installments' | 'operating_costs' | 'taxes',
+    CommitmentSource
+  > | null
 }
 
 export type GoalMetric =
@@ -260,3 +267,273 @@ export interface AccountInput {
   platforms: Platform[]
   timezone: string
 }
+
+// ---------------------------------------------------------------- Sprint 03
+
+export type PersonalExpenseCategory =
+  | 'housing'
+  | 'utilities'
+  | 'food'
+  | 'health'
+  | 'education'
+  | 'leisure'
+  | 'personal_transport'
+  | 'other'
+
+export type PaymentStatus = 'paid' | 'pending' | 'overdue'
+
+export interface PersonalExpenseInput {
+  category: PersonalExpenseCategory
+  subcategory: string
+  description: string | null
+  amount: DecimalString
+  expense_type: 'fixed' | 'variable'
+  is_recurring: boolean
+  due_day: number
+  start_month: string
+  end_month: string | null
+}
+
+export interface PersonalExpense extends PersonalExpenseInput {
+  id: string
+  profile_id: string
+}
+
+export interface PersonalExpenseMonthItem extends PersonalExpense {
+  due_date: string
+  status: PaymentStatus
+  payment: { amount_paid: DecimalString; paid_at: string } | null
+}
+
+export interface PersonalExpensesMonth {
+  data: PersonalExpenseMonthItem[]
+  period: { month: string }
+  summary: {
+    planned_total: DecimalString
+    paid_total: DecimalString
+    pending_total: DecimalString
+    overdue_total: DecimalString
+    overdue_count: number
+    by_category: Array<{
+      category: PersonalExpenseCategory
+      count: number
+      amount_total: DecimalString
+    }>
+  }
+  catalog: Record<PersonalExpenseCategory, string[]>
+}
+
+export interface DebtInput {
+  description: string
+  creditor: string | null
+  total_amount: DecimalString
+  installment_amount: DecimalString
+  installments_count: number
+  first_due_date: string
+}
+
+export interface DebtInstallment {
+  number: number
+  due_date: string
+  amount: DecimalString
+  paid_amount: DecimalString | null
+  paid_at: string | null
+  status: PaymentStatus
+}
+
+export interface Debt extends DebtInput {
+  id: string
+  profile_id: string
+  paid_count: number
+  paid_total: DecimalString
+  remaining_count: number
+  remaining_balance: DecimalString
+  overdue_count: number
+  next_due_date: string | null
+  progress_percent: number
+  installments?: DebtInstallment[]
+}
+
+export interface DebtsSummary {
+  month_due_total: DecimalString
+  month_paid_total: DecimalString
+  month_due_count: number
+  month_paid_count: number
+  outstanding_balance: DecimalString
+  overdue_total: DecimalString
+  overdue_count: number
+}
+
+export interface DebtsOverview {
+  data: Debt[]
+  summary: DebtsSummary
+}
+
+export interface RentalSettingsInput {
+  month: string
+  weekly_amount: DecimalString
+  workdays_per_week: number
+  daily_fuel_estimate: DecimalString | null
+  other_monthly_costs: DecimalString | null
+}
+
+export interface RentalEstimate {
+  rent_monthly: DecimalString
+  fuel_monthly: DecimalString
+  other_monthly: DecimalString
+  total: DecimalString
+  cost_per_workday: DecimalString
+}
+
+export interface RentalPayment {
+  id: string
+  period_start: string
+  period_end: string
+  amount: DecimalString
+  workdays: number
+  cost_per_workday: DecimalString
+  paid_at: string
+}
+
+export interface RentalOverview {
+  month: string
+  settings: (Omit<RentalSettingsInput, 'month'> & { effective_from: string }) | null
+  estimate: RentalEstimate | null
+  month_paid_total: DecimalString
+  month_payments_count: number
+  payments: RentalPayment[]
+}
+
+export interface RentalPaymentInput {
+  period_start: string
+  amount: DecimalString
+  workdays: number
+  paid_at: string
+}
+
+export interface VehicleInput {
+  display_name: string
+  model_year: number | null
+  acquisition_value: DecimalString
+  residual_value: DecimalString
+  depreciation_km: number
+  current_odometer_km: DecimalString | null
+  monthly_km: DecimalString | null
+  ipva_monthly: DecimalString | null
+  insurance_monthly: DecimalString | null
+  financing_monthly: DecimalString | null
+  fuel_monthly: DecimalString | null
+}
+
+export interface VehicleCostsBreakdown {
+  depreciation: DecimalString
+  fixed: DecimalString
+  fuel: DecimalString
+  total: DecimalString
+  per_day: DecimalString
+  per_km: DecimalString | null
+}
+
+export interface VehicleOverview {
+  default_depreciation_km: number
+  vehicle: VehicleInput | null
+  costs: VehicleCostsBreakdown | null
+}
+
+export type MaintenanceType =
+  | 'general_review'
+  | 'oil_change'
+  | 'tires'
+  | 'brakes'
+  | 'suspension'
+  | 'electrical'
+  | 'bodywork'
+  | 'other'
+
+export interface MaintenanceInput {
+  service_date: string
+  service_type: MaintenanceType
+  description: string | null
+  odometer_km: DecimalString | null
+  cost: DecimalString
+  next_service_km: DecimalString | null
+  workshop: string | null
+}
+
+export interface MaintenanceRecord extends MaintenanceInput {
+  id: string
+}
+
+export interface MaintenanceOverview {
+  records: MaintenanceRecord[]
+  reference_odometer_km: DecimalString | null
+  total_cost: DecimalString
+  alerts: Array<{
+    service_type: MaintenanceType
+    next_service_km: DecimalString
+    remaining_km: DecimalString
+    status: 'soon' | 'overdue'
+  }>
+}
+
+export interface MeiRecordInput {
+  gross_revenue: DecimalString
+  das_amount: DecimalString | null
+  das_paid_at: string | null
+  platform_withholding: DecimalString | null
+}
+
+export interface MeiRecord extends MeiRecordInput {
+  month: string
+  net: DecimalString
+}
+
+export interface MeiOverview {
+  year: number
+  annual_limit: DecimalString | null
+  records: MeiRecord[]
+  summary: {
+    gross_revenue_total: DecimalString
+    das_total: DecimalString
+    withholding_total: DecimalString
+    das_pending_count: number
+    limit_used_percent: number | null
+    limit_remaining: DecimalString | null
+    alert: 'warning' | 'critical' | null
+  }
+}
+
+export interface MonthlyFinancials {
+  vehicle: { maintenance_total: DecimalString; rental_paid_total: DecimalString }
+  personal_expenses: PersonalExpensesMonth['summary']
+  debts: DebtsSummary
+}
+
+export interface MonthlyReport extends MonthlySummary {
+  kpis: Record<
+    | 'received_per_ride'
+    | 'received_per_hour'
+    | 'received_per_km'
+    | 'received_per_worked_day'
+    | 'result_per_hour',
+    DecimalString | null
+  >
+  mei: {
+    gross_revenue: DecimalString
+    das_amount: DecimalString
+    das_paid: 'yes' | 'no'
+    platform_withholding: DecimalString
+  } | null
+  comparison: {
+    previous_month: string
+    metrics: Array<{
+      metric: 'received_net' | 'work_costs_total' | 'operating_result' | 'final_balance'
+      current: DecimalString
+      previous: DecimalString
+      difference: DecimalString
+      percent: number | null
+    }>
+  }
+}
+
+export type CommitmentSource = 'structured' | 'estimate'

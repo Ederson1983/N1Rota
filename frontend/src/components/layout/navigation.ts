@@ -17,8 +17,8 @@ export interface NavSection {
 }
 
 /**
- * Estrutura dos 13 módulos preservada do Rota Livre. Módulos ainda não
- * entregues ficam visíveis porém desabilitados — nunca simulados.
+ * Estrutura dos 13 módulos preservada do Rota Livre. Itens sem rota
+ * aparecem desabilitados ("Em breve") — nunca simulados.
  */
 export const NAV_SECTIONS: NavSection[] = [
   {
@@ -34,23 +34,35 @@ export const NAV_SECTIONS: NavSection[] = [
     title: 'Custos',
     items: [
       { id: 'operating-costs', label: 'Custos operacionais', icon: 'costs', to: '/custos' },
-      { id: 'personal-expenses', label: 'Despesas pessoais', icon: 'home' },
-      { id: 'debts', label: 'Dívidas & parcelas', icon: 'card' },
+      { id: 'personal-expenses', label: 'Despesas pessoais', icon: 'home', to: '/despesas' },
+      { id: 'debts', label: 'Dívidas & parcelas', icon: 'card', to: '/dividas' },
     ],
   },
   {
     title: 'Veículo',
     items: [
-      { id: 'rental', label: 'Aluguel semanal', icon: 'rental', onlyFor: 'renter' },
-      { id: 'maintenance', label: 'Manutenção', icon: 'maintenance', onlyFor: 'owner' },
-      { id: 'vehicle', label: 'Veículo & depreciação', icon: 'vehicle', onlyFor: 'owner' },
+      { id: 'rental', label: 'Aluguel semanal', icon: 'rental', onlyFor: 'renter', to: '/aluguel' },
+      {
+        id: 'maintenance',
+        label: 'Manutenção',
+        icon: 'maintenance',
+        onlyFor: 'owner',
+        to: '/manutencao',
+      },
+      {
+        id: 'vehicle',
+        label: 'Veículo & depreciação',
+        icon: 'vehicle',
+        onlyFor: 'owner',
+        to: '/veiculo',
+      },
     ],
   },
   {
     title: 'Fiscal',
     items: [
-      { id: 'mei', label: 'MEI & impostos', icon: 'tax' },
-      { id: 'reports', label: 'Relatórios', icon: 'report' },
+      { id: 'mei', label: 'MEI & impostos', icon: 'tax', to: '/mei' },
+      { id: 'reports', label: 'Relatórios', icon: 'report', to: '/relatorios' },
     ],
   },
   {

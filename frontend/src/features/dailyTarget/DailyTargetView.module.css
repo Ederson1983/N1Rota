@@ -236,3 +236,25 @@
   font-size: var(--text-xs);
   color: var(--text2);
 }
+
+.sourceStructured,
+.sourceEstimate {
+  margin-left: var(--space-2);
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.sourceStructured {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.sourceEstimate {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
