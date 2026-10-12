@@ -61,7 +61,7 @@ final class GoalProgressQuery
             'targets' => $this->targets($goals),
             'platform_rate_configured' => $rate !== null,
             'unconverted_gross_amount' => $rate === null ? $month->grossAmount : '0.00',
-            'month' => [
+            'monthly' => [
                 $this->metric('received', $goals?->monthly_received, Decimal::round($received)),
                 $this->metric(
                     'gross_revenue',

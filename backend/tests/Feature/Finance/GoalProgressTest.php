@@ -49,7 +49,7 @@ final class GoalProgressTest extends TestCase
             'daily_received' => '180',
         ])->assertOk();
 
-        $month = collect($response->json('data.month'))->keyBy('metric');
+        $month = collect($response->json('data.monthly'))->keyBy('metric');
 
         $this->assertSame('1220.00', $month['received']['actual']);
         $this->assertSame(20, $month['received']['progress_percent']);
@@ -63,7 +63,8 @@ final class GoalProgressTest extends TestCase
         $this->assertNull($month['savings']['actual']);
         $this->assertSame('requires_personal_expenses_module', $month['savings']['unavailable_reason']);
 
-        $response->assertJsonPath('data.week.start', '2026-10-12')
+        $response->assertJsonPath('data.month', '2026-10')
+            ->assertJsonPath('data.week.start', '2026-10-12')
             ->assertJsonPath('data.week.actual', '200.00')
             ->assertJsonPath('data.week.progress_percent', 20)
             ->assertJsonPath('data.today.actual', '200.00')
@@ -82,7 +83,7 @@ final class GoalProgressTest extends TestCase
         $this->earning('2026-10-06', '200.00', basis: 'gross');
         $this->saveGoals(['monthly_gross_revenue' => '8000']);
 
-        $month = collect($this->goals()->json('data.month'))->keyBy('metric');
+        $month = collect($this->goals()->json('data.monthly'))->keyBy('metric');
 
         $this->assertSame('100.00', $month['received']['actual']);
         $this->assertNull($month['gross_revenue']['actual']);
@@ -90,7 +91,7 @@ final class GoalProgressTest extends TestCase
         $this->goals()->assertJsonPath('data.unconverted_gross_amount', '200.00');
 
         $this->configurePlatformRate('20');
-        $month = collect($this->goals()->json('data.month'))->keyBy('metric');
+        $month = collect($this->goals()->json('data.monthly'))->keyBy('metric');
 
         // Recebido: 100 + 200 × 0,8 = 260. Bruto: 200 + 100 / 0,8 = 325.
         $this->assertSame('260.00', $month['received']['actual']);
