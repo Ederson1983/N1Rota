@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../../lib/api/ApiError'
 import { onUnauthenticated } from '../../lib/api/http'
 import type { DriverProfile, ProfileType, TenantContext, User } from '../../lib/api/contracts'
@@ -40,10 +40,15 @@ const SESSION_ENDED_NOTICE = 'Sua sessão terminou. Entre novamente para continu
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<SessionState>(LOADING_STATE)
+  // Cada carga de sessão recebe uma geração; respostas de cargas anteriores
+  // (ainda em voo após logout, recarga ou novo login) são descartadas.
+  const generation = useRef(0)
+  const nextGeneration = useCallback(() => ++generation.current, [])
 
-  const loadAuthenticated = useCallback(async (user: User) => {
+  const loadAuthenticated = useCallback(async (user: User, loadGeneration: number) => {
     try {
       const context = await authApi.fetchTenantContext()
+      if (loadGeneration !== generation.current) return
       setState({
         status: 'authenticated',
         user,
@@ -53,6 +58,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         notice: null,
       })
     } catch (error) {
+      if (loadGeneration !== generation.current) return
       const apiError = toApiError(error)
       setState(
         apiError.code === EMAIL_NOT_VERIFIED
@@ -62,7 +68,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const handleRestoreFailure = useCallback((error: unknown) => {
+  const handleRestoreFailure = useCallback((error: unknown, loadGeneration: number) => {
+    if (loadGeneration !== generation.current) return
     const apiError = toApiError(error)
     setState(
       apiError.isUnauthenticated
@@ -72,10 +79,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [])
 
   /** Restaura a sessão a partir do cookie existente. */
-  const restore = useCallback(
-    () => authApi.fetchCurrentUser().then(loadAuthenticated, handleRestoreFailure),
-    [loadAuthenticated, handleRestoreFailure],
-  )
+  const restore = useCallback(() => {
+    const loadGeneration = nextGeneration()
+    return authApi.fetchCurrentUser().then(
+      (user) => loadAuthenticated(user, loadGeneration),
+      (error: unknown) => handleRestoreFailure(error, loadGeneration),
+    )
+  }, [loadAuthenticated, handleRestoreFailure, nextGeneration])
 
   const reload = useCallback(async () => {
     setState(LOADING_STATE)
@@ -83,46 +93,56 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [restore])
 
   useEffect(() => {
-    void authApi.fetchCurrentUser().then(loadAuthenticated, handleRestoreFailure)
-  }, [loadAuthenticated, handleRestoreFailure])
+    void restore()
+  }, [restore])
 
   // Sessão encerrada pelo servidor (expirada, senha redefinida, conta suspensa).
+  // Sem sessão aberta, um 401 só confirma o estado de visitante (ex.: /me de
+  // uma carga anterior) e não pode invalidar um login ou cadastro em curso.
+  const hasOpenSession = useRef(false)
+  useEffect(() => {
+    hasOpenSession.current = state.status === 'authenticated' || state.status === 'unverified'
+  }, [state.status])
+
   useEffect(
     () =>
-      onUnauthenticated(() =>
-        setState((current) =>
-          current.status === 'authenticated' || current.status === 'unverified'
-            ? { ...GUEST_STATE, notice: SESSION_ENDED_NOTICE }
-            : GUEST_STATE,
-        ),
-      ),
+      onUnauthenticated(() => {
+        if (!hasOpenSession.current) return
+        hasOpenSession.current = false
+        generation.current += 1
+        setState({ ...GUEST_STATE, notice: SESSION_ENDED_NOTICE })
+      }),
     [],
   )
 
   const signIn = useCallback(
     async (input: authApi.LoginInput) => {
+      const loadGeneration = nextGeneration()
       const user = await authApi.login(input)
-      await loadAuthenticated(user)
+      await loadAuthenticated(user, loadGeneration)
     },
-    [loadAuthenticated],
+    [loadAuthenticated, nextGeneration],
   )
 
   const signUp = useCallback(
     async (input: authApi.RegisterInput) => {
+      const loadGeneration = nextGeneration()
       const user = await authApi.register(input)
-      await loadAuthenticated(user)
+      await loadAuthenticated(user, loadGeneration)
     },
-    [loadAuthenticated],
+    [loadAuthenticated, nextGeneration],
   )
 
   const signOut = useCallback(async () => {
+    // Cargas em voo não podem reautenticar a tela depois do logout.
+    nextGeneration()
     try {
       await authApi.logout()
     } finally {
       forgetActiveProfile()
       setState(GUEST_STATE)
     }
-  }, [])
+  }, [nextGeneration])
 
   const selectProfile = useCallback((profileId: string) => {
     rememberActiveProfile(profileId)
