@@ -1,0 +1,9 @@
+{
+  "recommendations": [
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "open-southeners.laravel-pint",
+    "bmewburn.vscode-intelephense-client",
+    "ms-playwright.playwright"
+  ]
+}
