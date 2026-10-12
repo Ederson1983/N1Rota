@@ -1,6 +1,8 @@
 # Homologação da Régua do Dia — política `regua-v1`
 
-> **Status: implementada e testada, AGUARDANDO HOMOLOGAÇÃO do responsável de produto.**
+> **Status: HOMOLOGADA** pelas decisões REG-D1 (hoje conta como dia restante), REG-D2 (estimativas
+> temporárias identificadas, substituídas por dados estruturados sem soma) e REG-D3 (taxa média como
+> estimativa) — Sprint 03.
 > Testes: `backend/tests/Unit/Finance/DailyTargetCalculatorTest.php` (fórmula pura) e
 > `backend/tests/Feature/Finance/DailyTargetApiTest.php` (dados persistidos no PostgreSQL).
 > Código: `App\Domain\Finance\DailyTarget\DailyTargetCalculator`, conversão em `App\Domain\Finance\PlatformFee`.

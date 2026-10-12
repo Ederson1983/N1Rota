@@ -93,3 +93,29 @@ ganhou `costs` (total, litros, por categoria) e `results` (`received_net`, `oper
 `debt_installments_monthly`, `operating_costs_monthly`, `taxes_monthly` (≥ 0, opcionais),
 `reserve_percentage` (0–100), `platform_rate` (0 ≤ t < 100), `planned_workdays` (1–31), `month`.
 Semântica do cálculo: [homologacao-regua-do-dia.md](homologacao-regua-do-dia.md).
+
+## Sprint 03
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET / POST | `/profiles/{p}/personal-expenses?month=` | Despesas aplicáveis ao mês (status `paid`/`pending`/`overdue`), `summary` e `catalog` de subcategorias / cria |
+| PUT / DELETE | `/profiles/{p}/personal-expenses/{id}` | Substitui / exclui (lógica) |
+| POST / DELETE | `/profiles/{p}/personal-expenses/{id}/payment` | Registra / desfaz o pagamento da competência (`month`, `amount`, `paid_at`) |
+| GET / POST | `/profiles/{p}/debts?month=` | Dívidas com parcelas e progresso + `summary` / cria e gera as parcelas |
+| GET / PUT / DELETE | `/profiles/{p}/debts/{id}` | Consulta / edita descrição e credor / exclui |
+| POST / DELETE | `/profiles/{p}/debts/{id}/installments/{n}/payment` | Paga / estorna a parcela `n` |
+| GET | `/profiles/{p}/rental?month=` | **Somente carro alugado (403 caso contrário).** Configuração vigente, estimativa mensal e pagamentos |
+| PUT | `/profiles/{p}/rental/settings` | `weekly_amount, workdays_per_week, daily_fuel_estimate, other_monthly_costs, month` |
+| POST / DELETE | `/profiles/{p}/rental/payments[/{id}]` | Pagamento semanal (`period_start`, `amount`, `workdays`, `paid_at`) |
+| GET / PUT | `/profiles/{p}/vehicle` | **Somente carro próprio.** Veículo e custos (depreciação, fixos, total, /dia, /km) |
+| GET / POST | `/profiles/{p}/maintenance-records` | **Somente carro próprio.** Histórico, km de referência e alertas (`soon` ≤ 1.000 km, `overdue`) |
+| PUT / DELETE | `/profiles/{p}/maintenance-records/{id}` | Substitui / exclui |
+| GET | `/mei?year=` | Lançamentos do ano (por tenant), limite e indicadores (`alert`: `warning` ≥ 75%, `critical` ≥ 90%) |
+| PUT / DELETE | `/mei/{YYYY-MM}` | Faturamento, DAS, data de pagamento e retenção da competência |
+| PUT | `/mei/limit` | `annual_limit` (informado pelo motorista; `null` remove) |
+| GET | `/profiles/{p}/reports/monthly?month=` | Relatório consolidado com `kpis` e `comparison` com o mês anterior |
+| GET | `/profiles/{p}/reports/monthly.csv?month=` | Exportação CSV (UTF-8 com BOM, separador `;`) |
+
+`GET /daily-target` passou a incluir `sources` (`structured` | `estimate`) para despesas pessoais,
+parcelas, custos do veículo e tributos. `GET /dashboard` ganhou `vehicle`, `personal_expenses`, `debts`
+e `results.work_costs_total` / `results.final_balance`.

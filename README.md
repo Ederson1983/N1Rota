@@ -2,14 +2,14 @@
 
 Micro SaaS financeiro para motoristas de aplicativo — Nissitech. Evolução web do Rota Livre desktop.
 
-> Estado: **Sprint 01 (fundação F0)** — autenticação, multi-tenant, Design System e ganhos.
-> Os demais módulos aparecem na interface como "Em breve".
+> Estado: **Sprint 03** — os 13 módulos do Rota Livre operacionais (React + Laravel + PostgreSQL).
+> Pendência crítica antes de produção: RLS no PostgreSQL ([ADR-0006](docs/adr/0006-modulos-f2-f4-e-regua-estruturada.md)).
 
 ## Estrutura
 
 | Pasta | Conteúdo |
 |---|---|
-| `backend/` | API Laravel 13 (`app/Domain/{Identity,Tenancy,Finance}`) |
+| `backend/` | API Laravel 13 (`app/Domain/{Identity,Tenancy,Finance,Vehicle}`) |
 | `frontend/` | SPA React 19 + TypeScript (Vite) |
 | `infra/` | Docker Compose do PostgreSQL e `php/n1rota.ini` (extensões PHP locais) |
 | `docs/` | Auditoria do legado, ADRs, Design System, contrato da API, evidências |
