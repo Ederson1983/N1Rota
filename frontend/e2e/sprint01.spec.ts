@@ -1,6 +1,16 @@
 import { expect, test, type Page } from '@playwright/test'
-import path from 'node:path'
 import { E2E_WEB_URL } from './environment'
+import {
+  apiGet,
+  evidence,
+  expectNoHorizontalScroll,
+  goHome,
+  isMobile,
+  openRegister,
+  PASSWORD,
+  register,
+  uniqueEmail,
+} from './helpers'
 
 /**
  * Fluxo prioritário do doc. mestre §16.1, executado contra a pilha real:
@@ -8,65 +18,8 @@ import { E2E_WEB_URL } from './environment'
  * cadastrado → persistência no PostgreSQL → consulta do próprio lançamento →
  * segundo motorista impedido de acessar esse dado.
  */
-const EVIDENCE_DIR = path.resolve(import.meta.dirname, '../../docs/evidence')
-const PASSWORD = 'senhaForte123'
-
-function uniqueEmail(label: string): string {
-  return `${label}.${Date.now()}.${Math.random().toString(36).slice(2, 7)}@e2e.n1rota.local`
-}
-
-async function evidence(page: Page, name: string) {
-  const project = test.info().project.name
-  await page.screenshot({ path: path.join(EVIDENCE_DIR, `${project}-${name}.png`), fullPage: true })
-}
-
-async function expectNoHorizontalScroll(page: Page) {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  )
-  expect(overflow, 'a página não deve ter rolagem horizontal').toBeLessThanOrEqual(0)
-}
-
-/**
- * Chamada à API como o SPA a faria: mesmo cookie de sessão e Referer da
- * origem autorizada (o Sanctum só aplica a sessão a origens stateful).
- */
-function apiGet(page: Page, apiPath: string) {
-  return page.request.get(apiPath, {
-    headers: { Accept: 'application/json', Referer: `${E2E_WEB_URL}/` },
-  })
-}
-
-async function register(
-  page: Page,
-  name: string,
-  email: string,
-  profile: 'Carro próprio' | 'Carro alugado',
-) {
-  await page.goto('/cadastro')
-  await page.getByRole('radio', { name: new RegExp(profile) }).check()
-  await page.getByLabel('Seu nome').fill(name)
-  await page.getByLabel('E-mail').fill(email)
-  await page.getByLabel('Senha', { exact: true }).fill(PASSWORD)
-  await page.getByLabel('Confirme a senha').fill(PASSWORD)
-  await page.getByRole('button', { name: 'Começar →' }).click()
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
-}
-
 async function openEarnings(page: Page) {
-  const isMobile = test.info().project.name === 'mobile'
-  if (isMobile) {
-    await page
-      .getByRole('navigation', { name: 'Atalhos' })
-      .getByRole('link', { name: 'Registrar' })
-      .click()
-  } else {
-    await page
-      .getByRole('navigation', { name: 'Módulos' })
-      .getByRole('link', { name: 'Ganhos' })
-      .click()
-  }
-  await expect(page.getByRole('heading', { name: 'Ganhos', level: 1 })).toBeVisible()
+  await openRegister(page, 'Ganho')
 }
 
 test('motorista registra ganhos e outro motorista não acessa esses dados', async ({
@@ -82,14 +35,14 @@ test('motorista registra ganhos e outro motorista não acessa esses dados', asyn
   // 1. Cadastro → autenticação → tenant resolvido → dashboard.
   const aliceEmail = uniqueEmail('alice')
   await register(page, 'Alice Motorista', aliceEmail, 'Carro alugado')
-  await expect(page.getByText('Nenhum ganho registrado neste mês')).toBeVisible()
+  await expect(page.getByText('Nenhum lançamento neste mês')).toBeVisible()
   await expectNoHorizontalScroll(page)
   await evidence(page, '02-dashboard-vazio')
 
   // 2. Registro de ganho (valores exatos em centavos).
   await openEarnings(page)
   const valueField = page.getByLabel('Valor recebido')
-  if (test.info().project.name === 'mobile') {
+  if (isMobile()) {
     await expect(valueField).toBeFocused()
   }
   await valueField.fill('187,35')
@@ -132,18 +85,7 @@ test('motorista registra ganhos e outro motorista não acessa esses dados', asyn
   expect((await ownRead.json()).data.received_total).toBe('202.65')
 
   // 5. Dashboard consolidado pelo servidor.
-  const isMobile = test.info().project.name === 'mobile'
-  if (isMobile) {
-    await page
-      .getByRole('navigation', { name: 'Atalhos' })
-      .getByRole('link', { name: 'Início' })
-      .click()
-  } else {
-    await page
-      .getByRole('navigation', { name: 'Módulos' })
-      .getByRole('link', { name: 'Dashboard' })
-      .click()
-  }
+  await goHome(page)
   await expect(page.getByText(/R\$\s202,65/).first()).toBeVisible()
   await expectNoHorizontalScroll(page)
   await evidence(page, '04-dashboard')

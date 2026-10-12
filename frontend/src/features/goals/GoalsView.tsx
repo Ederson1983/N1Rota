@@ -5,6 +5,7 @@ import { Icon } from '../../components/icons/Icon'
 import { ProgressBar, type ProgressTone } from '../../components/ui/ProgressBar'
 import type { GoalMetric, GoalMetricProgress, GoalProgress } from '../../lib/api/contracts'
 import {
+  formatCompactMoney,
   formatCurrency,
   formatDistance,
   formatDuration,
@@ -75,8 +76,11 @@ export function GoalsView({ progress }: { progress: GoalProgress }) {
               <span className={styles.dayName}>
                 {WEEKDAY_FORMATTER.format(parseCivilDate(day.date))}
               </span>
-              <span className={`${styles.dayValue} tabular`}>
-                {day.received === '0.00' ? '—' : formatCurrency(day.received)}
+              <span
+                className={`${styles.dayValue} tabular`}
+                aria-label={day.received === '0.00' ? 'Sem ganhos' : formatCurrency(day.received)}
+              >
+                {day.received === '0.00' ? '—' : formatCompactMoney(day.received)}
               </span>
               {day.met_daily_goal && (
                 <span className={styles.dayMet}>

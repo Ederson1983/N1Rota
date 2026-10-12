@@ -26,6 +26,11 @@ export function formatCurrency(value: string | number): string {
   return currencyFormatter.format(Number(value))
 }
 
+/** Valor monetário sem centavos e sem símbolo, para espaços estreitos (ex.: grade da semana). */
+export function formatCompactMoney(value: string | number): string {
+  return integerFormatter.format(Number(value))
+}
+
 export function formatInteger(value: number): string {
   return integerFormatter.format(value)
 }
