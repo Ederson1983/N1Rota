@@ -1,0 +1,21 @@
+# Nada de segredos, dependências locais ou artefatos no contexto do build.
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+infra/.env
+**/node_modules
+backend/vendor
+backend/storage/logs/*
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/bootstrap/cache/*.php
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+test-results
+docs/evidence
+legacy
+.git
+.vscode

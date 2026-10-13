@@ -25,6 +25,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // Sessão + CSRF para as requisições do SPA React (Sanctum SPA).
         $middleware->statefulApi();
 
+        // Atrás do proxy de borda (Caddy → nginx): IP real do cliente e HTTPS.
+        // TRUSTED_PROXIES lista as faixas da rede interna (ex.: 172.16.0.0/12).
+        if (filled(env('TRUSTED_PROXIES'))) {
+            $middleware->trustProxies(at: array_map('trim', explode(',', (string) env('TRUSTED_PROXIES'))));
+        }
+
         $middleware->alias(['tenant' => ResolveTenantContext::class]);
 
         // O tenant precisa estar resolvido antes do route model binding.

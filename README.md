@@ -2,9 +2,10 @@
 
 Micro SaaS financeiro para motoristas de aplicativo — Nissitech. Evolução web do Rota Livre desktop.
 
-> Estado: **Sprint 04** — 13 módulos, RLS no PostgreSQL com role de runtime restrita
-> ([ADR-0007](docs/adr/0007-row-level-security.md)), confirmação de e-mail, recuperação de senha e
-> billing com provedor simulado ([ADR-0008](docs/adr/0008-billing.md)). Sem gateway real.
+> Estado: **Sprint 05** — 13 módulos, RLS ([ADR-0007](docs/adr/0007-row-level-security.md)), contas e
+> billing com provedor simulado ([ADR-0008](docs/adr/0008-billing.md)), painel Nissitech e direitos do
+> titular ([ADR-0009](docs/adr/0009-painel-administrativo-e-lgpd.md)), implantação em VPS preparada
+> ([deploy/](deploy/README.md)). Sem gateway real e sem deploy público.
 
 ## Estrutura
 
@@ -15,6 +16,7 @@ Micro SaaS financeiro para motoristas de aplicativo — Nissitech. Evolução we
 | `infra/` | Docker Compose do PostgreSQL e do Mailpit, `php/n1rota.ini` (extensões PHP locais) |
 | `docs/` | Auditoria do legado, ADRs, Design System, contrato da API, evidências |
 | `scripts/` | `setup.ps1` (preparação inicial), `api-pool.mjs` (servidor PHP concorrente de desenvolvimento) |
+| `deploy/` | Produção em VPS: proxy de borda, stack Docker do N1Rota, backups e monitoramento |
 | `legacy/rota-livre/` | Código original preservado — **somente referência, não executar** |
 
 ## Pré-requisitos
@@ -71,6 +73,10 @@ A suíte do backend recusa-se a rodar contra bancos cujo nome não termine em `_
   PostgreSQL para a role de runtime (`php artisan n1rota:db:verify-rls`).
 - `.env` e `infra/.env` não são versionados; modelos em `backend/.env.{staging,production}.example`,
   validados por `php artisan n1rota:env:check`.
+- Painel Nissitech em `/admin`: `php artisan n1rota:admin:create <email> <nome> --role=viewer|manager`
+  (senha aleatória exibida uma vez).
+- LGPD: exportação e exclusão em *Meu perfil*; `n1rota:privacy:process-deletions` só apaga com retenção
+  configurada.
 - Billing: `n1rota:billing:plan` cadastra planos (valores informados pela operação);
   `n1rota:billing:simulate` envia webhooks do provedor **simulado** (somente local, sem pagamentos reais).
 

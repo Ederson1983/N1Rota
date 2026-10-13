@@ -1,0 +1,50 @@
+# Domínios Nissitech. Canônico do site: sem www (ajuste se a decisão for o contrário,
+# junto com PUBLIC_SITE_URL do Nissitech-Site).
+{
+	email {$ACME_EMAIL}
+	servers {
+		protocols h1 h2 h3
+	}
+}
+
+(seguranca) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	encode zstd gzip
+	log {
+		output stdout
+		format json
+	}
+}
+
+www.nissitech.com.br {
+	import seguranca
+	redir https://nissitech.com.br{uri} permanent
+}
+
+nissitech.com.br {
+	import seguranca
+	root * /srv/nissitech-site
+	@assets path /_astro/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	file_server
+	handle_errors {
+		@404 expression {err.status_code} == 404
+		rewrite @404 /404.html
+		file_server
+	}
+}
+
+n1rota.nissitech.com.br {
+	import seguranca
+	reverse_proxy n1rota-web-1:8080 {
+		health_uri /up
+		health_interval 30s
+	}
+}
+
+# Novo produto: um bloco por subdomínio apontando para a stack dele na rede nissitech_edge.

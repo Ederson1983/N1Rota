@@ -41,15 +41,35 @@ final class ProvisionRuntimeRole extends Command
             return self::FAILURE;
         }
 
-        $exists = (int) $owner->scalar('select count(*) from pg_roles where rolname = ?', [$role]) > 0;
+        $current = $owner->selectOne(
+            'select rolsuper, rolbypassrls, rolcreatedb, rolcreaterole, rolreplication from pg_roles where rolname = ?',
+            [$role],
+        );
         $quoted = $owner->getPdo()->quote($password);
-        $attributes = 'login nosuperuser nobypassrls nocreatedb nocreaterole noreplication';
 
-        $owner->statement($exists
-            ? "alter role {$role} with {$attributes} password {$quoted}"
-            : "create role {$role} with {$attributes} password {$quoted}");
+        if ($current === null) {
+            $owner->statement("create role {$role} with login nosuperuser nobypassrls nocreatedb nocreaterole noreplication password {$quoted}");
+            $this->info("Role criada: {$role} (sem BYPASSRLS).");
 
-        $this->info(($exists ? 'Role ajustada: ' : 'Role criada: ').$role.' (sem BYPASSRLS).');
+            return self::SUCCESS;
+        }
+
+        // Fora do superusuário, o PostgreSQL recusa ALTER ROLE que cite esses
+        // atributos, mesmo sem mudar o valor: só são tocados quando presentes.
+        $elevated = array_keys(array_filter((array) $current));
+
+        if ($elevated !== []) {
+            if (! $owner->scalar('select rolsuper from pg_roles where rolname = current_user')) {
+                $this->error("A role [{$role}] tem atributos elevados (".implode(', ', $elevated).') e só um superusuário pode removê-los.');
+
+                return self::FAILURE;
+            }
+
+            $owner->statement("alter role {$role} with nosuperuser nobypassrls nocreatedb nocreaterole noreplication");
+        }
+
+        $owner->statement("alter role {$role} with login password {$quoted}");
+        $this->info("Role ajustada: {$role} (sem BYPASSRLS).");
 
         return self::SUCCESS;
     }

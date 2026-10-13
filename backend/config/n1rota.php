@@ -68,5 +68,7 @@ return [
         'schema_commands' => ['migrate', 'migrate:fresh', 'migrate:install', 'migrate:refresh', 'migrate:reset', 'migrate:rollback', 'migrate:status', 'db:seed', 'db:wipe', 'schema:dump', 'n1rota:billing:plan'],
         // Schemas em que toda tabela com tenant_id precisa de RLS forçado.
         'rls_schemas' => ['finance', 'vehicle', 'billing'],
+        // Banco acessível só pela rede interna da stack (deploy/n1rota/compose.yml).
+        'private_network' => (bool) env('N1ROTA_DB_PRIVATE_NETWORK', false),
     ],
 ];

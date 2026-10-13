@@ -1,0 +1,92 @@
+# Stack de produção do N1Rota (uma VPS, isolada dos demais produtos Nissitech).
+# Caminhos relativos a /srv/n1rota (project directory), onde ficam repo/, .env.compose e .env.production.
+# Uso: docker compose --project-directory /srv/n1rota -f /srv/n1rota/repo/deploy/n1rota/compose.yml --env-file /srv/n1rota/.env.compose up -d
+# Segredos ficam em .env.compose e .env.production no servidor — nunca no repositório.
+name: n1rota
+
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5", labels: "product" }
+  labels:
+    product: n1rota
+
+x-laravel: &laravel
+  <<: *defaults
+  image: ${N1ROTA_IMAGE:-n1rota-app}:${N1ROTA_VERSION:-latest}
+  env_file: .env.production
+  depends_on:
+    postgres: { condition: service_healthy }
+  networks: [internal]
+
+services:
+  app:
+    <<: *laravel
+    build: { context: repo, dockerfile: deploy/n1rota/Dockerfile, target: app }
+    mem_limit: 512m
+    cpus: 1.0
+
+  worker:
+    <<: *laravel
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--max-time=3600"]
+    healthcheck: { disable: true }
+    mem_limit: 256m
+    cpus: 0.5
+    stop_grace_period: 30s
+
+  scheduler:
+    <<: *laravel
+    command: ["php", "artisan", "schedule:work"]
+    healthcheck: { disable: true }
+    mem_limit: 192m
+    cpus: 0.25
+
+  web:
+    <<: *defaults
+    image: ${N1ROTA_WEB_IMAGE:-n1rota-web}:${N1ROTA_VERSION:-latest}
+    build: { context: repo, dockerfile: deploy/n1rota/Dockerfile, target: web }
+    depends_on: [app]
+    networks: [internal, edge]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/up"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: 128m
+    cpus: 0.5
+
+  postgres:
+    <<: *defaults
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: n1rota
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${N1ROTA_PG_SUPERUSER_PASSWORD:?defina em .env.compose}
+      N1ROTA_DB_OWNER_PASSWORD: ${N1ROTA_DB_OWNER_PASSWORD:?defina em .env.compose}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./repo/deploy/n1rota/postgres/init:/docker-entrypoint-initdb.d:ro
+      - ${N1ROTA_BACKUP_DIR:-/var/backups/n1rota}:/backups
+    # Sem porta publicada: acessível só pela rede interna da stack.
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d n1rota"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 768m
+    cpus: 1.0
+    shm_size: 128m
+
+networks:
+  internal:
+    internal: true
+  # Rede compartilhada com o proxy de borda (deploy/vps).
+  edge:
+    external: true
+    name: nissitech_edge
+
+volumes:
+  pgdata:
+    name: n1rota_pgdata_prod

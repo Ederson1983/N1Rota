@@ -30,7 +30,9 @@ final class CheckEnvironment extends Command
             'APP_URL e FRONTEND_URL com HTTPS' => str_starts_with((string) config('app.url'), 'https://') && str_starts_with((string) config('n1rota.frontend_url'), 'https://'),
             'Cookie de sessão seguro (SESSION_SECURE_COOKIE)' => (bool) config('session.secure'),
             'Sessão criptografada' => (bool) config('session.encrypt'),
-            'PostgreSQL com TLS (DB_SSLMODE require/verify-*)' => in_array($runtime['sslmode'] ?? null, ['require', 'verify-ca', 'verify-full'], true),
+            // Na stack Docker o banco não sai da rede interna (sem porta publicada).
+            'PostgreSQL com TLS ou em rede privada (DB_SSLMODE / N1ROTA_DB_PRIVATE_NETWORK)' => in_array($runtime['sslmode'] ?? null, ['require', 'verify-ca', 'verify-full'], true)
+                || (bool) config('n1rota.database.private_network'),
             'Senha da identidade de runtime definida' => filled($runtime['password'] ?? null),
             'Identidades de runtime e migrations distintas' => ($runtime['username'] ?? null) !== ($migrations['username'] ?? null),
             'E-mail transacional real (MAIL_MAILER não é log/array)' => ! in_array(config('mail.default'), ['log', 'array'], true),
