@@ -21,5 +21,7 @@ export function backendEnv(): NodeJS.ProcessEnv {
     SANCTUM_STATEFUL_DOMAINS: `localhost:${E2E_WEB_PORT}`,
     // Sem limitação de cadastro por IP: o E2E cria várias contas a partir do mesmo host.
     N1ROTA_REGISTRATIONS_PER_HOUR: '1000',
+    // Como no PHPUnit: hash barato no banco descartável do E2E (cadastro e login sob carga).
+    BCRYPT_ROUNDS: '4',
   }
 }
