@@ -1,0 +1,60 @@
+import { NavLink, Outlet } from 'react-router'
+import { Brand } from '../../components/brand/Brand'
+import { Button } from '../../components/ui/Button'
+import { LoadingState } from '../../components/ui/StatusViews'
+import { AdminLoginPage } from './AdminLoginPage'
+import { useAdminSession } from './AdminSessionContext'
+import styles from './AdminLayout.module.css'
+
+const LINKS = [
+  { to: '/admin', label: 'Contas', end: true },
+  { to: '/admin/cobranca', label: 'Cobrança' },
+  { to: '/admin/auditoria', label: 'Auditoria' },
+]
+
+/** Estrutura do painel: login próprio e navegação entre contas, cobrança e auditoria. */
+export function AdminLayout() {
+  const { status, admin, signOut } = useAdminSession()
+
+  if (status === 'loading') {
+    return <LoadingState label="Carregando o painel…" />
+  }
+
+  if (status === 'guest' || admin === null) {
+    return <AdminLoginPage />
+  }
+
+  return (
+    <div className={styles.shell}>
+      <header className={styles.header}>
+        <div className={styles.brand}>
+          <Brand />
+          <span className={styles.badge}>Painel Nissitech</span>
+        </div>
+        <nav aria-label="Painel" className={styles.nav}>
+          {LINKS.map((link) => (
+            <NavLink
+              key={link.to}
+              to={link.to}
+              end={link.end}
+              className={({ isActive }) => (isActive ? styles.active : undefined)}
+            >
+              {link.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className={styles.user}>
+          <span>
+            {admin.name} · {admin.role === 'manager' ? 'Gestor' : 'Consulta'}
+          </span>
+          <Button variant="subtle" icon="logout" onClick={() => void signOut()}>
+            Sair
+          </Button>
+        </div>
+      </header>
+      <main id="conteudo" className={styles.main}>
+        <Outlet />
+      </main>
+    </div>
+  )
+}

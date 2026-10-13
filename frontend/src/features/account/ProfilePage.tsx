@@ -12,6 +12,7 @@ import { fieldErrors } from '../../lib/api/fieldErrors'
 import { PLATFORM_LABELS, PLATFORMS } from '../earnings/labels'
 import { PROFILE_DESCRIPTIONS, PROFILE_LABELS, PROFILE_TYPES } from '../profiles/labels'
 import { ProfileBadge } from '../profiles/ProfileBadge'
+import { PrivacyCard } from '../privacy/PrivacyCard'
 import { useAuthenticatedSession } from '../session/SessionContext'
 import { updateAccount } from './accountApi'
 import { TIMEZONE_OPTIONS } from './timezones'
@@ -28,6 +29,7 @@ export function ProfilePage() {
       <div className={styles.layout}>
         <DriverDataCard />
         <VehicleProfilesCard />
+        <PrivacyCard />
       </div>
     </>
   )

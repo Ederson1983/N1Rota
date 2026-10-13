@@ -7,6 +7,12 @@ import { LoginPage } from '../features/auth/LoginPage'
 import { RegisterPage } from '../features/auth/RegisterPage'
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
 import { VerifyEmailPage } from '../features/auth/VerifyEmailPage'
+import { AdminAccountDetailPage } from '../features/admin/AdminAccountDetailPage'
+import { AdminAccountsPage } from '../features/admin/AdminAccountsPage'
+import { AdminAuditPage } from '../features/admin/AdminAuditPage'
+import { AdminBillingPage } from '../features/admin/AdminBillingPage'
+import { AdminLayout } from '../features/admin/AdminLayout'
+import { AdminSessionProvider } from '../features/admin/AdminSession'
 import { SubscriptionPage } from '../features/billing/SubscriptionPage'
 import { CostsPage } from '../features/costs/CostsPage'
 import { DailyTargetPage } from '../features/dailyTarget/DailyTargetPage'
@@ -18,6 +24,7 @@ import { MeiPage } from '../features/mei/MeiPage'
 import { PersonalExpensesPage } from '../features/personalExpenses/PersonalExpensesPage'
 import { RentalPage } from '../features/rental/RentalPage'
 import { ReportsPage } from '../features/reports/ReportsPage'
+import { ConfirmDeletionPage } from '../features/privacy/ConfirmDeletionPage'
 import { SessionProvider } from '../features/session/SessionProvider'
 import { MaintenancePage } from '../features/vehicle/MaintenancePage'
 import { VehiclePage } from '../features/vehicle/VehiclePage'
@@ -65,6 +72,7 @@ export function AppRoutes() {
       {/* Abertos com ou sem sessão: chegam por links de e-mail. */}
       <Route path="/redefinir-senha" element={<ResetPasswordPage />} />
       <Route path="/verificar-email" element={<VerifyEmailPage />} />
+      <Route path="/confirmar-exclusao" element={<ConfirmDeletionPage />} />
       <Route
         element={
           <RequireSession>
@@ -107,6 +115,19 @@ export function AppRoutes() {
         <Route path="mei" element={<MeiPage />} />
         <Route path="relatorios" element={<ReportsPage />} />
         <Route path="assinatura" element={<SubscriptionPage />} />
+      </Route>
+      <Route
+        path="/admin"
+        element={
+          <AdminSessionProvider>
+            <AdminLayout />
+          </AdminSessionProvider>
+        }
+      >
+        <Route index element={<AdminAccountsPage />} />
+        <Route path="contas/:id" element={<AdminAccountDetailPage />} />
+        <Route path="cobranca" element={<AdminBillingPage />} />
+        <Route path="auditoria" element={<AdminAuditPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
