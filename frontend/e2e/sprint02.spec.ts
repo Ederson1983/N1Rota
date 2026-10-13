@@ -120,7 +120,7 @@ test('Régua do Dia, custos, metas e perfil com dados reais', async ({ page }) =
 
   // 6. Perfil do motorista.
   await openModule(page, 'Meu perfil')
-  await page.getByLabel('Cidade').fill('Campinas')
+  await page.getByLabel('Cidade', { exact: true }).fill('Campinas')
   await page.getByRole('checkbox', { name: 'Uber' }).check()
   await page.getByRole('checkbox', { name: '99' }).check()
   await page.getByRole('button', { name: 'Salvar dados' }).click()
