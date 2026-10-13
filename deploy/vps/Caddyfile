@@ -1,5 +1,5 @@
-# Domínios Nissitech. Canônico do site: sem www (ajuste se a decisão for o contrário,
-# junto com PUBLIC_SITE_URL do Nissitech-Site).
+# Domínios Nissitech (registro oficial: nissitec.com.br, sem H). Canônico do site: sem www,
+# alinhado a PUBLIC_SITE_URL do Nissitech-Site.
 {
 	email {$ACME_EMAIL}
 	servers {
@@ -21,12 +21,12 @@
 	}
 }
 
-www.nissitech.com.br {
+www.nissitec.com.br {
 	import seguranca
-	redir https://nissitech.com.br{uri} permanent
+	redir https://nissitec.com.br{uri} permanent
 }
 
-nissitech.com.br {
+nissitec.com.br {
 	import seguranca
 	root * /srv/nissitech-site
 	@assets path /_astro/*
@@ -39,7 +39,7 @@ nissitech.com.br {
 	}
 }
 
-n1rota.nissitech.com.br {
+n1rota.nissitec.com.br {
 	import seguranca
 	reverse_proxy n1rota-web-1:8080 {
 		health_uri /up

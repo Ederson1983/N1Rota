@@ -4,8 +4,8 @@
 set -uo pipefail
 
 CHECKS=(
-  "https://nissitech.com.br/"
-  "https://n1rota.nissitech.com.br/up"
+  "https://nissitec.com.br/"
+  "https://n1rota.nissitec.com.br/up"
 )
 
 failed=()

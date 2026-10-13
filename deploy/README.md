@@ -1,12 +1,13 @@
 # Implantação Nissitech (VPS Linux única)
 
-Nada aqui foi executado em servidor: domínio, VPS e SMTP ainda não foram contratados.
+Nada aqui foi executado em servidor. Domínio `nissitec.com.br` registrado (sem H, grafia intencional; a marca segue
+NISSITECH); VPS e SMTP ainda não foram contratados e o DNS não foi alterado.
 
 ```
 Internet ─► Caddy (deploy/vps, 80/443, TLS automático)
-              ├─ nissitech.com.br ........ site estático (Nissitech-Site, /srv/nissitech-site/current)
-              ├─ www.nissitech.com.br .... 301 → nissitech.com.br
-              └─ n1rota.nissitech.com.br ─► stack n1rota (rede nissitech_edge)
+              ├─ nissitec.com.br ........ site estático (Nissitech-Site, /srv/nissitech-site/current)
+              ├─ www.nissitec.com.br .... 301 → nissitec.com.br
+              └─ n1rota.nissitec.com.br ─► stack n1rota (rede nissitech_edge)
                    web (nginx: SPA + /api, /sanctum, /up) ─► app (PHP-FPM)
                    worker (queue:work) · scheduler (schedule:work)
                    postgres (rede interna, sem porta publicada)
@@ -17,7 +18,7 @@ O pool PHP de `scripts/api-pool.mjs` é só para desenvolvimento.
 
 ## 1. Domínio e DNS (Registro.br)
 
-1. Registrar `nissitech.com.br` (verificar disponibilidade no Registro.br).
+1. Domínio `nissitec.com.br` já registrado no Registro.br (canônico do site: sem `www`).
 2. Registros no DNS, apontando para o IP da VPS:
    `A @`, `A www`, `A n1rota` (e `AAAA` se houver IPv6).
 3. Novos produtos: um `A <subdomínio>` e um bloco no `deploy/vps/Caddyfile`.
@@ -85,7 +86,7 @@ Qualquer falha interrompe o script, e a versão anterior continua no ar.
 ## 6. E-mail transacional
 
 - Escolher um provedor de SMTP. Nenhum é obrigatório nem pré-contratado. Preencher `MAIL_*` no `.env.production`.
-- DNS do remetente (`n1rota.nissitech.com.br` ou `nissitech.com.br`):
+- DNS do remetente (`n1rota.nissitec.com.br` ou `nissitec.com.br`):
   - **SPF**: TXT `v=spf1 include:<provedor> -all`;
   - **DKIM**: chaves fornecidas pelo provedor;
   - **DMARC**: TXT `_dmarc` com `v=DMARC1; p=quarantine; rua=mailto:<caixa>`.
@@ -95,5 +96,5 @@ Qualquer falha interrompe o script, e a versão anterior continua no ar.
 
 - O site institucional é indexável só no build de produção (`npm run build:production`).
 - O N1Rota responde `noindex` (cabeçalho, meta e `robots.txt`). A apresentação pública do produto fica em
-  `nissitech.com.br/produtos/n1rota/`.
+  `nissitec.com.br/produtos/n1rota/`.
 - Homologação deve usar `npm run build:staging` e subdomínios próprios, que ficam fora do índice.
