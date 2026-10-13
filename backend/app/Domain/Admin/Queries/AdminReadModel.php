@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Domain\Admin\Queries;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Leitura comercial entre tenants para o painel. Passa somente pelas funções
+ * SECURITY DEFINER do schema admin: as tabelas de tenant seguem sob RLS e
+ * nenhuma tabela financeira é consultada.
+ */
+final class AdminReadModel
+{
+    public const PER_PAGE = 20;
+
+    /**
+     * @param  array{search?: string|null, status?: string|null, subscription?: string|null}  $filters
+     * @return LengthAwarePaginator<int, object>
+     */
+    public function accounts(array $filters, int $page): LengthAwarePaginator
+    {
+        $search = filled($filters['search'] ?? null) ? '%'.addcslashes((string) $filters['search'], '\\%_').'%' : null;
+
+        $rows = DB::select(
+            'select * from admin.list_accounts(?, ?, ?, ?, ?)',
+            [$search, $filters['status'] ?? null, $filters['subscription'] ?? null, self::PER_PAGE, ($page - 1) * self::PER_PAGE],
+        );
+
+        return new LengthAwarePaginator($rows, (int) ($rows[0]->total_count ?? 0), self::PER_PAGE, $page);
+    }
+
+    public function account(string $userId): ?object
+    {
+        return DB::selectOne('select * from admin.list_accounts(null, null, null, 1, 0, ?)', [$userId]);
+    }
+
+    /** @return list<object> */
+    public function subscriptionHistory(string $tenantId): array
+    {
+        return DB::select('select * from admin.subscription_history(?)', [$tenantId]);
+    }
+
+    /** @return array<string, mixed> */
+    public function indicators(CarbonImmutable $since): array
+    {
+        return json_decode((string) DB::scalar('select admin.billing_indicators(?)', [$since]), true);
+    }
+}

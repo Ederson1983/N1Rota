@@ -29,6 +29,21 @@ return [
         'simulated_webhook_secret' => (string) env('N1ROTA_BILLING_SIMULATED_WEBHOOK_SECRET', ''),
     ],
 
+    /*
+     * Privacidade (LGPD). Prazos de retenção ainda não definidos juridicamente:
+     * sem N1ROTA_DELETION_ERASE_AFTER_DAYS, exclusões confirmadas ficam
+     * registradas e aguardando, e nenhum dado é apagado automaticamente.
+     */
+    'privacy' => [
+        'deletion_link_minutes' => (int) env('N1ROTA_DELETION_LINK_MINUTES', 60),
+        'erase_after_days' => env('N1ROTA_DELETION_ERASE_AFTER_DAYS') === null || env('N1ROTA_DELETION_ERASE_AFTER_DAYS') === ''
+            ? null
+            : (int) env('N1ROTA_DELETION_ERASE_AFTER_DAYS'),
+        // Registros de cobrança podem ter retenção fiscal: preservados até decisão jurídica.
+        'retain_billing_records' => true,
+        'exports_per_hour' => (int) env('N1ROTA_EXPORTS_PER_HOUR', 5),
+    ],
+
     // Endereço do SPA usado nos links enviados por e-mail.
     'frontend_url' => rtrim((string) env('FRONTEND_URL', 'http://localhost:5173'), '/'),
 

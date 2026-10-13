@@ -1,6 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AccountController;
+use App\Http\Controllers\Api\V1\Admin\AdminAccountController;
+use App\Http\Controllers\Api\V1\Admin\AdminAuditController;
+use App\Http\Controllers\Api\V1\Admin\AdminBillingController;
+use App\Http\Controllers\Api\V1\Admin\AdminSessionController;
 use App\Http\Controllers\Api\V1\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
 use App\Http\Controllers\Api\V1\Auth\RegisterController;
@@ -19,10 +23,12 @@ use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\MeiController;
 use App\Http\Controllers\Api\V1\OperatingExpenseController;
 use App\Http\Controllers\Api\V1\PersonalExpenseController;
+use App\Http\Controllers\Api\V1\PrivacyController;
 use App\Http\Controllers\Api\V1\RentalController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\TenantContextController;
 use App\Http\Controllers\Api\V1\VehicleController;
+use App\Http\Middleware\EnsureActiveAdmin;
 use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureGuest;
 use App\Http\Middleware\RequireStatefulSession;
@@ -51,6 +57,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 ->where('hash', '[0-9a-f]{40}')
                 ->middleware('throttle:verification-link')
                 ->name('email.verify');
+            Route::post('account-deletion/confirm', [PrivacyController::class, 'confirmDeletion'])->middleware('throttle:verification-link')->name('account-deletion.confirm');
         });
 
     // Webhooks dos provedores de pagamento: autenticados pela assinatura do provedor, sem sessão.
@@ -58,6 +65,21 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         ->where('provider', '[a-z_]{1,30}')
         ->middleware('throttle:billing-webhook')
         ->name('billing.webhook');
+
+    // Painel Nissitech: guard "admin", independente dos tenants dos motoristas.
+    Route::prefix('admin')->name('admin.')->middleware(RequireStatefulSession::class)->group(function (): void {
+        Route::post('auth/login', [AdminSessionController::class, 'store'])->middleware('throttle:admin-login')->name('login');
+
+        Route::middleware(['auth:admin', EnsureActiveAdmin::class])->group(function (): void {
+            Route::post('auth/logout', [AdminSessionController::class, 'destroy'])->name('logout');
+            Route::get('me', [AdminSessionController::class, 'show'])->name('me');
+            Route::get('accounts', [AdminAccountController::class, 'index'])->name('accounts.index');
+            Route::get('accounts/{user}', [AdminAccountController::class, 'show'])->whereUuid('user')->name('accounts.show');
+            Route::put('accounts/{user}/status', [AdminAccountController::class, 'updateStatus'])->whereUuid('user')->name('accounts.status');
+            Route::get('billing', AdminBillingController::class)->name('billing');
+            Route::get('audit', AdminAuditController::class)->name('audit');
+        });
+    });
 
     Route::middleware(['auth:sanctum', EnsureActiveUser::class])->group(function (): void {
         Route::post('auth/logout', [SessionController::class, 'destroy'])
@@ -75,6 +97,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::get('tenant-context', TenantContextController::class)->name('tenant-context');
 
             Route::put('account', [AccountController::class, 'update'])->name('account.update');
+            Route::get('account/export', [PrivacyController::class, 'export'])->middleware('throttle:data-export')->name('account.export');
+            Route::post('account/deletion-request', [PrivacyController::class, 'requestDeletion'])->middleware('throttle:password-reset')->name('account.deletion-request');
 
             Route::prefix('mei')->name('mei.')->group(function (): void {
                 Route::get('/', [MeiController::class, 'index'])->name('index');

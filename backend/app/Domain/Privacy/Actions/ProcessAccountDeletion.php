@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Domain\Privacy\Actions;
+
+use App\Domain\Identity\Enums\UserStatus;
+use App\Domain\Privacy\Models\PrivacyRequest;
+use App\Domain\Tenancy\Database\TenantTransaction;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+
+/**
+ * Executa uma exclusão confirmada cujo prazo venceu:
+ * - apaga os registros financeiros e de veículo do tenant (sob o RLS dele);
+ * - preserva os registros de cobrança (possível retenção fiscal);
+ * - anonimiza a identidade, o tenant e o vínculo (nada é apagado do core).
+ */
+final class ProcessAccountDeletion
+{
+    /** Ordem de filhos para pais, respeitando as FKs compostas. */
+    private const TENANT_TABLES = [
+        'finance.personal_expense_payments',
+        'finance.personal_expenses',
+        'finance.debt_installments',
+        'finance.debts',
+        'finance.earnings',
+        'finance.operating_expenses',
+        'finance.financial_settings',
+        'finance.financial_goals',
+        'finance.mei_records',
+        'vehicle.maintenance_records',
+        'vehicle.vehicles',
+        'vehicle.rental_payments',
+        'vehicle.rental_settings',
+        'finance.driver_profiles',
+    ];
+
+    public function __construct(private readonly TenantTransaction $tenantTransaction) {}
+
+    public function handle(PrivacyRequest $request): void
+    {
+        DB::transaction(function () use ($request): void {
+            if ($request->tenant_id !== null) {
+                $this->tenantTransaction->run($request->tenant_id, function (): void {
+                    foreach (self::TENANT_TABLES as $table) {
+                        DB::table($table)->delete();
+                    }
+                });
+
+                DB::table('core.tenants')->where('id', $request->tenant_id)->update([
+                    'display_name' => 'Conta excluída',
+                    'status' => 'closed',
+                    'updated_at' => now(),
+                ]);
+                DB::table('core.tenant_memberships')->where('tenant_id', $request->tenant_id)->update([
+                    'status' => 'revoked',
+                    'updated_at' => now(),
+                ]);
+            }
+
+            DB::table('core.users')->where('id', $request->user_id)->update([
+                'name' => 'Conta excluída',
+                'email' => 'excluido+'.$request->user_id.'@anonimizado.invalid',
+                'password' => Hash::make(Str::random(64)),
+                'remember_token' => null,
+                'email_verified_at' => null,
+                'status' => UserStatus::Deleted->value,
+                'updated_at' => now(),
+            ]);
+
+            $request->forceFill([
+                'status' => PrivacyRequest::COMPLETED,
+                'completed_at' => now(),
+                'note' => 'Dados financeiros e de veículo apagados; registros de cobrança preservados.',
+            ])->save();
+        });
+    }
+}

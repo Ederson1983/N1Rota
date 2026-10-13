@@ -18,7 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class RequireWritableSubscription
 {
-    private const ALWAYS_ALLOWED_ROUTES = ['api.v1.account.update', 'api.v1.billing.*'];
+    private const ALWAYS_ALLOWED_ROUTES = ['api.v1.account.update', 'api.v1.account.deletion-request', 'api.v1.billing.*'];
 
     public function handle(Request $request, Closure $next): Response
     {

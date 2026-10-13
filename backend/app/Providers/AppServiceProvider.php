@@ -107,6 +107,14 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('verification-link', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
 
+        RateLimiter::for('admin-login', function (Request $request) {
+            $email = mb_strtolower((string) $request->input('email'));
+
+            return [Limit::perMinute(5)->by('admin|'.$email.'|'.$request->ip()), Limit::perHour(30)->by('admin-ip|'.$request->ip())];
+        });
+
+        RateLimiter::for('data-export', fn (Request $request) => Limit::perHour(config('n1rota.privacy.exports_per_hour'))->by((string) $request->user()?->getAuthIdentifier()));
+
         RateLimiter::for('billing-webhook', fn (Request $request) => Limit::perMinute(300)->by($request->ip()));
     }
 }
