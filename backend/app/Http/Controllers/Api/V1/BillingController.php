@@ -56,9 +56,12 @@ final class BillingController extends Controller
         ], attributes: ['plan_code' => 'plano']);
 
         $plan = Plan::query()->offered()->where('code', $validated['plan_code'])->sole();
-        $subscription = $start->handle($plan, $gateway);
+        [$subscription, $checkoutUrl] = $start->handle($plan, $gateway);
 
-        return response()->json(['data' => $this->subscriptionPayload($subscription->load('plan'))], 201);
+        return response()->json(['data' => [
+            ...$this->subscriptionPayload($subscription->load('plan')),
+            'checkout_url' => $checkoutUrl,
+        ]], 201);
     }
 
     /** @return array<string, mixed> */

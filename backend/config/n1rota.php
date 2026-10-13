@@ -1,5 +1,7 @@
 <?php
 
+use App\Domain\Billing\Gateway\SimulatedGateway;
+
 /*
  * Parâmetros do N1Rota que variam por ambiente.
  * Política de autenticação provisória (pendência AUTH do doc. mestre §18,
@@ -27,6 +29,14 @@ return [
         'enforce' => (bool) env('N1ROTA_BILLING_ENFORCE', false),
         'gateway' => env('N1ROTA_BILLING_GATEWAY'),
         'simulated_webhook_secret' => (string) env('N1ROTA_BILLING_SIMULATED_WEBHOOK_SECRET', ''),
+        // Provedores conhecidos. Um gateway real (Asaas, Mercado Pago, Efí) entra aqui
+        // como nova classe PaymentGateway, com credenciais próprias no ambiente.
+        'providers' => [
+            'simulated' => [
+                'class' => SimulatedGateway::class,
+                'environments' => ['local', 'testing'],
+            ],
+        ],
     ],
 
     /*

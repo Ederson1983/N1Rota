@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Domain\Billing\Gateway\GatewayRegistry;
 use App\Domain\Billing\Gateway\SimulatedGateway;
 use App\Domain\Identity\Models\User;
 use Illuminate\Database\QueryException;
@@ -261,6 +262,20 @@ final class BillingTest extends TestCase
         $this->assertNotNull($this->billing()->json('data.subscription.current_period_end'));
 
         $this->artisan('n1rota:billing:simulate', ['email' => 'ninguem@example.com', 'type' => 'payment_succeeded'])->assertFailed();
+    }
+
+    public function test_only_the_configured_provider_is_resolved_and_receives_webhooks(): void
+    {
+        $registry = app(GatewayRegistry::class);
+
+        $this->assertSame('simulated', $registry->current()?->name());
+        $this->assertNull($registry->forProvider('asaas'));
+        $this->subscribe()->assertJsonPath('data.checkout_url', null);
+
+        // Provedor desligado: o webhook dele deixa de existir.
+        config(['n1rota.billing.gateway' => null]);
+        $this->assertNull($registry->forProvider('simulated'));
+        $this->postJson('/api/v1/billing/webhooks/simulated', [])->assertNotFound();
     }
 
     public function test_simulated_gateway_refuses_to_exist_in_production(): void

@@ -17,8 +17,8 @@ interface PaymentGateway
     /** Verdadeiro para provedores que nunca movimentam dinheiro. */
     public function isSimulated(): bool;
 
-    /** Abre a assinatura no provedor e devolve a referência dela lá. */
-    public function openSubscription(Subscription $subscription, Plan $plan): string;
+    /** Abre a assinatura no provedor: referência dele e, se houver, página de pagamento. */
+    public function openSubscription(Subscription $subscription, Plan $plan): OpenedSubscription;
 
     /**
      * Autentica e normaliza um webhook.

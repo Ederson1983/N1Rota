@@ -191,7 +191,12 @@ function PlanChooser({ data, onSubscribed }: { data: BillingOverview; onSubscrib
   async function choose(plan: BillingPlan) {
     setSubmitting(plan.code)
     try {
-      await subscribe(plan.code)
+      const created = await subscribe(plan.code)
+      if (created.checkout_url) {
+        // Pagamento na página hospedada do provedor; a ativação chega por webhook.
+        window.location.assign(created.checkout_url)
+        return
+      }
       notify('Assinatura criada. Ela fica ativa quando o pagamento for confirmado.')
       onSubscribed()
     } catch (error) {

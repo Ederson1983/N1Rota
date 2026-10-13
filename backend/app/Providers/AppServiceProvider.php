@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Domain\Billing\Gateway\SimulatedGateway;
 use App\Domain\Tenancy\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\CommandFinished;
@@ -25,6 +26,12 @@ class AppServiceProvider extends ServiceProvider
     {
         // "scoped": descartado ao fim de cada requisição/job (sem contexto residual).
         $this->app->scoped(TenantContext::class);
+
+        // Provedor de simulação (local/testing): segredo do webhook vem do ambiente.
+        $this->app->bind(SimulatedGateway::class, fn () => new SimulatedGateway(
+            (string) config('n1rota.billing.simulated_webhook_secret'),
+            (string) $this->app->environment(),
+        ));
     }
 
     public function boot(): void

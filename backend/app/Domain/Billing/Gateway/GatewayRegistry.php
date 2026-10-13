@@ -2,10 +2,15 @@
 
 namespace App\Domain\Billing\Gateway;
 
+use InvalidArgumentException;
+
 /**
- * Provedores de pagamento disponíveis neste ambiente. Nenhum provedor real
- * está integrado; sem configuração, a contratação fica indisponível e os
- * webhooks são recusados.
+ * Provedores de pagamento disponíveis neste ambiente, declarados em
+ * config('n1rota.billing.providers'). Nenhum provedor real está integrado:
+ * para incluir Asaas, Mercado Pago ou Efí, basta uma classe que implemente
+ * PaymentGateway e uma entrada nesse mapa, com credenciais no ambiente.
+ * Sem provedor configurado, a contratação fica indisponível e os webhooks
+ * são recusados.
  */
 final class GatewayRegistry
 {
@@ -14,20 +19,37 @@ final class GatewayRegistry
     {
         $name = config('n1rota.billing.gateway');
 
-        return is_string($name) ? $this->forProvider($name) : null;
+        return is_string($name) && $name !== '' ? $this->forProvider($name) : null;
     }
 
+    /**
+     * Provedor de um webhook. Só o provedor ativo é aceito: um provedor
+     * desligado não pode alterar assinaturas.
+     */
     public function forProvider(string $name): ?PaymentGateway
     {
-        if ($name === SimulatedGateway::NAME
-            && config('n1rota.billing.gateway') === SimulatedGateway::NAME
-            && app()->environment(['local', 'testing'])) {
-            return new SimulatedGateway(
-                (string) config('n1rota.billing.simulated_webhook_secret'),
-                (string) app()->environment(),
-            );
+        if ($name !== config('n1rota.billing.gateway')) {
+            return null;
         }
 
-        return null;
+        /** @var array<string, array{class: class-string<PaymentGateway>, environments?: list<string>}> $providers */
+        $providers = config('n1rota.billing.providers', []);
+        $definition = $providers[$name] ?? null;
+
+        if ($definition === null) {
+            return null;
+        }
+
+        if (isset($definition['environments']) && ! app()->environment($definition['environments'])) {
+            return null;
+        }
+
+        $gateway = app($definition['class']);
+
+        if (! $gateway instanceof PaymentGateway || $gateway->name() !== $name) {
+            throw new InvalidArgumentException("Provedor de pagamento [{$name}] mal configurado.");
+        }
+
+        return $gateway;
     }
 }

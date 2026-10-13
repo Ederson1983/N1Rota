@@ -16,14 +16,15 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  */
 final class StartSubscription
 {
-    public function handle(Plan $plan, PaymentGateway $gateway): Subscription
+    /** @return array{0: Subscription, 1: string|null} assinatura e página de pagamento do provedor */
+    public function handle(Plan $plan, PaymentGateway $gateway): array
     {
         if (Subscription::query()->whereNotIn('status', ['canceled', 'expired'])->exists()) {
             throw new ConflictHttpException('Já existe uma assinatura em aberto.');
         }
 
         try {
-            return DB::transaction(function () use ($plan, $gateway): Subscription {
+            return DB::transaction(function () use ($plan, $gateway): array {
                 $subscription = new Subscription([
                     'plan_id' => $plan->getKey(),
                     'provider' => $gateway->name(),
@@ -31,11 +32,12 @@ final class StartSubscription
                 ]);
                 $subscription->save();
 
-                $subscription->provider_subscription_ref = $gateway->openSubscription($subscription, $plan);
+                $opened = $gateway->openSubscription($subscription, $plan);
+                $subscription->provider_subscription_ref = $opened->reference;
                 $subscription->save();
                 $subscription->recordCreation(EventSource::User, 'Contratação do plano '.$plan->code);
 
-                return $subscription;
+                return [$subscription, $opened->checkoutUrl];
             });
         } catch (UniqueConstraintViolationException) {
             // Duas contratações simultâneas: o índice parcial garante uma só.

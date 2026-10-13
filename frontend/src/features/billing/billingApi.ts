@@ -6,8 +6,13 @@ export async function fetchBilling(signal?: AbortSignal): Promise<BillingOvervie
   return response.data
 }
 
-export async function subscribe(planCode: string): Promise<BillingSubscription> {
-  const response = await apiRequest<{ data: BillingSubscription }>('/billing/subscription', {
+/** checkout_url: página de pagamento do provedor, quando ele usa uma (nula no simulado). */
+export async function subscribe(
+  planCode: string,
+): Promise<BillingSubscription & { checkout_url: string | null }> {
+  const response = await apiRequest<{
+    data: BillingSubscription & { checkout_url: string | null }
+  }>('/billing/subscription', {
     method: 'POST',
     body: { plan_code: planCode },
   })
