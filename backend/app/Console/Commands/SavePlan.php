@@ -20,7 +20,8 @@ final class SavePlan extends Command
         {price : Preço por intervalo, ex.: 19.90}
         {interval : month ou year}
         {--status=draft : draft, active ou retired}
-        {--description= : Descrição exibida}';
+        {--description= : Descrição exibida}
+        {--test : Plano fictício de testes (só oferecido em local/testing)}';
 
     protected $description = 'Cadastra ou atualiza um plano comercial';
 
@@ -53,7 +54,7 @@ final class SavePlan extends Command
         }
 
         $plan = Plan::query()->where('code', $data['code'])->first() ?? new Plan;
-        $plan->fill($data)->save();
+        $plan->fill([...$data, 'is_test' => (bool) $this->option('test')])->save();
 
         $this->info("Plano {$plan->code} salvo ({$plan->status->value}).");
 

@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AccountController;
 use App\Http\Controllers\Api\V1\Admin\AdminAccountController;
 use App\Http\Controllers\Api\V1\Admin\AdminAuditController;
 use App\Http\Controllers\Api\V1\Admin\AdminBillingController;
+use App\Http\Controllers\Api\V1\Admin\AdminFunnelController;
 use App\Http\Controllers\Api\V1\Admin\AdminSessionController;
 use App\Http\Controllers\Api\V1\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
@@ -26,6 +27,11 @@ use App\Http\Controllers\Api\V1\PersonalExpenseController;
 use App\Http\Controllers\Api\V1\PrivacyController;
 use App\Http\Controllers\Api\V1\RentalController;
 use App\Http\Controllers\Api\V1\ReportController;
+use App\Http\Controllers\Api\V1\Sales\ActivationController;
+use App\Http\Controllers\Api\V1\Sales\CheckoutIntentController;
+use App\Http\Controllers\Api\V1\Sales\FunnelBeaconController;
+use App\Http\Controllers\Api\V1\Sales\MarketingConfigController;
+use App\Http\Controllers\Api\V1\Sales\SimulatedCheckoutController;
 use App\Http\Controllers\Api\V1\TenantContextController;
 use App\Http\Controllers\Api\V1\VehicleController;
 use App\Http\Middleware\EnsureActiveAdmin;
@@ -60,6 +66,32 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::post('account-deletion/confirm', [PrivacyController::class, 'confirmDeletion'])->middleware('throttle:verification-link')->name('account-deletion.confirm');
         });
 
+    // Funil comercial (página de vendas → identificação → checkout → ativação).
+    Route::prefix('sales')->name('sales.')->group(function (): void {
+        Route::get('offer', [CheckoutIntentController::class, 'offer'])->middleware('throttle:sales-public')->name('offer');
+        Route::post('intents', [CheckoutIntentController::class, 'store'])
+            ->middleware([RequireStatefulSession::class, 'throttle:sales-intent'])
+            ->name('intents.store');
+        Route::get('intents/{publicId}', [CheckoutIntentController::class, 'show'])->middleware('throttle:sales-public')->name('intents.show');
+        Route::post('intents/{publicId}/checkout', [CheckoutIntentController::class, 'checkout'])
+            ->middleware([RequireStatefulSession::class, 'throttle:sales-checkout'])
+            ->name('intents.checkout');
+        Route::post('intents/{publicId}/activation-resend', [CheckoutIntentController::class, 'resendActivation'])
+            ->middleware([RequireStatefulSession::class, 'throttle:verification-resend-public'])
+            ->name('intents.activation-resend');
+        Route::get('simulated-checkout/{reference}', [SimulatedCheckoutController::class, 'show'])->middleware('throttle:sales-public')->name('simulated.show');
+        Route::post('simulated-checkout/{reference}/{outcome}', [SimulatedCheckoutController::class, 'complete'])
+            ->where('outcome', '[a-z]{1,10}')
+            ->middleware([RequireStatefulSession::class, 'throttle:sales-checkout'])
+            ->name('simulated.complete');
+        Route::post('beacon', FunnelBeaconController::class)->middleware('throttle:sales-beacon')->name('beacon');
+    });
+    Route::get('marketing/config', MarketingConfigController::class)->middleware('throttle:sales-public')->name('marketing.config');
+    Route::middleware([RequireStatefulSession::class, 'throttle:verification-link'])->prefix('activation')->name('activation.')->group(function (): void {
+        Route::post('inspect', [ActivationController::class, 'inspect'])->name('inspect');
+        Route::post('/', [ActivationController::class, 'activate'])->name('activate');
+    });
+
     // Webhooks dos provedores de pagamento: autenticados pela assinatura do provedor, sem sessão.
     Route::post('billing/webhooks/{provider}', BillingWebhookController::class)
         ->where('provider', '[a-z_]{1,30}')
@@ -77,6 +109,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::get('accounts/{user}', [AdminAccountController::class, 'show'])->whereUuid('user')->name('accounts.show');
             Route::put('accounts/{user}/status', [AdminAccountController::class, 'updateStatus'])->whereUuid('user')->name('accounts.status');
             Route::get('billing', AdminBillingController::class)->name('billing');
+            Route::get('funnel', AdminFunnelController::class)->name('funnel');
             Route::get('audit', AdminAuditController::class)->name('audit');
         });
     });

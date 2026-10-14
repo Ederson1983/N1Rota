@@ -24,5 +24,7 @@ final readonly class WebhookEvent
         public ?string $failureReason = null,
         public ?CarbonImmutable $periodStart = null,
         public ?CarbonImmutable $periodEnd = null,
+        // Referência do checkout hospedado (primeiro pagamento de uma intenção de contratação).
+        public ?string $checkoutReference = null,
     ) {}
 }

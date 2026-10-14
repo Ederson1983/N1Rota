@@ -9,6 +9,8 @@ use App\Domain\Billing\Gateway\WebhookEvent;
 use App\Domain\Billing\Models\PaymentTransaction;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\WebhookInbox;
+use App\Domain\Sales\Enums\FunnelEvent;
+use App\Domain\Sales\FunnelRecorder;
 use App\Domain\Tenancy\Database\TenantTransaction;
 use App\Domain\Tenancy\Scopes\TenantScope;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +25,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class ApplyProviderEvent
 {
-    public function __construct(private readonly TenantTransaction $tenantTransaction) {}
+    public function __construct(
+        private readonly TenantTransaction $tenantTransaction,
+        private readonly FunnelRecorder $funnel,
+    ) {}
 
     /** @return array{status: string, note: string|null, subscription_id: string|null} */
     public function handle(PaymentGateway $gateway, WebhookEvent $event, string $paymentEventId): array
@@ -74,6 +79,10 @@ final class ApplyProviderEvent
             );
         }
 
+        if ($event->type === ProviderEventType::PaymentSucceeded) {
+            $this->recordAcquisitionOrRenewal($gateway, $subscription, $event);
+        }
+
         match ($event->type) {
             ProviderEventType::PaymentSucceeded => $this->applyPeriod($subscription, $event),
             ProviderEventType::SubscriptionCanceled => $subscription->canceled_at = $event->occurredAt,
@@ -122,6 +131,27 @@ final class ApplyProviderEvent
         $transaction->occurred_at = $event->occurredAt;
         $transaction->payment_event_id = $paymentEventId;
         $transaction->save();
+    }
+
+    /**
+     * Métricas comerciais: o primeiro pagamento aprovado de uma assinatura é
+     * aquisição (Purchase, uma única vez por índice); os seguintes são
+     * renovações, registradas separadamente e nunca enviadas como compra.
+     */
+    private function recordAcquisitionOrRenewal(PaymentGateway $gateway, Subscription $subscription, WebhookEvent $event): void
+    {
+        $succeeded = PaymentTransaction::withoutGlobalScope(TenantScope::class)
+            ->where('subscription_id', $subscription->getKey())
+            ->where('status', 'succeeded')
+            ->count();
+
+        $this->funnel->record(
+            $succeeded <= 1 ? FunnelEvent::Purchase : FunnelEvent::SubscriptionRenewed,
+            subscriptionId: $subscription->getKey(),
+            value: $event->amount,
+            currency: $event->currency,
+            isSimulated: $gateway->isSimulated(),
+        );
     }
 
     /** Vigência informada pelo provedor; sem período no evento, a anterior é mantida. */

@@ -9,3 +9,6 @@ Schedule::command('n1rota:privacy:process-deletions')->dailyAt('04:00')->without
 
 // Tokens de redefinição de senha expirados.
 Schedule::command('auth:clear-resets')->daily();
+
+// Funil comercial: checkouts e intenções vencidos, retenção da atribuição de campanha.
+Schedule::command('n1rota:sales:maintain')->hourly()->withoutOverlapping();

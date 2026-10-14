@@ -5,6 +5,7 @@ namespace App\Domain\Billing\Gateway;
 use App\Domain\Billing\Exceptions\InvalidWebhookSignature;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Sales\Models\CheckoutIntent;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 
@@ -19,6 +20,13 @@ interface PaymentGateway
 
     /** Abre a assinatura no provedor: referência dele e, se houver, página de pagamento. */
     public function openSubscription(Subscription $subscription, Plan $plan): OpenedSubscription;
+
+    /**
+     * Abre uma sessão de checkout hospedado para uma intenção de contratação.
+     * Valor, moeda e período vêm do plano no servidor, nunca do navegador.
+     * O provedor confirma o resultado por webhook com a referência do checkout.
+     */
+    public function openCheckout(CheckoutIntent $intent, Plan $plan, string $returnUrl): OpenedCheckout;
 
     /**
      * Autentica e normaliza um webhook.

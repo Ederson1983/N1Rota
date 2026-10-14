@@ -54,6 +54,52 @@ return [
         'exports_per_hour' => (int) env('N1ROTA_EXPORTS_PER_HOUR', 5),
     ],
 
+    /*
+     * Funil comercial (ADR-0010): intenção de contratação → checkout no
+     * provedor → conta criada só após pagamento confirmado por webhook.
+     */
+    'sales' => [
+        // Prazo da intenção sem pagamento (depois disso, é preciso recomeçar).
+        'intent_ttl_hours' => (int) env('N1ROTA_SALES_INTENT_TTL_HOURS', 72),
+        // Validade de uma sessão de checkout aberta no provedor simulado.
+        'simulated_checkout_minutes' => (int) env('N1ROTA_SALES_SIMULATED_CHECKOUT_MINUTES', 60),
+        'activation_link_hours' => (int) env('N1ROTA_SALES_ACTIVATION_LINK_HOURS', 48),
+        'intents_per_hour_per_ip' => (int) env('N1ROTA_SALES_INTENTS_PER_HOUR', 10),
+        // Retenção de UTMs e identificadores de clique das intenções (dias).
+        'attribution_retention_days' => (int) env('N1ROTA_SALES_ATTRIBUTION_RETENTION_DAYS', 180),
+        // Plano oferecido quando a página de vendas não indica outro.
+        'default_plan' => env('N1ROTA_SALES_DEFAULT_PLAN'),
+    ],
+
+    /*
+     * Mensuração de anúncios. Tudo desligado por padrão: os adaptadores só
+     * atuam com credenciais no ambiente E consentimento de publicidade do
+     * visitante. Tokens de servidor nunca são expostos ao navegador.
+     */
+    'marketing' => [
+        'site_url' => rtrim((string) env('N1ROTA_SITE_URL', 'http://localhost:4321'), '/'),
+        'meta' => [
+            'pixel_id' => (string) env('N1ROTA_META_PIXEL_ID', ''),
+            'capi_enabled' => (bool) env('N1ROTA_META_CAPI_ENABLED', false),
+            'capi_token' => (string) env('N1ROTA_META_CAPI_TOKEN', ''),
+            'test_event_code' => (string) env('N1ROTA_META_TEST_EVENT_CODE', ''),
+            'graph_version' => (string) env('N1ROTA_META_GRAPH_VERSION', 'v21.0'),
+        ],
+        'google' => [
+            // Google tag (navegador): ID "AW-..." e rótulos das conversões.
+            'ads_id' => (string) env('N1ROTA_GOOGLE_ADS_ID', ''),
+            'lead_label' => (string) env('N1ROTA_GOOGLE_ADS_LEAD_LABEL', ''),
+            'checkout_label' => (string) env('N1ROTA_GOOGLE_ADS_CHECKOUT_LABEL', ''),
+            // Upload de compras confirmadas pelo servidor (Google Ads API).
+            'server_upload_enabled' => (bool) env('N1ROTA_GOOGLE_ADS_SERVER_UPLOAD', false),
+            'developer_token' => (string) env('N1ROTA_GOOGLE_ADS_DEVELOPER_TOKEN', ''),
+            'customer_id' => (string) env('N1ROTA_GOOGLE_ADS_CUSTOMER_ID', ''),
+            'purchase_conversion_action' => (string) env('N1ROTA_GOOGLE_ADS_PURCHASE_ACTION', ''),
+            'access_token' => (string) env('N1ROTA_GOOGLE_ADS_ACCESS_TOKEN', ''),
+            'api_version' => (string) env('N1ROTA_GOOGLE_ADS_API_VERSION', 'v18'),
+        ],
+    ],
+
     // Endereço do SPA usado nos links enviados por e-mail.
     'frontend_url' => rtrim((string) env('FRONTEND_URL', 'http://localhost:5173'), '/'),
 

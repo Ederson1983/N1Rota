@@ -27,7 +27,7 @@ class Plan extends Model
 
     protected $table = 'billing.plans';
 
-    protected $fillable = ['code', 'name', 'description', 'price_amount', 'currency', 'billing_interval', 'status'];
+    protected $fillable = ['code', 'name', 'description', 'price_amount', 'currency', 'billing_interval', 'status', 'is_test'];
 
     protected function casts(): array
     {
@@ -35,12 +35,16 @@ class Plan extends Model
             'price_amount' => 'decimal:2',
             'billing_interval' => BillingInterval::class,
             'status' => PlanStatus::class,
+            'is_test' => 'boolean',
         ];
     }
 
     /** @param  Builder<Plan>  $query */
     public function scopeOffered(Builder $query): void
     {
-        $query->where('status', PlanStatus::Active)->orderBy('price_amount');
+        $query->where('status', PlanStatus::Active)
+            // Plano de teste (fictício) nunca é oferecido fora de desenvolvimento e testes.
+            ->when(! app()->environment(['local', 'testing']), fn (Builder $query) => $query->where('is_test', false))
+            ->orderBy('price_amount');
     }
 }

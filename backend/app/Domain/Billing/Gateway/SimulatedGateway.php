@@ -6,6 +6,7 @@ use App\Domain\Billing\Enums\ProviderEventType;
 use App\Domain\Billing\Exceptions\InvalidWebhookSignature;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Sales\Models\CheckoutIntent;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -48,6 +49,24 @@ final class SimulatedGateway implements PaymentGateway
         return new OpenedSubscription('sim_sub_'.Str::lower((string) Str::ulid()));
     }
 
+    /**
+     * Checkout hospedado SIMULADO: uma página do próprio SPA, marcada como
+     * simulação, onde quem testa escolhe o resultado (aprovar, pendente,
+     * recusar, desistir). O resultado chega ao backend como webhook assinado,
+     * pelo mesmo caminho de um provedor real.
+     */
+    public function openCheckout(CheckoutIntent $intent, Plan $plan, string $returnUrl): OpenedCheckout
+    {
+        $reference = 'sim_chk_'.Str::lower((string) Str::ulid());
+
+        return new OpenedCheckout(
+            reference: $reference,
+            subscriptionReference: $intent->provider_subscription_ref ?? 'sim_sub_'.Str::lower((string) Str::ulid()),
+            checkoutUrl: config('n1rota.frontend_url').'/pagamento-simulado/'.$reference,
+            expiresAt: now()->toImmutable()->addMinutes((int) config('n1rota.sales.simulated_checkout_minutes')),
+        );
+    }
+
     public function sign(string $body): string
     {
         return hash_hmac('sha256', $body, $this->webhookSecret);
@@ -84,6 +103,7 @@ final class SimulatedGateway implements PaymentGateway
             failureReason: isset($payment['failure_reason']) ? (string) $payment['failure_reason'] : null,
             periodStart: isset($period['start']) ? CarbonImmutable::parse((string) $period['start']) : null,
             periodEnd: isset($period['end']) ? CarbonImmutable::parse((string) $period['end']) : null,
+            checkoutReference: is_string($payload['checkout_ref'] ?? null) ? $payload['checkout_ref'] : null,
         );
     }
 }

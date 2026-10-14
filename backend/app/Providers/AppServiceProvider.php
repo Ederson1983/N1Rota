@@ -123,5 +123,19 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('data-export', fn (Request $request) => Limit::perHour(config('n1rota.privacy.exports_per_hour'))->by((string) $request->user()?->getAuthIdentifier()));
 
         RateLimiter::for('billing-webhook', fn (Request $request) => Limit::perMinute(300)->by($request->ip()));
+
+        // Funil comercial: identificação limitada por IP e por e-mail; consultas e beacon por IP.
+        RateLimiter::for('sales-intent', function (Request $request) {
+            $email = mb_strtolower(trim((string) $request->input('email')));
+
+            return [
+                Limit::perHour(config('n1rota.sales.intents_per_hour_per_ip'))->by('sales-ip|'.$request->ip()),
+                Limit::perHour(5)->by('sales-email|'.$email),
+            ];
+        });
+        RateLimiter::for('sales-checkout', fn (Request $request) => Limit::perMinute(10)->by('sales-checkout|'.$request->ip()));
+        RateLimiter::for('sales-public', fn (Request $request) => Limit::perMinute(60)->by('sales-public|'.$request->ip()));
+        RateLimiter::for('sales-beacon', fn (Request $request) => Limit::perMinute(30)->by('sales-beacon|'.$request->ip()));
+        RateLimiter::for('verification-resend-public', fn (Request $request) => Limit::perMinutes(10, 3)->by('activation-resend|'.$request->ip()));
     }
 }
