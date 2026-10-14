@@ -54,15 +54,16 @@ test('pedido para e-mail sem conta tem a mesma resposta', async ({ page }) => {
   await expect(page.getByText(/Se houver uma conta com este e-mail/)).toBeVisible()
 })
 
-test('assinatura mostra a situação real: sem planos publicados e sem cobranças', async ({
+// Desde a Sprint 06 o ambiente E2E publica só o plano fictício de testes (provedor simulado).
+test('assinatura mostra a situação real: só o plano de teste e nenhuma cobrança', async ({
   page,
 }) => {
   await register(page, 'Rita Motorista', uniqueEmail('rita'), 'Carro alugado')
 
   await openModule(page, 'Assinatura')
-  await expect(page.getByText('Nenhum plano disponível')).toBeVisible()
+  await expect(page.getByText('Plano de teste (simulado)')).toBeVisible()
   await expect(page.getByText(/cobrança ainda não está habilitada/)).toBeVisible()
-  await expect(page.getByRole('main')).not.toContainText('R$')
+  await expect(page.getByRole('heading', { name: 'Histórico' })).toHaveCount(0)
   await expectNoHorizontalScroll(page)
   await evidence(page, '23-assinatura')
 })
