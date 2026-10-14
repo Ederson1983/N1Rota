@@ -46,4 +46,24 @@ export default function globalSetup(): void {
       stdio: 'inherit',
     },
   )
+
+  // Plano fictício de testes (o sistema não define preços reais).
+  execFileSync(
+    'php',
+    [
+      'artisan',
+      'n1rota:billing:plan',
+      'teste-mensal',
+      'Plano de teste (simulado)',
+      '29.90',
+      'month',
+      '--status=active',
+      '--test',
+    ],
+    {
+      cwd: path.resolve(import.meta.dirname, '../../backend'),
+      env: backendEnv(),
+      stdio: 'inherit',
+    },
+  )
 }

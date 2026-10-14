@@ -33,7 +33,7 @@ export async function linkFromLatestEmail(to: string, subject: string): Promise<
   }
   // O cabeçalho do e-mail também tem um link (o nome do app); interessa o de ação.
   const link =
-    /https?:\/\/[^\s\])]+\/(?:verificar-email|redefinir-senha|confirmar-exclusao)\?[^\s\])]+/.exec(
+    /https?:\/\/[^\s\])]+\/(?:verificar-email|redefinir-senha|confirmar-exclusao|ativar)\?[^\s\])]+/.exec(
       message.Text,
     )?.[0]
   expect(link, 'link no corpo do e-mail').toBeTruthy()

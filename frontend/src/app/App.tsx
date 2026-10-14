@@ -11,6 +11,7 @@ import { AdminAccountDetailPage } from '../features/admin/AdminAccountDetailPage
 import { AdminAccountsPage } from '../features/admin/AdminAccountsPage'
 import { AdminAuditPage } from '../features/admin/AdminAuditPage'
 import { AdminBillingPage } from '../features/admin/AdminBillingPage'
+import { AdminFunnelPage } from '../features/admin/AdminFunnelPage'
 import { AdminLayout } from '../features/admin/AdminLayout'
 import { AdminSessionProvider } from '../features/admin/AdminSession'
 import { SubscriptionPage } from '../features/billing/SubscriptionPage'
@@ -25,6 +26,10 @@ import { PersonalExpensesPage } from '../features/personalExpenses/PersonalExpen
 import { RentalPage } from '../features/rental/RentalPage'
 import { ReportsPage } from '../features/reports/ReportsPage'
 import { ConfirmDeletionPage } from '../features/privacy/ConfirmDeletionPage'
+import { ActivationPage } from '../features/sales/ActivationPage'
+import { ContractPage } from '../features/sales/ContractPage'
+import { IntentStatusPage } from '../features/sales/IntentStatusPage'
+import { SimulatedCheckoutPage } from '../features/sales/SimulatedCheckoutPage'
 import { SessionProvider } from '../features/session/SessionProvider'
 import { MaintenancePage } from '../features/vehicle/MaintenancePage'
 import { VehiclePage } from '../features/vehicle/VehiclePage'
@@ -73,6 +78,11 @@ export function AppRoutes() {
       <Route path="/redefinir-senha" element={<ResetPasswordPage />} />
       <Route path="/verificar-email" element={<VerifyEmailPage />} />
       <Route path="/confirmar-exclusao" element={<ConfirmDeletionPage />} />
+      {/* Contratação (página de vendas → identificação → pagamento → ativação): com ou sem sessão. */}
+      <Route path="/contratar" element={<ContractPage />} />
+      <Route path="/contratar/:id" element={<IntentStatusPage />} />
+      <Route path="/pagamento-simulado/:reference" element={<SimulatedCheckoutPage />} />
+      <Route path="/ativar" element={<ActivationPage />} />
       <Route
         element={
           <RequireSession>
@@ -127,6 +137,7 @@ export function AppRoutes() {
         <Route index element={<AdminAccountsPage />} />
         <Route path="contas/:id" element={<AdminAccountDetailPage />} />
         <Route path="cobranca" element={<AdminBillingPage />} />
+        <Route path="aquisicao" element={<AdminFunnelPage />} />
         <Route path="auditoria" element={<AdminAuditPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

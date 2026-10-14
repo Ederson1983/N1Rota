@@ -65,6 +65,7 @@ return [
         'simulated_checkout_minutes' => (int) env('N1ROTA_SALES_SIMULATED_CHECKOUT_MINUTES', 60),
         'activation_link_hours' => (int) env('N1ROTA_SALES_ACTIVATION_LINK_HOURS', 48),
         'intents_per_hour_per_ip' => (int) env('N1ROTA_SALES_INTENTS_PER_HOUR', 10),
+        'checkouts_per_minute_per_ip' => (int) env('N1ROTA_SALES_CHECKOUTS_PER_MINUTE', 10),
         // Retenção de UTMs e identificadores de clique das intenções (dias).
         'attribution_retention_days' => (int) env('N1ROTA_SALES_ATTRIBUTION_RETENTION_DAYS', 180),
         // Plano oferecido quando a página de vendas não indica outro.

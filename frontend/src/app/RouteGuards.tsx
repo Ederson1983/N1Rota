@@ -6,6 +6,7 @@ import { Button } from '../components/ui/Button'
 import { LoadingState } from '../components/ui/StatusViews'
 import type { ProfileType } from '../lib/api/contracts'
 import { VerifyEmailNotice } from '../features/auth/VerifyEmailNotice'
+import { ProfileOnboarding } from '../features/profiles/ProfileOnboarding'
 import { useSession } from '../features/session/SessionContext'
 import styles from './RouteGuards.module.css'
 
@@ -28,6 +29,11 @@ export function RequireSession({ children }: { children: ReactNode }) {
 
   if (session.status === 'unverified') {
     return <VerifyEmailNotice />
+  }
+
+  // Conta criada após a contratação: primeiro passo é escolher o perfil de veículo.
+  if (session.status === 'authenticated' && session.profiles.length === 0) {
+    return <ProfileOnboarding />
   }
 
   if (session.status === 'unavailable' || session.activeProfile === null) {
@@ -61,6 +67,7 @@ export function RequireSession({ children }: { children: ReactNode }) {
 /** Login, cadastro e recuperação de senha: usuário autenticado é levado ao app. */
 export function GuestOnly({ children }: { children: ReactNode }) {
   const session = useSession()
+  const location = useLocation()
 
   if (session.status === 'loading') {
     return (
@@ -71,10 +78,22 @@ export function GuestOnly({ children }: { children: ReactNode }) {
   }
 
   if (session.status === 'authenticated' || session.status === 'unverified') {
-    return <Navigate to="/" replace />
+    return <Navigate to={returnPath(location.state)} replace />
   }
 
   return children
+}
+
+/**
+ * Depois do login, volta para a contratação em andamento (quem já tinha
+ * conta entra para contratar). Só caminhos internos do funil são aceitos.
+ */
+function returnPath(state: unknown): string {
+  const from = (state as { from?: unknown } | null)?.from
+  return typeof from === 'string' &&
+    /^\/contratar(\/[A-Za-z0-9]{32})?(\?[A-Za-z0-9_=&%.\-/]*)?$/.test(from)
+    ? from
+    : '/'
 }
 
 function FullScreen({ children }: { children: ReactNode }) {

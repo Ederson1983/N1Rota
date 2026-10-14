@@ -139,3 +139,58 @@ export function fetchAudit(page: number, signal?: AbortSignal) {
     signal,
   })
 }
+
+export interface FunnelEventTotal {
+  count: number
+  value: string
+}
+
+export interface AdminFunnel {
+  window_days: number
+  simulated: boolean
+  gateway: { name: string; simulated: boolean } | null
+  tracking: {
+    meta_pixel: boolean
+    meta_capi: boolean
+    google_tag: boolean
+    google_server_upload: boolean
+  }
+  events: Partial<Record<string, FunnelEventTotal>>
+  cohort: {
+    identified: number
+    checkout_started: number
+    paid: number
+    activated: number
+    declined: number
+    pending: number
+    abandoned_or_expired: number
+    requires_review: number
+  }
+  by_source: {
+    source: string
+    campaign: string
+    identified: number
+    checkout_started: number
+    purchases: number
+    revenue: string
+  }[]
+  recent_financial_events: {
+    event: string
+    value: string | null
+    currency: string | null
+    utm_source: string | null
+    utm_campaign: string | null
+    is_simulated: boolean
+    occurred_at: string
+  }[]
+  conversion_dispatches: { platform: string; status: string; count: number }[]
+}
+
+export async function fetchAdminFunnel(days: number, simulated: boolean, signal?: AbortSignal) {
+  return (
+    await apiRequest<{ data: AdminFunnel }>('/admin/funnel', {
+      query: { dias: String(days), simulados: simulated ? '1' : undefined },
+      signal,
+    })
+  ).data
+}

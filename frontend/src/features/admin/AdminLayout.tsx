@@ -9,6 +9,7 @@ import styles from './AdminLayout.module.css'
 const LINKS = [
   { to: '/admin', label: 'Contas', end: true },
   { to: '/admin/cobranca', label: 'Cobrança' },
+  { to: '/admin/aquisicao', label: 'Aquisição' },
   { to: '/admin/auditoria', label: 'Auditoria' },
 ]
 

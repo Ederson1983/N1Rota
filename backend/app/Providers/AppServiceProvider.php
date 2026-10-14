@@ -133,7 +133,7 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perHour(5)->by('sales-email|'.$email),
             ];
         });
-        RateLimiter::for('sales-checkout', fn (Request $request) => Limit::perMinute(10)->by('sales-checkout|'.$request->ip()));
+        RateLimiter::for('sales-checkout', fn (Request $request) => Limit::perMinute(config('n1rota.sales.checkouts_per_minute_per_ip'))->by('sales-checkout|'.$request->ip()));
         RateLimiter::for('sales-public', fn (Request $request) => Limit::perMinute(60)->by('sales-public|'.$request->ip()));
         RateLimiter::for('sales-beacon', fn (Request $request) => Limit::perMinute(30)->by('sales-beacon|'.$request->ip()));
         RateLimiter::for('verification-resend-public', fn (Request $request) => Limit::perMinutes(10, 3)->by('activation-resend|'.$request->ip()));
