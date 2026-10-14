@@ -79,7 +79,10 @@ final class Attribution
 
     private static function looksPersonal(string $value): bool
     {
-        // E-mail, ou sequência de 8+ dígitos (telefone, CPF) mesmo com separadores.
-        return str_contains($value, '@') || preg_match('/(?:\d[\s().\-]?){8,}/', $value) === 1;
+        // E-mail, telefone formatado ((51) 99999-1234, +55 51 ...) ou CPF formatado.
+        // Números puros ficam: IDs de campanha das plataformas e datas são numéricos.
+        return str_contains($value, '@')
+            || preg_match('/\+\d{2}[\s.\-]?\(?\d{2}\)?|\(\d{2,3}\)\s?\d{4,5}[\s.\-]?\d{4}|\b\d{4,5}-\d{4}\b/', $value) === 1
+            || preg_match('/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/', $value) === 1;
     }
 }

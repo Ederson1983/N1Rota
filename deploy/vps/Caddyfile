@@ -28,6 +28,14 @@ www.nissitec.com.br {
 
 nissitec.com.br {
 	import seguranca
+	# Atalho de campanha → página canônica do N1Rota, preservando UTMs e identificadores de clique.
+	@n1rota_campanha {
+		path /n1rota /n1rota/
+		expression {query} != ""
+	}
+	redir @n1rota_campanha /produtos/n1rota/?{query} permanent
+	@n1rota_atalho path /n1rota /n1rota/
+	redir @n1rota_atalho /produtos/n1rota/ permanent
 	root * /srv/nissitech-site
 	@assets path /_astro/*
 	header @assets Cache-Control "public, max-age=31536000, immutable"

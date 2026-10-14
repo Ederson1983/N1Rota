@@ -6,6 +6,7 @@ use App\Domain\Admin\Enums\AdminRole;
 use App\Domain\Admin\Models\AdminUser;
 use App\Domain\Billing\Gateway\SimulatedGateway;
 use App\Domain\Identity\Models\User;
+use App\Domain\Sales\Attribution;
 use App\Domain\Sales\ConversionPlatforms;
 use App\Domain\Sales\Jobs\DispatchConversion;
 use App\Domain\Sales\Models\CheckoutSession;
@@ -85,6 +86,24 @@ final class SalesFunnelTest extends TestCase
         $this->assertEqualsCanonicalizing(['utm_source' => 'instagram', 'utm_campaign' => 'lancamento', 'fbclid' => 'IwAR123abc', 'landing_path' => '/produtos/n1rota/'], $attribution);
         $this->assertSame('carla@exemplo.com', DB::scalar('select email from sales.leads'));
         $this->assertSame(1, (int) DB::scalar("select count(*) from sales.funnel_events where event_name = 'lead'"));
+    }
+
+    public function test_campaign_ids_and_dates_are_kept_while_contact_data_is_dropped(): void
+    {
+        $kept = Attribution::sanitize([
+            'utm_campaign' => 'lancamento-2026-10-14',
+            'utm_content' => '120210987654321098',
+            'utm_term' => 'fluxo-local-1792015011085',
+        ], false);
+        $this->assertSame(['utm_campaign' => 'lancamento-2026-10-14', 'utm_content' => '120210987654321098', 'utm_term' => 'fluxo-local-1792015011085'], $kept);
+
+        $dropped = Attribution::sanitize([
+            'utm_campaign' => '(51) 99916-1286',
+            'utm_content' => '+55 51 999161286',
+            'utm_term' => '123.456.789-00',
+            'utm_source' => 'joao@exemplo.com',
+        ], false);
+        $this->assertSame([], $dropped);
     }
 
     public function test_click_ids_are_not_stored_without_advertising_consent(): void
