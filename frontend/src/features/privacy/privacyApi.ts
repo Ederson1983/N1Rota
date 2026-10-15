@@ -36,3 +36,26 @@ export async function confirmAccountDeletion(token: string): Promise<string> {
   })
   return response.data.message
 }
+
+export interface LegalAcceptance {
+  id: string
+  type: string
+  title: string
+  version: number
+  context: 'checkout' | 'signup' | 'in_app'
+  accepted_at: string
+  body_hash: string
+}
+
+export async function fetchLegalAcceptances(signal?: AbortSignal): Promise<LegalAcceptance[]> {
+  return (await apiRequest<{ data: LegalAcceptance[] }>('/account/legal-acceptances', { signal }))
+    .data
+}
+
+export async function downloadLegalReceipt(): Promise<void> {
+  await apiDownload(
+    '/account/legal-acceptances/receipt.pdf',
+    {},
+    'n1rota-comprovante-de-aceite.pdf',
+  )
+}

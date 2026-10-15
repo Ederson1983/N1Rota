@@ -20,7 +20,10 @@ export function useHistoryOverlay(open: boolean, onClosed: () => void) {
   useEffect(() => {
     if (!open) return
 
-    window.history.pushState({ ...(window.history.state as object | null), n1rotaOverlay: true }, '')
+    window.history.pushState(
+      { ...(window.history.state as object | null), n1rotaOverlay: true },
+      '',
+    )
     pushed.current = true
 
     const onPop = () => {

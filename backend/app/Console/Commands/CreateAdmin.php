@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
  */
 final class CreateAdmin extends Command
 {
-    protected $signature = 'n1rota:admin:create {email} {name} {--role=viewer : viewer ou manager}';
+    protected $signature = 'n1rota:admin:create {email} {name} {--role=viewer : viewer, manager ou owner (owner só fora de produção)}';
 
     protected $description = 'Cria um administrador do painel Nissitech com senha aleatória';
 
@@ -32,6 +32,13 @@ final class CreateAdmin extends Command
             foreach ($validator->errors()->all() as $error) {
                 $this->error($error);
             }
+
+            return self::FAILURE;
+        }
+
+        // Proprietário em produção só pelo provisionamento interativo e confirmado.
+        if ($data['role'] === AdminRole::Owner->value && app()->isProduction()) {
+            $this->error('Em produção, proprietários são criados apenas com n1rota:admin:provision --production.');
 
             return self::FAILURE;
         }

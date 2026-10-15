@@ -38,8 +38,14 @@ async function decideCookies(page: Page, choice: 'Recusar opcionais' | 'Aceitar 
 }
 
 async function identify(page: Page, name: string, email: string) {
+  // Sem o aceite explícito dos termos, a contratação não avança.
+  await page.getByRole('button', { name: 'Continuar para o pagamento' }).click()
+  await expect(
+    page.getByText('Para continuar, aceite os Termos de Uso e a Política de Privacidade.'),
+  ).toBeVisible()
   await page.getByLabel('Seu nome').fill(name)
   await page.getByLabel('E-mail').fill(email)
+  await page.getByLabel(/Li e aceito os Termos de Uso/).check()
   await page.getByRole('button', { name: 'Continuar para o pagamento' }).click()
   await expect(page.getByText('PROVEDOR DE PAGAMENTO SIMULADO')).toBeVisible()
 }
@@ -142,6 +148,7 @@ test('quem já tem conta entra antes e a assinatura vai para a própria conta', 
   await decideCookies(page, 'Recusar opcionais')
   await page.getByLabel('Seu nome').fill('Outra Pessoa')
   await page.getByLabel('E-mail').fill(email)
+  await page.getByLabel(/Li e aceito os Termos de Uso/).check()
   await page.getByRole('button', { name: 'Continuar para o pagamento' }).click()
   await expect(page.getByText('Este e-mail já tem uma conta no N1Rota.')).toBeVisible()
   await page.getByRole('button', { name: 'Entrar para continuar' }).click()
@@ -152,6 +159,7 @@ test('quem já tem conta entra antes e a assinatura vai para a própria conta', 
 
   await expect(page).toHaveURL(/\/contratar\?utm_source=instagram/)
   await expect(page.getByText('Você está conectado como')).toBeVisible()
+  await page.getByLabel(/Li e aceito os Termos de Uso/).check()
   await page.getByRole('button', { name: 'Continuar para o pagamento' }).click()
   await page.getByRole('button', { name: 'Aprovar pagamento' }).click()
   await expect(page.getByText('A assinatura já está ativa na sua conta.')).toBeVisible()

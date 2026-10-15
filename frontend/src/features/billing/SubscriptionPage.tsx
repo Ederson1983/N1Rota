@@ -47,11 +47,13 @@ const PERIODICITY_LABELS: Record<BillingPlan['billing_interval'], string> = {
   year: 'Anual',
 }
 
-const MILESTONE_LABELS: Record<NonNullable<BillingSubscription['history'][number]['reason']>, string> =
-  {
-    cancel_requested: 'Cancelamento solicitado',
-    cancel_revoked: 'Cancelamento desfeito',
-  }
+const MILESTONE_LABELS: Record<
+  NonNullable<BillingSubscription['history'][number]['reason']>,
+  string
+> = {
+  cancel_requested: 'Cancelamento solicitado',
+  cancel_revoked: 'Cancelamento desfeito',
+}
 
 /** Assinatura: plano, situação, vigência e histórico, como informados pelo servidor. */
 export function SubscriptionPage() {
@@ -208,7 +210,9 @@ function ContractCard({
           <Button
             variant="ghost"
             loading={busy}
-            onClick={() => void run(revokeCancellation, 'Cancelamento desfeito. A assinatura segue ativa.')}
+            onClick={() =>
+              void run(revokeCancellation, 'Cancelamento desfeito. A assinatura segue ativa.')
+            }
           >
             Desfazer cancelamento
           </Button>
@@ -297,7 +301,9 @@ function SubscriptionDetails({ subscription }: { subscription: BillingSubscripti
             <li key={`${event.occurred_at}-${index}`} className={styles.row}>
               <span>
                 {event.reason ? MILESTONE_LABELS[event.reason] : STATUS_LABELS[event.to_status]}
-                {event.source === 'admin' && <small className={styles.muted}> · equipe N1Rota</small>}
+                {event.source === 'admin' && (
+                  <small className={styles.muted}> · equipe N1Rota</small>
+                )}
               </span>
               <span className={styles.muted}>{formatDate(event.occurred_at, tenant.timezone)}</span>
             </li>

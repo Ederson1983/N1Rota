@@ -8,7 +8,13 @@ import { ApiError } from '../../lib/api/ApiError'
 import { useApiResource } from '../../lib/hooks/useApiResource'
 import { SUPPORT_EMAIL, supportMailto } from '../../lib/support'
 import { useAuthenticatedSession } from '../session/SessionContext'
-import { downloadDataCopy, fetchPrivacyState, requestAccountDeletion } from './privacyApi'
+import {
+  downloadDataCopy,
+  downloadLegalReceipt,
+  fetchLegalAcceptances,
+  fetchPrivacyState,
+  requestAccountDeletion,
+} from './privacyApi'
 import styles from './PrivacyCard.module.css'
 
 /** Direitos do titular (LGPD): cópia dos dados e exclusão da conta. */
@@ -18,6 +24,8 @@ export function PrivacyCard() {
   const [refreshToken, setRefreshToken] = useState(0)
   const loader = useCallback((signal: AbortSignal) => fetchPrivacyState(signal), [])
   const state = useApiResource(loader, refreshToken)
+  const acceptancesLoader = useCallback((signal: AbortSignal) => fetchLegalAcceptances(signal), [])
+  const acceptances = useApiResource(acceptancesLoader)
   const [downloading, setDownloading] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [password, setPassword] = useState('')
@@ -37,7 +45,10 @@ export function PrivacyCard() {
       notify('Cópia dos seus dados gerada.')
       setRefreshToken((token) => token + 1)
     } catch (caught) {
-      notify(caught instanceof ApiError ? caught.message : 'Não foi possível gerar a cópia.', 'error')
+      notify(
+        caught instanceof ApiError ? caught.message : 'Não foi possível gerar a cópia.',
+        'error',
+      )
     } finally {
       setDownloading(false)
     }
@@ -73,7 +84,12 @@ export function PrivacyCard() {
         {state.data?.last_copy_at && (
           <p className={styles.hint}>Última cópia gerada em {date(state.data.last_copy_at)}.</p>
         )}
-        <Button variant="ghost" icon="report" loading={downloading} onClick={() => void handleCopy()}>
+        <Button
+          variant="ghost"
+          icon="report"
+          loading={downloading}
+          onClick={() => void handleCopy()}
+        >
           Baixar cópia dos meus dados
         </Button>
         <p className={styles.hint}>
@@ -81,6 +97,31 @@ export function PrivacyCard() {
           <a href={supportMailto('Portabilidade de dados N1Rota')}>{SUPPORT_EMAIL}</a>.
         </p>
       </div>
+
+      {acceptances.data && acceptances.data.length > 0 && (
+        <div className={styles.block}>
+          <h3 className={styles.heading}>Documentos aceitos</h3>
+          <ul className={styles.list}>
+            {acceptances.data.map((acceptance) => (
+              <li key={acceptance.id} className={styles.text}>
+                {acceptance.title} (versão {acceptance.version}) — aceito em{' '}
+                {date(acceptance.accepted_at)}
+              </li>
+            ))}
+          </ul>
+          <Button
+            variant="ghost"
+            icon="report"
+            onClick={() =>
+              void downloadLegalReceipt().catch(() =>
+                notify('Não foi possível gerar o comprovante.', 'error'),
+              )
+            }
+          >
+            Baixar comprovante de aceite
+          </Button>
+        </div>
+      )}
 
       <div className={styles.block}>
         <h3 className={styles.heading}>Excluir minha conta</h3>

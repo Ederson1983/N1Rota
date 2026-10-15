@@ -12,7 +12,17 @@ import { formatCurrency } from '../../lib/format'
 import { useApiResource } from '../../lib/hooks/useApiResource'
 import { changeAccountStatus, fetchAccount, type AdminAccount } from './adminApi'
 import { useAdminErrorHandler, useAdminSession } from './AdminSessionContext'
-import { ACCOUNT_STATUS_LABELS, SUBSCRIPTION_LABELS, formatDate, formatDateTime } from './labels'
+import { NotesCard } from './AdminShared'
+import {
+  ACCOUNT_STATUS_LABELS,
+  ORIGIN_LABELS,
+  PRIVACY_STATUS_LABELS,
+  PRIVACY_TYPE_LABELS,
+  SUBSCRIPTION_LABELS,
+  TRANSACTION_LABELS,
+  formatDate,
+  formatDateTime,
+} from './labels'
 import styles from './AdminPages.module.css'
 
 /** Detalhe comercial da conta. A consulta é registrada na auditoria. */
@@ -30,11 +40,11 @@ export function AdminAccountDetailPage() {
   return (
     <>
       <PageHeader
-        title="Conta"
-        subtitle="Situação comercial — sem acesso aos lançamentos financeiros"
+        title="Cliente"
+        subtitle="Situação comercial — sem acesso aos lançamentos financeiros do motorista"
       />
       <p>
-        <Link to="/admin">← Voltar para contas</Link>
+        <Link to="/admin/clientes">← Voltar para clientes</Link>
       </p>
       {resource.isLoading && <LoadingState />}
       {resource.error && <ErrorState error={resource.error} onRetry={resource.reload} />}
@@ -69,6 +79,25 @@ export function AdminAccountDetailPage() {
                 <dt>Vigência até</dt>
                 <dd>{formatDate(resource.data.subscription.current_period_end)}</dd>
               </div>
+              <div>
+                <dt>Plano</dt>
+                <dd>
+                  {resource.data.subscription.id ? (
+                    <Link to={`/admin/assinaturas/${resource.data.subscription.id}`}>
+                      {resource.data.subscription.plan_name}
+                    </Link>
+                  ) : (
+                    '—'
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>Origem</dt>
+                <dd>
+                  {ORIGIN_LABELS[resource.data.origin.channel]}
+                  {resource.data.origin.utm_source && ` · ${resource.data.origin.utm_source}`}
+                </dd>
+              </div>
             </dl>
             <StatusForm
               account={resource.data}
@@ -92,7 +121,9 @@ export function AdminAccountDetailPage() {
                       </span>
                     ) : (
                       <span>
-                        Pagamento {entry.payment_status} · {formatCurrency(entry.amount ?? '0')}
+                        Pagamento{' '}
+                        {TRANSACTION_LABELS[entry.payment_status ?? ''] ?? entry.payment_status} ·{' '}
+                        {formatCurrency(entry.amount ?? '0')}
                         {entry.is_simulated && ' · simulado'}
                       </span>
                     )}
@@ -101,6 +132,31 @@ export function AdminAccountDetailPage() {
               </ol>
             )}
           </Card>
+
+          <Card title="Privacidade (LGPD)" titleId="privacy-requests-title">
+            {resource.data.privacy_requests.length === 0 ? (
+              <p className={styles.muted}>Nenhum pedido de cópia ou exclusão.</p>
+            ) : (
+              <ol className={styles.timeline}>
+                {resource.data.privacy_requests.map((request) => (
+                  <li key={request.id}>
+                    <span className={styles.muted}>{formatDateTime(request.created_at)}</span>
+                    <span>
+                      {PRIVACY_TYPE_LABELS[request.type] ?? request.type} ·{' '}
+                      {PRIVACY_STATUS_LABELS[request.status] ?? request.status}
+                    </span>
+                    {request.scheduled_for && (
+                      <small>Apagamento previsto: {formatDate(request.scheduled_for)}</small>
+                    )}
+                    {request.note && <small>{request.note}</small>}
+                  </li>
+                ))}
+              </ol>
+            )}
+            <p className={styles.muted}>O conteúdo das cópias nunca fica visível para a equipe.</p>
+          </Card>
+
+          <NotesCard targetType="account" targetId={resource.data.id} />
         </div>
       )}
     </>

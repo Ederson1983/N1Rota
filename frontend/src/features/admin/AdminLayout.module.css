@@ -32,10 +32,18 @@
 
 .nav {
   display: flex;
+  order: 3;
+  flex: 1 1 100%;
   gap: var(--space-1);
+  /* Muitas áreas: a barra rola na horizontal sem estourar a página. */
+  overflow-x: auto;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
 }
 
 .nav a {
+  flex: 0 0 auto;
+  white-space: nowrap;
   padding: var(--space-2) var(--space-3);
   font-weight: 600;
   color: var(--text2);

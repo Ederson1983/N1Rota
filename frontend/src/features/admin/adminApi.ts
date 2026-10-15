@@ -4,9 +4,21 @@ export interface AdminProfile {
   id: string
   name: string
   email: string
-  role: 'viewer' | 'manager'
+  role: 'viewer' | 'manager' | 'owner'
+  role_label: string
   can_manage_accounts: boolean
+  /** Permissões do papel (o servidor confere de novo em cada ação). */
+  permissions: AdminPermission[]
+  simulated_by_default: boolean
 }
+
+export type AdminPermission =
+  | 'manage_accounts'
+  | 'write_notes'
+  | 'manage_subscriptions'
+  | 'handle_privacy_requests'
+  | 'manage_plans'
+  | 'manage_legal_documents'
 
 export type AccountStatus = 'active' | 'suspended' | 'deletion_requested' | 'deleted'
 export type SubscriptionFilter =
@@ -20,11 +32,30 @@ export interface AdminAccount {
   email_verified: boolean
   created_at: string
   subscription: {
+    id: string | null
     status: SubscriptionFilter
     plan_code: string | null
+    plan_name: string | null
+    price_amount: string | null
+    billing_interval: 'month' | 'year' | null
     current_period_end: string | null
+    cancel_at: string | null
     is_simulated: boolean | null
   }
+  origin: { channel: 'site' | 'app'; utm_source: string | null }
+  open_privacy_requests: number
+  deletion_requested: boolean
+}
+
+export interface AdminPrivacyRequest {
+  id: string
+  type: 'export' | 'access' | 'deletion'
+  status: string
+  created_at: string
+  confirmed_at: string | null
+  scheduled_for: string | null
+  completed_at: string | null
+  note: string | null
 }
 
 export interface AdminHistoryEntry {
@@ -49,34 +80,9 @@ export interface AccountFilters {
   search?: string
   status?: string
   subscription?: string
+  origin?: string
+  plan?: string
   page?: string
-}
-
-export interface BillingOverviewAdmin {
-  window_days: number
-  billing_enforced: boolean
-  gateway: { name: string; simulated: boolean } | null
-  indicators: {
-    accounts: number
-    accounts_by_status: Record<string, number>
-    subscriptions_by_status: Record<string, number>
-    simulated_subscriptions: number
-    payments_since: {
-      succeeded_count: number
-      succeeded_amount: number | string
-      failed_count: number
-      refunded_count: number
-    }
-    simulated_payments_since: number
-  }
-  plans: {
-    code: string
-    name: string
-    price_amount: string
-    currency: string
-    billing_interval: 'month' | 'year'
-    status: 'draft' | 'active' | 'retired'
-  }[]
 }
 
 export interface AuditEntry {
@@ -111,10 +117,9 @@ export function fetchAccounts(filters: AccountFilters, signal?: AbortSignal) {
 }
 
 export async function fetchAccount(id: string, signal?: AbortSignal) {
-  const response = await apiRequest<{ data: AdminAccount & { history: AdminHistoryEntry[] } }>(
-    `/admin/accounts/${encodeURIComponent(id)}`,
-    { signal },
-  )
+  const response = await apiRequest<{
+    data: AdminAccount & { history: AdminHistoryEntry[]; privacy_requests: AdminPrivacyRequest[] }
+  }>(`/admin/accounts/${encodeURIComponent(id)}`, { signal })
   return response.data
 }
 
@@ -127,10 +132,6 @@ export async function changeAccountStatus(
     method: 'PUT',
     body: { status, reason },
   })
-}
-
-export async function fetchAdminBilling(signal?: AbortSignal) {
-  return (await apiRequest<{ data: BillingOverviewAdmin }>('/admin/billing', { signal })).data
 }
 
 export function fetchAudit(page: number, signal?: AbortSignal) {

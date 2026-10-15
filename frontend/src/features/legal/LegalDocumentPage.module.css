@@ -1,0 +1,41 @@
+.page {
+  min-height: 100dvh;
+  background: var(--bg);
+}
+
+.header {
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+}
+
+.main {
+  max-width: 760px;
+  margin-inline: auto;
+  padding: var(--space-6) var(--space-4) var(--space-8, 4rem);
+}
+
+.title {
+  font-size: var(--text-xl, 1.5rem);
+  font-weight: 700;
+}
+
+.meta {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--text2);
+}
+
+.body {
+  margin-top: var(--space-5);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.hash {
+  margin-top: var(--space-6);
+  font-size: var(--text-xs);
+  color: var(--text2);
+  overflow-wrap: anywhere;
+}

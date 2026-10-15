@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router'
 import { AppShell } from '../components/layout/AppShell'
 import { ToastProvider } from '../components/ui/toast/ToastProvider'
 import { ProfilePage } from '../features/account/ProfilePage'
@@ -10,7 +10,13 @@ import { VerifyEmailPage } from '../features/auth/VerifyEmailPage'
 import { AdminAccountDetailPage } from '../features/admin/AdminAccountDetailPage'
 import { AdminAccountsPage } from '../features/admin/AdminAccountsPage'
 import { AdminAuditPage } from '../features/admin/AdminAuditPage'
-import { AdminBillingPage } from '../features/admin/AdminBillingPage'
+import { AdminFinancePage } from '../features/admin/AdminFinancePage'
+import { AdminLegalDocumentPage, AdminLegalPage } from '../features/admin/AdminLegalPage'
+import { AdminOverviewPage } from '../features/admin/AdminOverviewPage'
+import { AdminPlansPage } from '../features/admin/AdminPlansPage'
+import { AdminSettingsPage } from '../features/admin/AdminSettingsPage'
+import { AdminSubscriptionDetailPage } from '../features/admin/AdminSubscriptionDetailPage'
+import { AdminSubscriptionsPage } from '../features/admin/AdminSubscriptionsPage'
 import { AdminFunnelPage } from '../features/admin/AdminFunnelPage'
 import { AdminLayout } from '../features/admin/AdminLayout'
 import { AdminSessionProvider } from '../features/admin/AdminSession'
@@ -27,6 +33,7 @@ import { RentalPage } from '../features/rental/RentalPage'
 import { ReportsPage } from '../features/reports/ReportsPage'
 import { ConfirmDeletionPage } from '../features/privacy/ConfirmDeletionPage'
 import { ActivationPage } from '../features/sales/ActivationPage'
+import { LegalDocumentPage } from '../features/legal/LegalDocumentPage'
 import { ContractPage } from '../features/sales/ContractPage'
 import { IntentStatusPage } from '../features/sales/IntentStatusPage'
 import { SimulatedCheckoutPage } from '../features/sales/SimulatedCheckoutPage'
@@ -35,6 +42,11 @@ import { MaintenancePage } from '../features/vehicle/MaintenancePage'
 import { VehiclePage } from '../features/vehicle/VehiclePage'
 import { ScrollManager } from '../components/layout/ScrollManager'
 import { GuestOnly, OnlyForProfile, RequireSession } from './RouteGuards'
+
+function LegacyAccountRedirect() {
+  const { id = '' } = useParams()
+  return <Navigate to={`/admin/clientes/${id}`} replace />
+}
 
 export function App() {
   return (
@@ -82,6 +94,7 @@ export function AppRoutes() {
       <Route path="/confirmar-exclusao" element={<ConfirmDeletionPage />} />
       {/* Contratação (página de vendas → identificação → pagamento → ativação): com ou sem sessão. */}
       <Route path="/contratar" element={<ContractPage />} />
+      <Route path="/documentos/:type" element={<LegalDocumentPage />} />
       <Route path="/contratar/:id" element={<IntentStatusPage />} />
       <Route path="/pagamento-simulado/:reference" element={<SimulatedCheckoutPage />} />
       <Route path="/ativar" element={<ActivationPage />} />
@@ -136,11 +149,21 @@ export function AppRoutes() {
           </AdminSessionProvider>
         }
       >
-        <Route index element={<AdminAccountsPage />} />
-        <Route path="contas/:id" element={<AdminAccountDetailPage />} />
-        <Route path="cobranca" element={<AdminBillingPage />} />
+        <Route index element={<AdminOverviewPage />} />
+        <Route path="clientes" element={<AdminAccountsPage />} />
+        <Route path="clientes/:id" element={<AdminAccountDetailPage />} />
+        <Route path="assinaturas" element={<AdminSubscriptionsPage />} />
+        <Route path="assinaturas/:id" element={<AdminSubscriptionDetailPage />} />
+        <Route path="financeiro" element={<AdminFinancePage />} />
         <Route path="aquisicao" element={<AdminFunnelPage />} />
+        <Route path="planos" element={<AdminPlansPage />} />
+        <Route path="termos" element={<AdminLegalPage />} />
+        <Route path="termos/:id" element={<AdminLegalDocumentPage />} />
         <Route path="auditoria" element={<AdminAuditPage />} />
+        <Route path="configuracoes" element={<AdminSettingsPage />} />
+        {/* Endereços anteriores do painel. */}
+        <Route path="contas/:id" element={<LegacyAccountRedirect />} />
+        <Route path="cobranca" element={<Navigate to="/admin/financeiro" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

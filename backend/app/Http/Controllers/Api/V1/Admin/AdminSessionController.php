@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Domain\Admin\AdminAudit;
 use App\Domain\Admin\Models\AdminUser;
+use App\Domain\Billing\Gateway\GatewayRegistry;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -71,6 +72,8 @@ final class AdminSessionController extends Controller
             'can_manage_accounts' => $admin->role->canManageAccounts(),
             // O painel mostra ou esconde ações; a autorização é sempre conferida no servidor.
             'permissions' => array_map(fn ($permission) => $permission->value, $admin->role->permissions()),
+            // Com o provedor simulado ativo, os indicadores abrem nos dados simulados.
+            'simulated_by_default' => app(GatewayRegistry::class)->current()?->isSimulated() ?? false,
         ];
     }
 }

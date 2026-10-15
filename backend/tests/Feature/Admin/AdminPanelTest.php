@@ -128,13 +128,13 @@ final class AdminPanelTest extends TestCase
         $this->actingAsDriver($this->driver->fresh())->getJson('/api/v1/me')->assertJsonPath('error.code', 'session_invalid');
     }
 
-    public function test_billing_indicators_exclude_simulated_payments_from_totals(): void
+    public function test_overview_counts_accounts_and_keeps_real_totals_empty(): void
     {
-        $this->asAdmin($this->viewer)->getJson('/api/v1/admin/billing')
+        $this->asAdmin($this->viewer)->getJson('/api/v1/admin/overview')
             ->assertOk()
-            ->assertJsonPath('data.indicators.accounts', 1)
-            ->assertJsonPath('data.indicators.payments_since.succeeded_count', 0)
-            ->assertJsonPath('data.indicators.simulated_payments_since', 0)
+            ->assertJsonPath('data.customers.accounts', 1)
+            ->assertJsonPath('data.revenue.received.count', 0)
+            ->assertJsonPath('data.filters.simulated', false)
             ->assertJsonPath('data.billing_enforced', false);
     }
 

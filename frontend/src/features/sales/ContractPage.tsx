@@ -29,6 +29,7 @@ export function ContractPage() {
   const [offerError, setOfferError] = useState<ApiError | null>(null)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
+  const [acceptTerms, setAcceptTerms] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
 
@@ -67,6 +68,7 @@ export function ContractPage() {
         email: signedIn ? undefined : email,
         attribution: attributionFromUrl(location.search),
         consent: consentForServer(),
+        accept_terms: acceptTerms,
       })
       if (intent.lead_event_id) void track('Lead', { eventId: intent.lead_event_id })
 
@@ -185,26 +187,86 @@ export function ContractPage() {
             </>
           )}
 
+          <div className={styles.terms}>
+            <input
+              id="accept-terms"
+              type="checkbox"
+              checked={acceptTerms}
+              onChange={(event) => setAcceptTerms(event.target.checked)}
+              aria-invalid={error?.fieldError('accept_terms') ? true : undefined}
+              aria-describedby="accept-terms-links"
+            />
+            <label htmlFor="accept-terms">
+              Li e aceito os Termos de Uso e a Política de Privacidade
+              {offer.legal_documents?.some(
+                (document) => document.type === 'subscription_contract',
+              ) && ', incluindo o Contrato de Assinatura'}
+              .
+            </label>
+          </div>
+          <p id="accept-terms-links" className={styles.small}>
+            Leia antes:{' '}
+            <LegalLink
+              type="terms_of_use"
+              label="Termos de Uso"
+              documents={offer.legal_documents}
+            />
+            {' · '}
+            <LegalLink
+              type="privacy_policy"
+              label="Política de Privacidade"
+              documents={offer.legal_documents}
+            />
+            {offer.legal_documents?.some(
+              (document) => document.type === 'subscription_contract',
+            ) && (
+              <>
+                {' · '}
+                <LegalLink
+                  type="subscription_contract"
+                  label="Contrato de Assinatura"
+                  documents={offer.legal_documents}
+                />
+              </>
+            )}
+            . Este aceite é separado das preferências de cookies e de comunicação.
+          </p>
+          {error?.fieldError('accept_terms') && (
+            <Alert tone="danger">{error.fieldError('accept_terms')}</Alert>
+          )}
+
           <Button type="submit" fullWidth loading={submitting} className={styles.cta} icon="check">
             Continuar para o pagamento
           </Button>
-          <p className={styles.small}>
-            Ao continuar, você concorda com os{' '}
-            <a href="https://nissitec.com.br/termos-de-uso/" target="_blank" rel="noopener">
-              Termos de Uso
-            </a>{' '}
-            e a{' '}
-            <a
-              href="https://nissitec.com.br/politica-de-privacidade/"
-              target="_blank"
-              rel="noopener"
-            >
-              Política de Privacidade
-            </a>
-            . Nenhum valor é cobrado nesta etapa.
-          </p>
+          <p className={styles.small}>Nenhum valor é cobrado nesta etapa.</p>
         </form>
       </section>
     </FunnelLayout>
+  )
+}
+
+const SITE_PAGES: Record<string, string> = {
+  terms_of_use: 'https://nissitec.com.br/termos-de-uso/',
+  privacy_policy: 'https://nissitec.com.br/politica-de-privacidade/',
+}
+
+/** Versão publicada no N1Rota quando existir; senão, a página do site institucional. */
+function LegalLink({
+  type,
+  label,
+  documents,
+}: {
+  type: string
+  label: string
+  documents: Offer['legal_documents']
+}) {
+  const published = documents?.find((document) => document.type === type)
+  const href = published ? `/documentos/${type}` : SITE_PAGES[type]
+
+  return (
+    <a href={href} target="_blank" rel="noopener">
+      {label}
+      {published ? ` (versão ${published.version})` : ''}
+    </a>
   )
 }

@@ -19,7 +19,9 @@ import { linkFromLatestEmail } from './mailbox'
  * Nissitech, contra a pilha real.
  */
 
-test('motorista baixa a cópia dos dados e exclui a conta com confirmação por e-mail', async ({ page }) => {
+test('motorista baixa a cópia dos dados e exclui a conta com confirmação por e-mail', async ({
+  page,
+}) => {
   const email = uniqueEmail('lara')
   await register(page, 'Lara Motorista', email, 'Carro próprio')
 
@@ -74,10 +76,15 @@ test('equipe Nissitech consulta contas no painel e a consulta é auditada', asyn
   await page.getByLabel('E-mail').fill(adminEmail)
   await page.getByLabel('Senha').fill(adminPassword)
   await page.getByRole('button', { name: 'Entrar no painel' }).click()
+  await expect(page.getByRole('heading', { name: 'Visão geral' })).toBeVisible()
 
+  await page
+    .getByRole('navigation', { name: 'Painel' })
+    .getByRole('link', { name: 'Clientes' })
+    .click()
   await page.getByLabel('Nome ou e-mail').fill(driverEmail)
   await page.getByRole('button', { name: 'Buscar' }).click()
-  await expect(page.getByText('1 conta(s)')).toBeVisible()
+  await expect(page.getByText('1 cliente(s)')).toBeVisible()
   await expectNoHorizontalScroll(page)
   await evidence(page, '25-painel-contas')
 
@@ -90,7 +97,7 @@ test('equipe Nissitech consulta contas no painel e a consulta é auditada', asyn
     .getByRole('navigation', { name: 'Painel' })
     .getByRole('link', { name: 'Auditoria' })
     .click()
-  await expect(page.getByRole('cell', { name: 'Consulta de conta' }).first()).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Consulta de cliente' }).first()).toBeVisible()
   await expect(page.getByRole('cell', { name: 'Login no painel' }).first()).toBeVisible()
   await expectNoHorizontalScroll(page)
 })

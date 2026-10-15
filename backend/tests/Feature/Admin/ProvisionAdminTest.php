@@ -97,6 +97,11 @@ final class ProvisionAdminTest extends TestCase
     {
         $this->app->detectEnvironment(fn () => 'production');
 
+        // O comando antigo, de senha aleatória, não cria proprietários em produção.
+        $this->artisan('n1rota:admin:create', ['email' => self::EMAIL, 'name' => 'Equipe', '--role' => 'owner'])
+            ->expectsOutputToContain('n1rota:admin:provision --production')
+            ->assertFailed();
+
         $this->artisan('n1rota:admin:provision', ['--email' => self::EMAIL])
             ->expectsOutputToContain('exige --production')
             ->assertFailed();

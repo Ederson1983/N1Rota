@@ -16,6 +16,8 @@ export interface Offer {
   plan: OfferPlan | null
   checkout_available: boolean
   simulated: boolean
+  /** Versões publicadas que o comprador aceita ao continuar. */
+  legal_documents?: { type: string; title: string; version: number }[]
 }
 
 export type IntentStatus =
@@ -48,6 +50,8 @@ export interface IdentifyInput {
   email?: string
   attribution: Attribution
   consent: { analytics: boolean; advertising: boolean }
+  /** Aceite explícito dos documentos legais (separado do consentimento de marketing). */
+  accept_terms: boolean
 }
 
 export interface OpenedCheckout {

@@ -3,7 +3,6 @@
 use App\Http\Controllers\Api\V1\AccountController;
 use App\Http\Controllers\Api\V1\Admin\AdminAccountController;
 use App\Http\Controllers\Api\V1\Admin\AdminAuditController;
-use App\Http\Controllers\Api\V1\Admin\AdminBillingController;
 use App\Http\Controllers\Api\V1\Admin\AdminFinanceController;
 use App\Http\Controllers\Api\V1\Admin\AdminFunnelController;
 use App\Http\Controllers\Api\V1\Admin\AdminLegalDocumentController;
@@ -120,7 +119,6 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::get('accounts', [AdminAccountController::class, 'index'])->name('accounts.index');
             Route::get('accounts/{user}', [AdminAccountController::class, 'show'])->whereUuid('user')->name('accounts.show');
             Route::put('accounts/{user}/status', [AdminAccountController::class, 'updateStatus'])->whereUuid('user')->name('accounts.status');
-            Route::get('billing', AdminBillingController::class)->name('billing');
             Route::get('overview', AdminOverviewController::class)->name('overview');
             Route::get('finance', AdminFinanceController::class)->name('finance');
             Route::get('subscriptions', [AdminSubscriptionController::class, 'index'])->name('subscriptions.index');

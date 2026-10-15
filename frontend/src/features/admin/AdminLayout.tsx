@@ -7,13 +7,18 @@ import { useAdminSession } from './AdminSessionContext'
 import styles from './AdminLayout.module.css'
 
 const LINKS = [
-  { to: '/admin', label: 'Contas', end: true },
-  { to: '/admin/cobranca', label: 'Cobrança' },
+  { to: '/admin', label: 'Visão geral', end: true },
+  { to: '/admin/clientes', label: 'Clientes' },
+  { to: '/admin/assinaturas', label: 'Assinaturas' },
+  { to: '/admin/financeiro', label: 'Financeiro' },
   { to: '/admin/aquisicao', label: 'Aquisição' },
+  { to: '/admin/planos', label: 'Planos' },
+  { to: '/admin/termos', label: 'Contratos e termos' },
   { to: '/admin/auditoria', label: 'Auditoria' },
+  { to: '/admin/configuracoes', label: 'Configurações' },
 ]
 
-/** Estrutura do painel: login próprio e navegação entre contas, cobrança e auditoria. */
+/** Estrutura do painel: login próprio e navegação entre as áreas de gestão comercial. */
 export function AdminLayout() {
   const { status, admin, signOut } = useAdminSession()
 
@@ -46,7 +51,7 @@ export function AdminLayout() {
         </nav>
         <div className={styles.user}>
           <span>
-            {admin.name} · {admin.role === 'manager' ? 'Gestor' : 'Consulta'}
+            {admin.name} · {admin.role_label}
           </span>
           <Button variant="subtle" icon="logout" onClick={() => void signOut()}>
             Sair
