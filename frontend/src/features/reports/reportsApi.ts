@@ -20,3 +20,12 @@ export function downloadMonthlyCsv(profileId: string, month: string) {
     `n1rota-relatorio-${month}.csv`,
   )
 }
+
+/** PDF gerado no servidor (marca, período, totais e observações). */
+export function downloadMonthlyPdf(profileId: string, month: string) {
+  return apiDownload(
+    profileUrl(profileId, 'reports/monthly.pdf'),
+    { month },
+    `n1rota-relatorio-${month}.pdf`,
+  )
+}

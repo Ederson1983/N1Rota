@@ -40,6 +40,12 @@ final class SubscriptionAccess
             return new self(AccessLevel::ReadOnly, 'subscription_'.$subscription->status->value, true);
         }
 
+        // Cancelamento com data marcada: o acesso termina na data, mesmo que o
+        // aviso do provedor ainda não tenha chegado.
+        if ($subscription->cancel_at !== null && $now->greaterThanOrEqualTo($subscription->cancel_at)) {
+            return new self(AccessLevel::ReadOnly, 'subscription_canceled', true);
+        }
+
         return $subscription->isWithinPeriod($now)
             ? new self(AccessLevel::Full, 'subscription_active', true)
             : new self(AccessLevel::ReadOnly, 'period_ended', true);

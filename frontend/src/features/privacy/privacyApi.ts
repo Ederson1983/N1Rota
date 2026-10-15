@@ -4,10 +4,21 @@ interface MessageResponse {
   data: { message: string }
 }
 
-/** Baixa o arquivo JSON com todos os dados do titular. */
-export async function exportMyData(): Promise<void> {
+export interface PrivacyState {
+  deletion: { status: 'pending_confirmation'; requested_at: string; expires_at: string } | null
+  last_copy_at: string | null
+  open_subscription: boolean
+}
+
+export async function fetchPrivacyState(signal?: AbortSignal): Promise<PrivacyState> {
+  const response = await apiRequest<{ data: PrivacyState }>('/account/privacy', { signal })
+  return response.data
+}
+
+/** Documento PDF legível com todos os dados do titular. */
+export async function downloadDataCopy(): Promise<void> {
   const today = new Date().toISOString().slice(0, 10)
-  await apiDownload('/account/export', {}, `n1rota-meus-dados-${today}.json`)
+  await apiDownload('/account/data-copy.pdf', {}, `n1rota-copia-dos-meus-dados-${today}.pdf`)
 }
 
 export async function requestAccountDeletion(password: string): Promise<string> {

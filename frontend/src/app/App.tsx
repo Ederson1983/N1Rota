@@ -33,11 +33,13 @@ import { SimulatedCheckoutPage } from '../features/sales/SimulatedCheckoutPage'
 import { SessionProvider } from '../features/session/SessionProvider'
 import { MaintenancePage } from '../features/vehicle/MaintenancePage'
 import { VehiclePage } from '../features/vehicle/VehiclePage'
+import { ScrollManager } from '../components/layout/ScrollManager'
 import { GuestOnly, OnlyForProfile, RequireSession } from './RouteGuards'
 
 export function App() {
   return (
     <BrowserRouter>
+      <ScrollManager />
       <ToastProvider>
         <SessionProvider>
           <AppRoutes />

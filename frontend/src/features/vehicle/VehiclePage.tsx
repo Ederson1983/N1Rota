@@ -244,7 +244,7 @@ function VehicleForm({
         <TextField
           label="Vida útil (km)"
           inputMode="numeric"
-          hint="Premissa do Rota Livre: 100.000 km."
+          hint="Sugestão inicial: 100.000 km. Ajuste conforme o uso do veículo."
           value={values.depreciation_km}
           onChange={set('depreciation_km')}
           error={errors.depreciation_km}

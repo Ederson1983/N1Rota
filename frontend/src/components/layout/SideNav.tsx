@@ -6,10 +6,12 @@ import styles from './SideNav.module.css'
 interface SideNavProps {
   sections: NavSection[]
   onNavigate?: () => void
+  /** Na gaveta: a navegação substitui a entrada do histórico aberta por ela. */
+  replace?: boolean
 }
 
 /** Navegação completa por módulos (sidebar no desktop, gaveta no celular). */
-export function SideNav({ sections, onNavigate }: SideNavProps) {
+export function SideNav({ sections, onNavigate, replace = false }: SideNavProps) {
   return (
     <nav aria-label="Módulos" className={styles.nav}>
       {sections.map((section) => (
@@ -22,6 +24,7 @@ export function SideNav({ sections, onNavigate }: SideNavProps) {
                   <NavLink
                     to={item.to}
                     end
+                    replace={replace}
                     onClick={onNavigate}
                     className={({ isActive }) =>
                       [styles.item, isActive && styles.active].filter(Boolean).join(' ')

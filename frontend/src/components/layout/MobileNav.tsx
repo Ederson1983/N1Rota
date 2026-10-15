@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router'
+import { useHistoryOverlay } from '../../lib/hooks/useHistoryOverlay'
 import { useModalDialog } from '../../lib/hooks/useModalDialog'
 import { Brand } from '../brand/Brand'
 import { Icon } from '../icons/Icon'
@@ -14,13 +15,18 @@ interface MobileNavProps {
 
 /**
  * Navegação inferior do celular: atalhos mais usados, ação "Registrar"
- * (ganho ou custo em dois toques) e menu completo de módulos.
+ * (ganho ou custo em dois toques) e menu completo de módulos em gaveta à
+ * esquerda (mesmo lado da sidebar do desktop). O "voltar" do aparelho fecha
+ * a gaveta/folha; tocar fora também fecha.
  */
 export function MobileNav({ sections, footer }: MobileNavProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [registerOpen, setRegisterOpen] = useState(false)
-  const menuRef = useModalDialog(menuOpen)
-  const registerRef = useModalDialog(registerOpen)
+  const closeMenu = useHistoryOverlay(menuOpen, () => setMenuOpen(false))
+  const closeRegister = useHistoryOverlay(registerOpen, () => setRegisterOpen(false))
+  // Toque no fundo fecha (o Esc vem do próprio <dialog>).
+  const menuRef = useModalDialog(menuOpen, closeMenu)
+  const registerRef = useModalDialog(registerOpen, closeRegister)
 
   const tabClass = ({ isActive }: { isActive: boolean }) =>
     [styles.tab, isActive && styles.tabActive].filter(Boolean).join(' ')
@@ -68,7 +74,11 @@ export function MobileNav({ sections, footer }: MobileNavProps) {
         ref={registerRef}
         className={styles.sheet}
         aria-labelledby="register-sheet-title"
-        onClose={() => setRegisterOpen(false)}
+        onCancel={(event) => {
+          event.preventDefault()
+          closeRegister()
+        }}
+        onClose={() => closeRegister()}
       >
         <h2 id="register-sheet-title" className={styles.sheetTitle}>
           O que você quer registrar?
@@ -76,8 +86,9 @@ export function MobileNav({ sections, footer }: MobileNavProps) {
         <div className={styles.sheetOptions}>
           <Link
             to="/ganhos#registrar"
+            replace
             className={styles.sheetOption}
-            onClick={() => setRegisterOpen(false)}
+            onClick={() => closeRegister({ navigated: true })}
           >
             <Icon name="earnings" size={22} />
             <span>
@@ -87,8 +98,9 @@ export function MobileNav({ sections, footer }: MobileNavProps) {
           </Link>
           <Link
             to="/custos#registrar"
+            replace
             className={styles.sheetOption}
-            onClick={() => setRegisterOpen(false)}
+            onClick={() => closeRegister({ navigated: true })}
           >
             <Icon name="costs" size={22} />
             <span>
@@ -97,7 +109,7 @@ export function MobileNav({ sections, footer }: MobileNavProps) {
             </span>
           </Link>
         </div>
-        <button type="button" className={styles.sheetCancel} onClick={() => setRegisterOpen(false)}>
+        <button type="button" className={styles.sheetCancel} onClick={() => closeRegister()}>
           Cancelar
         </button>
       </dialog>
@@ -106,20 +118,24 @@ export function MobileNav({ sections, footer }: MobileNavProps) {
         ref={menuRef}
         className={styles.drawer}
         aria-label="Menu de módulos"
-        onClose={() => setMenuOpen(false)}
+        onCancel={(event) => {
+          event.preventDefault()
+          closeMenu()
+        }}
+        onClose={() => closeMenu()}
       >
         <div className={styles.drawerHeader}>
           <Brand />
           <button
             type="button"
             className={styles.drawerClose}
-            onClick={() => setMenuOpen(false)}
+            onClick={() => closeMenu()}
             aria-label="Fechar menu"
           >
             <Icon name="close" />
           </button>
         </div>
-        <SideNav sections={sections} onNavigate={() => setMenuOpen(false)} />
+        <SideNav sections={sections} replace onNavigate={() => closeMenu({ navigated: true })} />
         <p className={styles.sidebarFooter}>{footer}</p>
       </dialog>
     </>

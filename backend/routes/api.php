@@ -126,11 +126,15 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::middleware([RequireVerifiedEmail::class, 'tenant', RequireWritableSubscription::class])->group(function (): void {
             Route::get('billing/subscription', [BillingController::class, 'show'])->name('billing.subscription.show');
             Route::post('billing/subscription', [BillingController::class, 'subscribe'])->name('billing.subscription.store');
+            Route::post('billing/subscription/cancellation', [BillingController::class, 'cancel'])->middleware('throttle:billing-action')->name('billing.subscription.cancel');
+            Route::delete('billing/subscription/cancellation', [BillingController::class, 'revokeCancellation'])->middleware('throttle:billing-action')->name('billing.subscription.revoke-cancellation');
 
             Route::get('tenant-context', TenantContextController::class)->name('tenant-context');
 
             Route::put('account', [AccountController::class, 'update'])->name('account.update');
             Route::get('account/export', [PrivacyController::class, 'export'])->middleware('throttle:data-export')->name('account.export');
+            Route::get('account/privacy', [PrivacyController::class, 'state'])->name('account.privacy');
+            Route::get('account/data-copy.pdf', [PrivacyController::class, 'dataCopy'])->middleware('throttle:data-export')->name('account.data-copy');
             Route::post('account/deletion-request', [PrivacyController::class, 'requestDeletion'])->middleware('throttle:password-reset')->name('account.deletion-request');
 
             Route::prefix('mei')->name('mei.')->group(function (): void {
@@ -171,6 +175,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('maintenance-records', [MaintenanceController::class, 'store'])->name('maintenance-records.store');
                 Route::get('reports/monthly', [ReportController::class, 'monthly'])->name('reports.monthly');
                 Route::get('reports/monthly.csv', [ReportController::class, 'monthlyCsv'])->name('reports.monthly.csv');
+                Route::get('reports/monthly.pdf', [ReportController::class, 'monthlyPdf'])->middleware('throttle:report-pdf')->name('reports.monthly.pdf');
             });
         });
     });

@@ -154,6 +154,11 @@ export async function apiDownload(
 
   const url = URL.createObjectURL(await response.blob())
   const link = Object.assign(document.createElement('a'), { href: url, download: filename })
+  // Safari e Firefox exigem o link no documento e cancelam o download se a
+  // URL for revogada no mesmo ciclo do clique.
+  link.style.display = 'none'
+  document.body.append(link)
   link.click()
-  URL.revokeObjectURL(url)
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }

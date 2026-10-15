@@ -12,3 +12,6 @@ Schedule::command('auth:clear-resets')->daily();
 
 // Funil comercial: checkouts e intenções vencidos, retenção da atribuição de campanha.
 Schedule::command('n1rota:sales:maintain')->hourly()->withoutOverlapping();
+
+// Billing: efetiva cancelamentos agendados de assinaturas simuladas (o provedor real envia o próprio evento).
+Schedule::command('n1rota:billing:maintain')->hourly()->withoutOverlapping();

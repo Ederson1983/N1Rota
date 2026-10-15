@@ -21,7 +21,7 @@ import { COST_CATEGORY_LABELS } from '../costs/labels'
 import { PLATFORM_LABELS } from '../earnings/labels'
 import { PROFILE_LABELS } from '../profiles/labels'
 import { useAuthenticatedSession } from '../session/SessionContext'
-import { downloadMonthlyCsv, fetchMonthlyReport } from './reportsApi'
+import { downloadMonthlyCsv, downloadMonthlyPdf, fetchMonthlyReport } from './reportsApi'
 import styles from './ReportsPage.module.css'
 
 const MONTH_LENGTH = 7
@@ -34,27 +34,34 @@ const COMPARISON_LABELS: Record<MonthlyReport['comparison']['metrics'][number]['
     final_balance: 'Saldo final',
   }
 
-/** Relatório mensal (M12) com exportação CSV e impressão/PDF pelo navegador. */
+/** Relatório mensal (M12) com exportação CSV e PDF gerado no servidor. */
 export function ReportsPage() {
   const { tenant, activeProfile, user } = useAuthenticatedSession()
   const { notify } = useToast()
   const currentMonth = tenant.today.slice(0, MONTH_LENGTH)
   const [month, setMonth] = useState(currentMonth)
-  const [downloading, setDownloading] = useState(false)
+  const [downloading, setDownloading] = useState<'csv' | 'pdf' | null>(null)
   const loader = useCallback(
     (signal: AbortSignal) => fetchMonthlyReport(activeProfile.id, month, signal),
     [activeProfile.id, month],
   )
   const report = useApiResource(loader)
 
-  async function exportCsv() {
-    setDownloading(true)
+  async function download(format: 'csv' | 'pdf') {
+    setDownloading(format)
     try {
-      await downloadMonthlyCsv(activeProfile.id, month)
+      await (format === 'pdf' ? downloadMonthlyPdf : downloadMonthlyCsv)(activeProfile.id, month)
     } catch (error) {
-      notify(error instanceof ApiError ? error.message : 'Não foi possível exportar.', 'error')
+      notify(
+        error instanceof ApiError
+          ? error.message
+          : format === 'pdf'
+            ? 'Não foi possível gerar o PDF.'
+            : 'Não foi possível exportar.',
+        'error',
+      )
     } finally {
-      setDownloading(false)
+      setDownloading(null)
     }
   }
 
@@ -69,13 +76,20 @@ export function ReportsPage() {
             <Button
               variant="ghost"
               icon="report"
-              loading={downloading}
-              onClick={() => void exportCsv()}
+              loading={downloading === 'csv'}
+              disabled={downloading !== null}
+              onClick={() => void download('csv')}
             >
               Exportar CSV
             </Button>
-            <Button variant="ghost" onClick={() => window.print()}>
-              Imprimir / PDF
+            <Button
+              variant="ghost"
+              icon="report"
+              loading={downloading === 'pdf'}
+              disabled={downloading !== null}
+              onClick={() => void download('pdf')}
+            >
+              Gerar PDF
             </Button>
           </div>
         }

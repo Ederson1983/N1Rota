@@ -15,30 +15,30 @@ import {
 import { linkFromLatestEmail } from './mailbox'
 
 /**
- * Sprint 05 — direitos do titular (exportação e exclusão) e painel
+ * Sprint 05 — direitos do titular (cópia dos dados e exclusão) e painel
  * Nissitech, contra a pilha real.
  */
 
-test('motorista exporta os dados e exclui a conta com confirmação por e-mail', async ({ page }) => {
+test('motorista baixa a cópia dos dados e exclui a conta com confirmação por e-mail', async ({ page }) => {
   const email = uniqueEmail('lara')
   await register(page, 'Lara Motorista', email, 'Carro próprio')
 
   await openModule(page, 'Meu perfil')
   const privacy = page.getByRole('region', { name: 'Privacidade e dados' })
+  // Sem botão de JSON: a cópia legível é um PDF gerado no servidor.
+  await expect(privacy.getByRole('button', { name: /JSON|Exportar meus dados/ })).toHaveCount(0)
   const download = page.waitForEvent('download')
-  await privacy.getByRole('button', { name: 'Exportar meus dados' }).click()
-  const file = await (await download).path()
-  const exported = JSON.parse(await readFile(file, 'utf8'))
-  expect(exported.account.email).toBe(email)
-  expect(exported.account.password).toBeUndefined()
-  expect(Object.keys(exported.data)).toContain('finance.earnings')
+  await privacy.getByRole('button', { name: 'Baixar cópia dos meus dados' }).click()
+  const copy = await download
+  expect(copy.suggestedFilename()).toMatch(/^n1rota-copia-dos-meus-dados-.*\.pdf$/)
+  expect((await readFile(await copy.path())).subarray(0, 5).toString()).toBe('%PDF-')
 
   await privacy.getByRole('button', { name: 'Excluir minha conta' }).click()
-  await privacy.getByLabel('Senha atual').fill(PASSWORD)
+  await privacy.getByLabel('Confirme com a sua senha').fill(PASSWORD)
   await expectNoHorizontalScroll(page)
   await evidence(page, '24-privacidade')
-  await privacy.getByRole('button', { name: 'Solicitar exclusão' }).click()
-  await expect(privacy.getByText(/Enviamos um link de confirmação/)).toBeVisible()
+  await privacy.getByRole('button', { name: 'Enviar link de confirmação' }).click()
+  await expect(privacy.getByText('Aguardando a sua confirmação')).toBeVisible()
 
   await page.goto(await linkFromLatestEmail(email, 'Confirme a exclusão da sua conta no N1Rota'))
   await page.getByRole('button', { name: 'Confirmar exclusão da conta' }).click()

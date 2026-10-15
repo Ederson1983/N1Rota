@@ -17,4 +17,16 @@ enum OperatingExpenseCategory: string
     {
         return $this === self::Fuel;
     }
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Fuel => 'Combustível',
+            self::CarWash => 'Lavagem',
+            self::Toll => 'Pedágio',
+            self::Parking => 'Estacionamento',
+            self::Fine => 'Multa',
+            self::Other => 'Outros',
+        };
+    }
 }

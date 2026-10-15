@@ -3,6 +3,7 @@ import { PageHeader } from '../../components/layout/PageHeader'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StatusViews'
 import { useToast } from '../../components/ui/toast/ToastContext'
 import { ApiError } from '../../lib/api/ApiError'
@@ -14,9 +15,10 @@ import type {
   SubscriptionStatus,
 } from '../../lib/api/contracts'
 import { formatCurrency } from '../../lib/format'
+import { SUPPORT_EMAIL, SUPPORT_WHATSAPP_URL, supportMailto } from '../../lib/support'
 import { useApiResource } from '../../lib/hooks/useApiResource'
 import { useAuthenticatedSession } from '../session/SessionContext'
-import { fetchBilling, subscribe } from './billingApi'
+import { cancelSubscription, fetchBilling, revokeCancellation, subscribe } from './billingApi'
 import styles from './SubscriptionPage.module.css'
 
 const STATUS_LABELS: Record<SubscriptionStatus, string> = {
@@ -40,6 +42,17 @@ const INTERVAL_LABELS: Record<BillingPlan['billing_interval'], string> = {
   year: 'por ano',
 }
 
+const PERIODICITY_LABELS: Record<BillingPlan['billing_interval'], string> = {
+  month: 'Mensal',
+  year: 'Anual',
+}
+
+const MILESTONE_LABELS: Record<NonNullable<BillingSubscription['history'][number]['reason']>, string> =
+  {
+    cancel_requested: 'Cancelamento solicitado',
+    cancel_revoked: 'Cancelamento desfeito',
+  }
+
 /** Assinatura: plano, situação, vigência e histórico, como informados pelo servidor. */
 export function SubscriptionPage() {
   const loader = useCallback((signal: AbortSignal) => fetchBilling(signal), [])
@@ -48,7 +61,7 @@ export function SubscriptionPage() {
 
   return (
     <>
-      <PageHeader title="Assinatura" subtitle="Plano, situação e vigência da sua conta" />
+      <PageHeader title="Assinatura" subtitle="Plano, pagamentos e cancelamento da sua conta" />
       {resource.isLoading && <LoadingState />}
       {resource.error && <ErrorState error={resource.error} onRetry={resource.reload} />}
       {resource.data && (
@@ -71,7 +84,10 @@ function BillingView({ data, onChange }: { data: BillingOverview; onChange: () =
       )}
       <AccessCard data={data} />
       {subscription ? (
-        <SubscriptionDetails subscription={subscription} />
+        <>
+          <ContractCard subscription={subscription} onChange={onChange} />
+          <SubscriptionDetails subscription={subscription} />
+        </>
       ) : (
         <PlanChooser data={data} onSubscribed={onChange} />
       )}
@@ -119,6 +135,118 @@ function AccessCard({ data }: { data: BillingOverview }) {
   )
 }
 
+function ContractCard({
+  subscription,
+  onChange,
+}: {
+  subscription: BillingSubscription
+  onChange: () => void
+}) {
+  const { tenant } = useAuthenticatedSession()
+  const { notify } = useToast()
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const { contract, cancellation, actions } = subscription
+  const date = (iso: string | null) => (iso ? formatDate(iso, tenant.timezone) : '—')
+  const scheduled = cancellation.requested_at !== null && subscription.status !== 'canceled'
+
+  async function run(action: () => Promise<unknown>, message: string) {
+    setBusy(true)
+    try {
+      await action()
+      notify(message)
+      setConfirming(false)
+      onChange()
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : 'Não foi possível concluir.', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card title="Contrato" titleId="billing-contract-title">
+      <dl className={styles.facts}>
+        <Fact label="Valor contratado">
+          {formatCurrency(contract.price_amount)} {INTERVAL_LABELS[contract.billing_interval]}
+        </Fact>
+        <Fact label="Periodicidade">{PERIODICITY_LABELS[contract.billing_interval]}</Fact>
+        <Fact label="Contratada em">{date(contract.contracted_at)}</Fact>
+        <Fact label="Início do período">{date(subscription.current_period_start)}</Fact>
+        <Fact label="Próxima cobrança">
+          {subscription.next_charge_at
+            ? date(subscription.next_charge_at)
+            : scheduled || subscription.status === 'canceled'
+              ? 'Nenhuma (cancelamento solicitado)'
+              : 'Não informada pelo provedor'}
+        </Fact>
+        <Fact label="Renovação">
+          {scheduled
+            ? `Não será renovada. Acesso até ${date(cancellation.effective_at)}`
+            : subscription.status === 'active'
+              ? 'Automática ao fim de cada período'
+              : '—'}
+        </Fact>
+      </dl>
+
+      {scheduled && (
+        <Alert tone="info" title="Cancelamento solicitado">
+          Pedido em {date(cancellation.requested_at)}
+          {cancellation.source === 'admin' ? ' pela equipe N1Rota' : ''}. Você mantém o acesso
+          completo até {date(cancellation.effective_at)}; depois disso seus dados continuam
+          disponíveis para consulta e exportação.
+        </Alert>
+      )}
+
+      <div className={styles.actions}>
+        {actions.can_cancel && (
+          <Button variant="subtle" disabled={busy} onClick={() => setConfirming(true)}>
+            Cancelar assinatura
+          </Button>
+        )}
+        {actions.can_revoke_cancellation && (
+          <Button
+            variant="ghost"
+            loading={busy}
+            onClick={() => void run(revokeCancellation, 'Cancelamento desfeito. A assinatura segue ativa.')}
+          >
+            Desfazer cancelamento
+          </Button>
+        )}
+        <a className={styles.link} href={supportMailto('Assinatura N1Rota')}>
+          Falar com o suporte
+        </a>
+      </div>
+
+      <ul className={styles.pending}>
+        <li>
+          Troca de plano e de forma de pagamento: disponíveis quando o pagamento online for
+          integrado. Até lá, fale com o suporte pelo e-mail {SUPPORT_EMAIL} ou pelo{' '}
+          <a href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer">
+            WhatsApp
+          </a>
+          .
+        </li>
+        <li>As condições contratadas não mudam se o catálogo de planos for alterado.</li>
+      </ul>
+
+      <ConfirmDialog
+        open={confirming}
+        title="Cancelar a assinatura?"
+        description={
+          subscription.status === 'active' && subscription.current_period_end
+            ? `Não haverá nova cobrança. Você mantém o acesso completo até ${date(subscription.current_period_end)} e pode desfazer o pedido até lá.`
+            : 'Como não há período pago em andamento, a assinatura será encerrada agora. Seus dados continuam disponíveis para consulta e exportação.'
+        }
+        confirmLabel="Cancelar assinatura"
+        busy={busy}
+        onConfirm={() => void run(cancelSubscription, 'Cancelamento registrado.')}
+        onCancel={() => setConfirming(false)}
+      />
+    </Card>
+  )
+}
+
 function Period({ subscription }: { subscription: BillingSubscription }) {
   const { tenant } = useAuthenticatedSession()
   const { current_period_start: start, current_period_end: end } = subscription
@@ -141,7 +269,10 @@ function SubscriptionDetails({ subscription }: { subscription: BillingSubscripti
     <div className={styles.columns}>
       <Card title="Pagamentos" titleId="billing-payments-title">
         {subscription.transactions.length === 0 ? (
-          <p className={styles.note}>Nenhum pagamento registrado pelo provedor.</p>
+          <p className={styles.note}>
+            Nenhum pagamento registrado pelo provedor. Pagamentos pendentes ou recusados aparecem
+            aqui assim que o provedor informar.
+          </p>
         ) : (
           <ul className={styles.list}>
             {subscription.transactions.map((transaction) => (
@@ -164,7 +295,10 @@ function SubscriptionDetails({ subscription }: { subscription: BillingSubscripti
         <ol className={styles.list}>
           {subscription.history.map((event, index) => (
             <li key={`${event.occurred_at}-${index}`} className={styles.row}>
-              <span>{STATUS_LABELS[event.to_status]}</span>
+              <span>
+                {event.reason ? MILESTONE_LABELS[event.reason] : STATUS_LABELS[event.to_status]}
+                {event.source === 'admin' && <small className={styles.muted}> · equipe N1Rota</small>}
+              </span>
               <span className={styles.muted}>{formatDate(event.occurred_at, tenant.timezone)}</span>
             </li>
           ))}

@@ -67,6 +67,14 @@ final class SimulatedGateway implements PaymentGateway
         );
     }
 
+    /**
+     * O provedor simulado só registra a intenção: o encerramento chega como
+     * webhook simulado (n1rota:billing:maintain) ao fim da vigência.
+     */
+    public function requestCancellation(Subscription $subscription): void {}
+
+    public function revokeCancellation(Subscription $subscription): void {}
+
     public function sign(string $body): string
     {
         return hash_hmac('sha256', $body, $this->webhookSecret);

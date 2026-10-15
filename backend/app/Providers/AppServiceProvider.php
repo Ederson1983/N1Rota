@@ -121,6 +121,9 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('data-export', fn (Request $request) => Limit::perHour(config('n1rota.privacy.exports_per_hour'))->by((string) $request->user()?->getAuthIdentifier()));
+        // PDF é gerado no servidor (CPU): limite por usuário.
+        RateLimiter::for('billing-action', fn (Request $request) => Limit::perMinute(6)->by((string) $request->user()?->getAuthIdentifier()));
+        RateLimiter::for('report-pdf', fn (Request $request) => Limit::perMinute(10)->by((string) $request->user()?->getAuthIdentifier()));
 
         RateLimiter::for('billing-webhook', fn (Request $request) => Limit::perMinute(300)->by($request->ip()));
 

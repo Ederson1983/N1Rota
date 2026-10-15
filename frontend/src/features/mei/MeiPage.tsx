@@ -378,7 +378,7 @@ function LimitForm({
         prefix="R$"
         inputMode="decimal"
         placeholder="Informe o valor oficial"
-        hint="O N1Rota não fixa o limite: confira o valor vigente no Portal do Empreendedor (o Rota Livre usava 81.000)."
+        hint="O N1Rota não fixa o limite: confira o valor vigente no Portal do Empreendedor."
         value={value}
         onChange={(event) => setValue(event.target.value)}
         error={errors.annual_limit}

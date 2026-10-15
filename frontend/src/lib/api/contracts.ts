@@ -573,10 +573,31 @@ export interface BillingSubscription {
   current_period_end: string | null
   canceled_at: string | null
   ended_at: string | null
+  /** Condições contratadas (o catálogo pode mudar depois). */
+  contract: {
+    price_amount: string
+    currency: string
+    billing_interval: 'month' | 'year'
+    contracted_at: string | null
+  }
+  cancellation: {
+    requested_at: string | null
+    effective_at: string | null
+    source: 'user' | 'admin' | 'system' | 'provider' | null
+  }
+  next_charge_at: string | null
+  actions: {
+    can_cancel: boolean
+    can_revoke_cancellation: boolean
+    /** Dependem do provedor real de pagamento (ainda não integrado). */
+    can_change_plan: boolean
+    can_update_payment_method: boolean
+  }
   history: {
     from_status: SubscriptionStatus | null
     to_status: SubscriptionStatus
-    source: 'system' | 'provider' | 'user'
+    source: 'system' | 'provider' | 'user' | 'admin'
+    reason: 'cancel_requested' | 'cancel_revoked' | null
     occurred_at: string
   }[]
   transactions: BillingTransaction[]

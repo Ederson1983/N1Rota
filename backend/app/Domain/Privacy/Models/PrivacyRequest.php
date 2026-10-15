@@ -30,6 +30,9 @@ class PrivacyRequest extends Model
 
     public const TYPE_DELETION = 'deletion';
 
+    /** Cópia legível dos dados (PDF) baixada pelo titular. */
+    public const TYPE_ACCESS = 'access';
+
     public const PENDING = 'pending_confirmation';
 
     public const CONFIRMED = 'confirmed';

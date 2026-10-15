@@ -18,3 +18,21 @@ export async function subscribe(
   })
   return response.data
 }
+
+/** Cancelamento: agendado para o fim do período pago (ou imediato sem período pago). */
+export async function cancelSubscription(): Promise<
+  BillingSubscription & { outcome: 'scheduled' | 'canceled' }
+> {
+  const response = await apiRequest<{
+    data: BillingSubscription & { outcome: 'scheduled' | 'canceled' }
+  }>('/billing/subscription/cancellation', { method: 'POST', body: { confirm: true } })
+  return response.data
+}
+
+export async function revokeCancellation(): Promise<BillingSubscription> {
+  const response = await apiRequest<{ data: BillingSubscription }>(
+    '/billing/subscription/cancellation',
+    { method: 'DELETE' },
+  )
+  return response.data
+}

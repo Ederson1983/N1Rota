@@ -99,13 +99,30 @@
   max-width: none;
   height: 100dvh;
   max-height: none;
-  margin: 0 0 0 auto;
+  margin: 0 auto 0 0;
   padding: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--bg2);
   border: 0;
-  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
   color: var(--text);
+}
+
+.drawer[open] {
+  animation: drawer-in 180ms ease-out;
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer[open] {
+    animation: none;
+  }
 }
 
 .drawer::backdrop {

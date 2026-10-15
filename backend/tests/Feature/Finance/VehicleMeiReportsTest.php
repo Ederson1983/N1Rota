@@ -5,6 +5,9 @@ namespace Tests\Feature\Finance;
 use App\Domain\Finance\Enums\ProfileType;
 use App\Domain\Finance\Models\DriverProfile;
 use App\Domain\Finance\Models\Earning;
+use App\Domain\Finance\MonthPeriod;
+use App\Domain\Finance\Queries\MonthlyReport;
+use App\Domain\Finance\Reports\MonthlyReportDocument;
 use App\Domain\Identity\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Testing\TestResponse;
@@ -173,6 +176,45 @@ final class VehicleMeiReportsTest extends TestCase
         $content = $csv->streamedContent();
         $this->assertStringContainsString('Ganhos;"Recebido líquido";1500,00', $content);
         $this->assertStringContainsString('Resultado;"Resultado operacional";1200,00', $content);
+        $this->assertStringContainsString('"Custos por categoria";Combustível;300,00', $content);
+        $this->assertStringContainsString('Indicadores;"Média por corrida";50,00', $content);
+    }
+
+    public function test_monthly_report_pdf_is_generated_on_the_server_for_the_owner_only(): void
+    {
+        $this->earning('2026-10-10', '1500.00', rides: 30, km: '300', minutes: 600);
+
+        $pdf = $this->api()->get($this->url($this->owner, 'reports/monthly.pdf').'?month=2026-10');
+        $pdf->assertOk()
+            ->assertHeader('content-type', 'application/pdf')
+            ->assertHeader('content-disposition', 'attachment; filename="n1rota-relatorio-2026-10.pdf"');
+        $this->assertStringStartsWith('%PDF-', (string) $pdf->getContent());
+
+        $this->api()->get($this->url($this->owner, 'reports/monthly.pdf').'?month=2026-13')->assertUnprocessable();
+
+        // Outro motorista não gera o PDF do perfil alheio.
+        $intruder = $this->registerDriver(email: 'intruso@example.com');
+        $this->app['auth']->forgetGuards();
+        $this->actingAsDriver($intruder)
+            ->get($this->url($this->owner, 'reports/monthly.pdf').'?month=2026-10')
+            ->assertNotFound();
+    }
+
+    public function test_monthly_report_document_is_formatted_in_portuguese(): void
+    {
+        $this->earning('2026-10-10', '1500.00', rides: 30, km: '300', minutes: 605);
+        $data = $this->api()->getJson($this->url($this->owner, 'reports/monthly').'?month=2026-10')->json('data');
+
+        $document = app(MonthlyReportDocument::class)->build($data, $this->owner, MonthPeriod::fromString('2026-10'), 'Ana', CarbonImmutable::parse('2026-10-20 14:30'));
+
+        $this->assertSame('Relatório mensal — Outubro de 2026', $document['title']);
+        $this->assertSame('01/10/2026 a 31/10/2026', $document['periodRange']);
+        $this->assertSame('20/10/2026 às 14:30', $document['issuedAt']);
+        $this->assertSame(['Recebido', 'R$ 1.500,00', 'pos'], $document['kpis'][0]);
+        $this->assertSame(['Tempo trabalhado', '10h05'], $document['performance'][2]);
+        $this->assertSame('Setembro de 2026', $document['previousLabel']);
+        $this->assertSame('+ R$ 1.500,00', $document['comparison'][0][3]);
+        $this->assertSame('Carro próprio', $document['profileLabel']);
     }
 
     private function api(): static

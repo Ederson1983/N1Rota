@@ -4,16 +4,29 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Finance\Models\DriverProfile;
 use App\Domain\Finance\Models\Earning;
+use App\Domain\Finance\Enums\OperatingExpenseCategory;
+use App\Domain\Finance\Enums\Platform;
 use App\Domain\Finance\Queries\MonthlyReport;
+use App\Domain\Finance\Reports\MonthlyReportDocument;
 use App\Domain\Tenancy\TenantContext;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Finance\MonthPeriodRequest;
+use App\Support\Pdf\PdfRenderer;
+use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Http\JsonResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** Relatórios (M12): mensal em JSON e exportação CSV. */
+/** Relatórios (M12): mensal em JSON, exportação CSV e PDF gerado no servidor. */
 final class ReportController extends Controller
 {
+    private const KPI_LABELS = [
+        'received_per_ride' => 'Média por corrida',
+        'received_per_hour' => 'Recebido por hora',
+        'received_per_km' => 'Recebido por km',
+        'received_per_worked_day' => 'Recebido por dia trabalhado',
+        'result_per_hour' => 'Resultado por hora',
+    ];
+
     public function __construct(
         private readonly MonthlyReport $report,
         private readonly TenantContext $context,
@@ -48,6 +61,21 @@ final class ReportController extends Controller
         }, "n1rota-relatorio-{$period->month()}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
+    public function monthlyPdf(MonthPeriodRequest $request, DriverProfile $profile, MonthlyReportDocument $document, PdfRenderer $pdf): Response
+    {
+        $this->authorize('viewAny', [Earning::class, $profile]);
+
+        $period = $request->period();
+        $tenant = $this->context->tenant();
+        $data = $this->report->forProfile($profile, $period, $tenant->today());
+
+        return $pdf->download(
+            'pdf.monthly-report',
+            $document->build($data, $profile, $period, (string) $request->user()->name, now($tenant->timezone)->toImmutable()),
+            "n1rota-relatorio-{$period->month()}.pdf",
+        );
+    }
+
     /** @return list<array{string, string, string}> */
     private function rows(array $data): array
     {
@@ -65,12 +93,12 @@ final class ReportController extends Controller
         ];
 
         foreach ($data['by_platform'] as $platform) {
-            $rows[] = ['Ganhos por plataforma', $platform['platform'], $money($platform['received_total'])];
+            $rows[] = ['Ganhos por plataforma', Platform::from($platform['platform'])->label(), $money($platform['received_total'])];
         }
 
         $rows[] = ['Custos', 'Custos operacionais', $money($data['costs']['amount_total'])];
         foreach ($data['costs']['by_category'] as $category) {
-            $rows[] = ['Custos por categoria', $category['category'], $money($category['amount_total'])];
+            $rows[] = ['Custos por categoria', OperatingExpenseCategory::from($category['category'])->label(), $money($category['amount_total'])];
         }
 
         array_push(
@@ -86,8 +114,8 @@ final class ReportController extends Controller
             ['Resultado', 'Saldo final', $money($results['final_balance'])],
         );
 
-        foreach ($data['kpis'] as $kpi => $value) {
-            $rows[] = ['Indicadores', $kpi, $money($value)];
+        foreach (self::KPI_LABELS as $kpi => $label) {
+            $rows[] = ['Indicadores', $label, $money($data['kpis'][$kpi] ?? null)];
         }
 
         return $rows;

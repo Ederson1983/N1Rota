@@ -115,6 +115,18 @@ class Subscription extends Model
         return $this->current_period_end === null || $now->lessThan($this->current_period_end);
     }
 
+    /** Cancelamento solicitado e ainda não efetivado pelo provedor. */
+    public function hasScheduledCancellation(): bool
+    {
+        return $this->cancel_requested_at !== null && $this->status->isOpen();
+    }
+
+    /** Marco sem mudança de estado (ex.: cancelamento solicitado ou desfeito). */
+    public function recordMilestone(EventSource $source, string $reason): void
+    {
+        $this->appendEvent($this->status, $this->status, $source, $reason, null);
+    }
+
     /** Registra o estado inicial no histórico (assinatura recém-criada). */
     public function recordCreation(EventSource $source, ?string $reason = null, ?CarbonImmutable $occurredAt = null): void
     {

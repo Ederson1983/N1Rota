@@ -38,6 +38,11 @@ final class ApiProblem extends RuntimeException
         return new self(503, 'billing_unavailable', 'A contratação de planos ainda não está disponível.');
     }
 
+    public static function providerUnavailable(): self
+    {
+        return new self(503, 'provider_unavailable', 'O provedor de pagamento desta assinatura não está disponível neste ambiente. Nada foi alterado; fale com o suporte.');
+    }
+
     public static function invalidWebhookSignature(): self
     {
         return new self(401, 'invalid_signature', 'Assinatura do webhook inválida.');

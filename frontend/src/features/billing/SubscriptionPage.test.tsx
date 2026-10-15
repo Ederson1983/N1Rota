@@ -88,17 +88,33 @@ describe('SubscriptionPage', () => {
         current_period_end: '2026-11-12T10:00:00+00:00',
         canceled_at: null,
         ended_at: null,
+        contract: {
+          price_amount: '10.00',
+          currency: 'BRL',
+          billing_interval: 'month',
+          contracted_at: '2026-10-12T09:00:00+00:00',
+        },
+        cancellation: { requested_at: null, effective_at: null, source: null },
+        next_charge_at: '2026-11-12T10:00:00+00:00',
+        actions: {
+          can_cancel: true,
+          can_revoke_cancellation: false,
+          can_change_plan: false,
+          can_update_payment_method: false,
+        },
         history: [
           {
             from_status: null,
             to_status: 'pending',
             source: 'user',
+            reason: null,
             occurred_at: '2026-10-12T09:00:00+00:00',
           },
           {
             from_status: 'pending',
             to_status: 'active',
             source: 'provider',
+            reason: null,
             occurred_at: '2026-10-12T10:00:00+00:00',
           },
         ],
@@ -123,5 +139,14 @@ describe('SubscriptionPage', () => {
     const payments = screen.getByRole('region', { name: 'Pagamentos' })
     expect(within(payments).getByText('Simulada')).toBeVisible()
     expect(within(payments).getByText(/Aprovado/)).toBeVisible()
+
+    const contract = screen.getByRole('region', { name: 'Contrato' })
+    expect(within(contract).getByText('Mensal')).toBeVisible()
+    expect(within(contract).getByText('Automática ao fim de cada período')).toBeVisible()
+    expect(within(contract).getByRole('button', { name: 'Cancelar assinatura' })).toBeVisible()
+    expect(within(contract).getByRole('link', { name: 'Falar com o suporte' })).toHaveAttribute(
+      'href',
+      'mailto:nissilab.tech@gmail.com?subject=Assinatura%20N1Rota',
+    )
   })
 })

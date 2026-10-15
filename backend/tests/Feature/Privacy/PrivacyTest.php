@@ -2,14 +2,20 @@
 
 namespace Tests\Feature\Privacy;
 
+use App\Domain\Billing\Enums\ProviderEventType;
+use App\Domain\Billing\Gateway\SimulatedGateway;
+use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Simulation\SimulatedProviderEvents;
 use App\Domain\Finance\Models\Earning;
 use App\Domain\Identity\Enums\UserStatus;
 use App\Domain\Identity\Models\User;
 use App\Domain\Privacy\Actions\ProcessAccountDeletion;
 use App\Domain\Privacy\Models\PrivacyRequest;
 use App\Domain\Privacy\Notifications\ConfirmAccountDeletionNotification;
+use App\Domain\Privacy\PersonalDataDocument;
 use App\Domain\Tenancy\Database\RlsAudit;
 use App\Domain\Tenancy\Database\TenantTransaction;
+use App\Domain\Tenancy\Scopes\TenantScope;
 use Database\Factories\UserFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -54,14 +60,58 @@ final class PrivacyTest extends TestCase
         $this->assertDatabaseHas('core.privacy_requests', ['user_id' => $this->driver->id, 'type' => 'export', 'status' => 'completed']);
     }
 
+    public function test_readable_data_copy_is_a_pdf_with_only_the_owners_data(): void
+    {
+        $response = $this->actingAsDriver($this->driver)->get('/api/v1/account/data-copy.pdf')->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', (string) $response->getContent());
+        $this->assertStringContainsString('n1rota-copia-dos-meus-dados-', (string) $response->headers->get('content-disposition'));
+        $this->assertDatabaseHas('core.privacy_requests', ['user_id' => $this->driver->id, 'type' => 'access', 'status' => 'completed']);
+
+        // O documento é montado a partir da mesma exportação isolada pelo RLS.
+        $export = json_decode($this->actingAsDriver($this->driver)->get('/api/v1/account/export')->streamedContent(), true);
+        $document = app(PersonalDataDocument::class)->build($export, now()->toImmutable(), 'America/Sao_Paulo');
+        $earnings = collect($document['sections'])->firstWhere('title', 'Ganhos');
+
+        $this->assertSame(['Data', 'Plataforma', 'Turno', 'Valor', 'Base', 'Gorjetas', 'Corridas', 'Km', 'Minutos'], $earnings['headers']);
+        $this->assertSame('R$ 123,45', $earnings['rows'][0][3]);
+        $this->assertStringNotContainsString('999,99', json_encode($document, JSON_UNESCAPED_UNICODE));
+        $this->assertSame(['E-mail', 'dados@example.com'], $document['account'][1]);
+    }
+
     public function test_export_and_deletion_request_remain_available_without_active_subscription(): void
     {
         config(['n1rota.billing.enforce' => true]);
 
         $this->actingAsDriver($this->driver)->get('/api/v1/account/export')->assertOk();
+        $this->actingAsDriver($this->driver)->get('/api/v1/account/data-copy.pdf')->assertOk();
         $this->actingAsDriver($this->driver)
             ->postJson('/api/v1/account/deletion-request', ['password' => UserFactory::DEFAULT_PASSWORD])
             ->assertAccepted();
+    }
+
+    public function test_confirmed_deletion_cancels_the_open_subscription_immediately(): void
+    {
+        config(['n1rota.billing.gateway' => SimulatedGateway::NAME, 'n1rota.billing.simulated_webhook_secret' => 'segredo']);
+        DB::connection(config('n1rota.database.migrations_connection'))->statement(
+            "insert into billing.plans (id, code, name, price_amount, currency, billing_interval, status, created_at, updated_at)
+             values (gen_random_uuid(), 'teste-mensal', 'Plano de teste', 10.00, 'BRL', 'month', 'active', now(), now()) on conflict (code) do nothing",
+        );
+        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => 'teste-mensal'])->assertCreated();
+        $subscription = fn () => $this->asTenantOf($this->driver, fn () => Subscription::withoutGlobalScope(TenantScope::class)->with('plan')->sole());
+        app(SimulatedProviderEvents::class)->emit($subscription(), ProviderEventType::PaymentSucceeded);
+
+        $token = $this->requestDeletion();
+        $this->actingAsDriver($this->driver)->getJson('/api/v1/account/privacy')
+            ->assertOk()
+            ->assertJsonPath('data.deletion.status', 'pending_confirmation')
+            ->assertJsonPath('data.open_subscription', true);
+
+        $this->app['auth']->forgetGuards();
+        $this->fromSpa()->postJson('/api/v1/auth/account-deletion/confirm', ['token' => $token])->assertOk();
+
+        $this->assertSame('canceled', $subscription()->status->value);
+        $this->assertSame('account_deletion', $this->asTenantOf($this->driver, fn () => DB::table('billing.subscription_events')->orderByDesc('occurred_at')->value('reason')));
     }
 
     public function test_deletion_requires_password_and_email_confirmation(): void

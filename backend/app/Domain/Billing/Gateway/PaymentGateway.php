@@ -35,4 +35,13 @@ interface PaymentGateway
      * @throws InvalidArgumentException payload autenticado, mas fora do formato
      */
     public function parseWebhook(Request $request): WebhookEvent;
+
+    /**
+     * Pede ao provedor que não renove a assinatura. O provedor confirma o
+     * encerramento por webhook (subscription_canceled) ao fim da vigência.
+     */
+    public function requestCancellation(Subscription $subscription): void;
+
+    /** Desfaz um pedido de cancelamento ainda não efetivado. */
+    public function revokeCancellation(Subscription $subscription): void;
 }

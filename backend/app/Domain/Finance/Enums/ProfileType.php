@@ -10,4 +10,12 @@ enum ProfileType: string
 {
     case Owner = 'owner';
     case Renter = 'renter';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Owner => 'Carro próprio',
+            self::Renter => 'Carro alugado',
+        };
+    }
 }
