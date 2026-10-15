@@ -8,8 +8,8 @@ use App\Domain\Billing\Models\Subscription;
 use App\Domain\Identity\Enums\UserStatus;
 use App\Domain\Privacy\Models\PrivacyRequest;
 use App\Domain\Tenancy\Database\TenantTransaction;
-use App\Http\ApiProblem;
 use App\Domain\Tenancy\Scopes\TenantScope;
+use App\Http\ApiProblem;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 

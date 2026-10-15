@@ -143,6 +143,7 @@ final class SalesFunnelTest extends TestCase
             'price_amount' => '0.01',
             'currency' => 'USD',
             'billing_interval' => 'year',
+            'accept_terms' => true,
         ])->assertCreated()->json('data.id');
 
         $this->checkout($publicId)->assertOk();
@@ -341,7 +342,7 @@ final class SalesFunnelTest extends TestCase
     {
         $driver = $this->registerDriver(email: 'motorista@exemplo.com');
 
-        $publicId = $this->actingAsDriver($driver)->postJson('/api/v1/sales/intents', ['consent' => ['advertising' => false]])
+        $publicId = $this->actingAsDriver($driver)->postJson('/api/v1/sales/intents', ['consent' => ['advertising' => false], 'accept_terms' => true])
             ->assertCreated()
             ->assertJsonPath('data.existing_account', true)
             ->json('data.id');
@@ -353,7 +354,7 @@ final class SalesFunnelTest extends TestCase
         Notification::assertSentTo($driver, SubscriptionConfirmedNotification::class);
         Notification::assertNotSentTo($driver, ActivateAccountNotification::class);
 
-        $second = $this->actingAsDriver($driver)->postJson('/api/v1/sales/intents', [])->assertCreated()->json('data.id');
+        $second = $this->actingAsDriver($driver)->postJson('/api/v1/sales/intents', ['accept_terms' => true])->assertCreated()->json('data.id');
         $this->actingAsDriver($driver)->postJson("/api/v1/sales/intents/{$second}/checkout")
             ->assertStatus(409)
             ->assertJsonPath('error.code', 'subscription_exists');
@@ -535,6 +536,7 @@ final class SalesFunnelTest extends TestCase
             'email' => $email,
             'attribution' => $attribution,
             'consent' => ['analytics' => true, 'advertising' => $advertising],
+            'accept_terms' => true,
         ]);
     }
 

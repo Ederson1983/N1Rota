@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Domain\Admin\AdminAudit;
+use App\Domain\Admin\Enums\AdminPermission;
 use App\Domain\Admin\Models\AdminUser;
 use App\Domain\Admin\Queries\AdminReadModel;
 use App\Domain\Identity\Enums\UserStatus;
@@ -31,6 +32,8 @@ final class AdminAccountController extends Controller
             'search' => ['nullable', 'string', 'max:120'],
             'status' => ['nullable', Rule::enum(UserStatus::class)],
             'subscription' => ['nullable', Rule::in(self::SUBSCRIPTION_FILTERS)],
+            'origin' => ['nullable', Rule::in(['site', 'app'])],
+            'plan' => ['nullable', 'string', 'max:40'],
             'page' => ['nullable', 'integer', 'min:1', 'max:10000'],
         ]);
 
@@ -65,7 +68,22 @@ final class AdminAccountController extends Controller
             'is_simulated' => (bool) $row->is_simulated,
         ], $readModel->subscriptionHistory($account->tenant_id));
 
-        return response()->json(['data' => [...$this->accountPayload($account), 'history' => $history]]);
+        $privacy = array_map(fn (object $row) => [
+            'id' => $row->id,
+            'type' => $row->type,
+            'status' => $row->status,
+            'created_at' => $row->created_at,
+            'confirmed_at' => $row->confirmed_at,
+            'scheduled_for' => $row->scheduled_for,
+            'completed_at' => $row->completed_at,
+            'note' => $row->note,
+        ], $readModel->privacyRequests($user));
+
+        return response()->json(['data' => [
+            ...$this->accountPayload($account),
+            'history' => $history,
+            'privacy_requests' => $privacy,
+        ]]);
     }
 
     public function updateStatus(Request $request, string $user, AdminAudit $audit): JsonResponse
@@ -73,8 +91,8 @@ final class AdminAccountController extends Controller
         /** @var AdminUser $admin */
         $admin = $request->user('admin');
 
-        if (! $admin->role->canManageAccounts()) {
-            throw new AccessDeniedHttpException;
+        if (! $admin->role->can(AdminPermission::ManageAccounts)) {
+            throw new AccessDeniedHttpException('Seu papel no painel não permite esta ação.');
         }
 
         $data = $request->validate([
@@ -116,11 +134,20 @@ final class AdminAccountController extends Controller
             'email_verified' => (bool) $row->email_verified,
             'created_at' => $row->created_at,
             'subscription' => [
+                'id' => $row->subscription_id,
                 'status' => $row->subscription_status,
                 'plan_code' => $row->plan_code,
+                'plan_name' => $row->plan_name,
+                'price_amount' => $row->price_amount,
+                'billing_interval' => $row->billing_interval,
                 'current_period_end' => $row->current_period_end,
+                'cancel_at' => $row->cancel_at,
                 'is_simulated' => $row->is_simulated === null ? null : (bool) $row->is_simulated,
             ],
+            // Origem da contratação: página de vendas (com a fonte da campanha) ou cadastro no app.
+            'origin' => ['channel' => $row->origin, 'utm_source' => $row->utm_source],
+            'open_privacy_requests' => (int) $row->open_privacy_requests,
+            'deletion_requested' => (bool) $row->deletion_requested,
         ];
     }
 }

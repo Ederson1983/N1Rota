@@ -12,6 +12,7 @@ use App\Domain\Tenancy\Models\TenantMembership;
 use App\Domain\Tenancy\Scopes\TenantScope;
 use Database\Factories\UserFactory;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\DB;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -100,6 +101,18 @@ abstract class TestCase extends BaseTestCase
         foreach ($expected as [$user, $count]) {
             $this->asTenantOf($user, fn () => $this->assertDatabaseCount($table, $count));
         }
+    }
+
+    /**
+     * Plano de teste ativo, criado pelas funções do painel dentro da
+     * transação do teste (desfeito ao final, sem afetar outros testes).
+     */
+    protected function activeTestPlan(string $code, string $price, string $interval = 'month'): string
+    {
+        $id = (string) DB::scalar('select admin.create_plan(?, ?, null, ?, ?, ?, true)', [$code, 'Plano '.$code, $price, 'BRL', $interval]);
+        DB::statement("select admin.set_plan_status(?, 'active')", [$id]);
+
+        return $id;
     }
 
     /** Leitura de verificação, fora do escopo da aplicação (apenas em testes). */

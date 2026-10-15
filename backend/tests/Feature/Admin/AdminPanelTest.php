@@ -75,7 +75,7 @@ final class AdminPanelTest extends TestCase
             ->assertJsonPath('meta.total', 2)
             ->assertJsonPath('meta.per_page', 20);
         $this->assertSame(
-            ['id', 'name', 'email', 'status', 'email_verified', 'created_at', 'subscription'],
+            ['id', 'name', 'email', 'status', 'email_verified', 'created_at', 'subscription', 'origin', 'open_privacy_requests', 'deletion_requested'],
             array_keys($response->json('data.0')),
         );
         $this->assertSame('none', $response->json('data.0.subscription.status'));

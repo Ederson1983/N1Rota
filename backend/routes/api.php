@@ -4,8 +4,15 @@ use App\Http\Controllers\Api\V1\AccountController;
 use App\Http\Controllers\Api\V1\Admin\AdminAccountController;
 use App\Http\Controllers\Api\V1\Admin\AdminAuditController;
 use App\Http\Controllers\Api\V1\Admin\AdminBillingController;
+use App\Http\Controllers\Api\V1\Admin\AdminFinanceController;
 use App\Http\Controllers\Api\V1\Admin\AdminFunnelController;
+use App\Http\Controllers\Api\V1\Admin\AdminLegalDocumentController;
+use App\Http\Controllers\Api\V1\Admin\AdminNoteController;
+use App\Http\Controllers\Api\V1\Admin\AdminOverviewController;
+use App\Http\Controllers\Api\V1\Admin\AdminPlanController;
 use App\Http\Controllers\Api\V1\Admin\AdminSessionController;
+use App\Http\Controllers\Api\V1\Admin\AdminSettingsController;
+use App\Http\Controllers\Api\V1\Admin\AdminSubscriptionController;
 use App\Http\Controllers\Api\V1\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
 use App\Http\Controllers\Api\V1\Auth\RegisterController;
@@ -19,6 +26,7 @@ use App\Http\Controllers\Api\V1\DriverProfileController;
 use App\Http\Controllers\Api\V1\EarningController;
 use App\Http\Controllers\Api\V1\FinancialGoalsController;
 use App\Http\Controllers\Api\V1\FinancialSettingsController;
+use App\Http\Controllers\Api\V1\LegalController;
 use App\Http\Controllers\Api\V1\MaintenanceController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\MeiController;
@@ -67,6 +75,10 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         });
 
     // Funil comercial (página de vendas → identificação → checkout → ativação).
+    // Documentos legais publicados (leitura pública).
+    Route::get('legal/documents', [LegalController::class, 'index'])->middleware('throttle:sales-public')->name('legal.index');
+    Route::get('legal/documents/{type}', [LegalController::class, 'show'])->middleware('throttle:sales-public')->name('legal.show');
+
     Route::prefix('sales')->name('sales.')->group(function (): void {
         Route::get('offer', [CheckoutIntentController::class, 'offer'])->middleware('throttle:sales-public')->name('offer');
         Route::post('intents', [CheckoutIntentController::class, 'store'])
@@ -109,6 +121,31 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::get('accounts/{user}', [AdminAccountController::class, 'show'])->whereUuid('user')->name('accounts.show');
             Route::put('accounts/{user}/status', [AdminAccountController::class, 'updateStatus'])->whereUuid('user')->name('accounts.status');
             Route::get('billing', AdminBillingController::class)->name('billing');
+            Route::get('overview', AdminOverviewController::class)->name('overview');
+            Route::get('finance', AdminFinanceController::class)->name('finance');
+            Route::get('subscriptions', [AdminSubscriptionController::class, 'index'])->name('subscriptions.index');
+            Route::get('subscriptions/{subscription}', [AdminSubscriptionController::class, 'show'])->name('subscriptions.show');
+            Route::middleware('throttle:admin-action')->group(function (): void {
+                Route::post('subscriptions/{subscription}/cancellation', [AdminSubscriptionController::class, 'cancel'])->name('subscriptions.cancel');
+                Route::delete('subscriptions/{subscription}/cancellation', [AdminSubscriptionController::class, 'revokeCancellation'])->name('subscriptions.revoke-cancellation');
+                Route::post('subscriptions/{subscription}/simulate', [AdminSubscriptionController::class, 'simulate'])->name('subscriptions.simulate');
+                Route::post('subscriptions/{subscription}/reconcile', [AdminSubscriptionController::class, 'reconcile'])->name('subscriptions.reconcile');
+                Route::post('notes', [AdminNoteController::class, 'store'])->name('notes.store');
+                Route::post('plans', [AdminPlanController::class, 'store'])->name('plans.store');
+                Route::put('plans/{plan}', [AdminPlanController::class, 'update'])->whereUuid('plan')->name('plans.update');
+                Route::put('plans/{plan}/status', [AdminPlanController::class, 'updateStatus'])->whereUuid('plan')->name('plans.status');
+            });
+            Route::get('notes', [AdminNoteController::class, 'index'])->name('notes.index');
+            Route::get('plans', [AdminPlanController::class, 'index'])->name('plans.index');
+            Route::get('settings', AdminSettingsController::class)->name('settings');
+            Route::get('legal-documents', [AdminLegalDocumentController::class, 'index'])->name('legal.index');
+            Route::get('legal-documents/{document}', [AdminLegalDocumentController::class, 'show'])->whereUuid('document')->name('legal.show');
+            Route::middleware('throttle:admin-action')->group(function (): void {
+                Route::post('legal-documents', [AdminLegalDocumentController::class, 'store'])->name('legal.store');
+                Route::put('legal-documents/{document}', [AdminLegalDocumentController::class, 'update'])->whereUuid('document')->name('legal.update');
+                Route::post('legal-documents/{document}/approve', [AdminLegalDocumentController::class, 'approve'])->whereUuid('document')->name('legal.approve');
+                Route::post('legal-documents/{document}/publish', [AdminLegalDocumentController::class, 'publish'])->whereUuid('document')->name('legal.publish');
+            });
             Route::get('funnel', AdminFunnelController::class)->name('funnel');
             Route::get('audit', AdminAuditController::class)->name('audit');
         });
@@ -134,6 +171,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::put('account', [AccountController::class, 'update'])->name('account.update');
             Route::get('account/export', [PrivacyController::class, 'export'])->middleware('throttle:data-export')->name('account.export');
             Route::get('account/privacy', [PrivacyController::class, 'state'])->name('account.privacy');
+            Route::get('account/legal-acceptances', [LegalController::class, 'acceptances'])->name('account.legal-acceptances');
+            Route::get('account/legal-acceptances/receipt.pdf', [LegalController::class, 'receipt'])->middleware('throttle:report-pdf')->name('account.legal-receipt');
             Route::get('account/data-copy.pdf', [PrivacyController::class, 'dataCopy'])->middleware('throttle:data-export')->name('account.data-copy');
             Route::post('account/deletion-request', [PrivacyController::class, 'requestDeletion'])->middleware('throttle:password-reset')->name('account.deletion-request');
 

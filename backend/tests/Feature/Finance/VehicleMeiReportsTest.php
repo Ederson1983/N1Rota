@@ -6,7 +6,6 @@ use App\Domain\Finance\Enums\ProfileType;
 use App\Domain\Finance\Models\DriverProfile;
 use App\Domain\Finance\Models\Earning;
 use App\Domain\Finance\MonthPeriod;
-use App\Domain\Finance\Queries\MonthlyReport;
 use App\Domain\Finance\Reports\MonthlyReportDocument;
 use App\Domain\Identity\Models\User;
 use Carbon\CarbonImmutable;

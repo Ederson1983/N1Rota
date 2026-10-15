@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1\Sales;
 use App\Domain\Billing\Gateway\GatewayRegistry;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Identity\Models\User;
+use App\Domain\Legal\LegalAcceptances;
+use App\Domain\Legal\Models\LegalDocument;
 use App\Domain\Sales\Actions\IdentifyBuyer;
 use App\Domain\Sales\Actions\OpenCheckout;
 use App\Domain\Sales\ActivationTokens;
@@ -37,10 +39,16 @@ final class CheckoutIntentController extends Controller
             'plan' => $plan === null ? null : $this->planPayload($plan),
             'checkout_available' => $plan !== null && $gateway !== null,
             'simulated' => $gateway?->isSimulated() ?? false,
+            // Versões vigentes que o comprador aceita ao continuar.
+            'legal_documents' => LegalDocument::query()->published()->orderBy('type')->get()->map(fn (LegalDocument $document): array => [
+                'type' => $document->type,
+                'title' => $document->title,
+                'version' => $document->version,
+            ])->all(),
         ]]);
     }
 
-    public function store(Request $request, IdentifyBuyer $identify, GatewayRegistry $gateways): JsonResponse
+    public function store(Request $request, IdentifyBuyer $identify, GatewayRegistry $gateways, LegalAcceptances $acceptances): JsonResponse
     {
         $gateways->current() ?? throw ApiProblem::billingUnavailable();
         $user = $this->authenticatedUser($request);
@@ -55,6 +63,11 @@ final class CheckoutIntentController extends Controller
             'email' => $user === null ? ['required', 'string', 'email', 'max:254'] : ['nullable'],
             'attribution' => ['nullable', 'array'],
             'consent' => ['nullable', 'array'],
+            // Aceite dos documentos legais: explícito e separado do consentimento de marketing.
+            'accept_terms' => ['required', 'accepted'],
+        ], [
+            'accept_terms.required' => 'Para continuar, aceite os Termos de Uso e a Política de Privacidade.',
+            'accept_terms.accepted' => 'Para continuar, aceite os Termos de Uso e a Política de Privacidade.',
         ], attributes: ['name' => 'nome', 'email' => 'e-mail', 'plan_code' => 'plano']);
 
         $plan = $this->offeredPlan($validated['plan_code'] ?? null)
@@ -68,6 +81,8 @@ final class CheckoutIntentController extends Controller
             (array) ($validated['attribution'] ?? []),
             (array) ($validated['consent'] ?? []),
         );
+
+        $acceptances->record('checkout', $user?->id, $intent->id, $request);
 
         return response()->json(['data' => [...$this->payload($intent), 'lead_event_id' => $leadEventId]], 201);
     }

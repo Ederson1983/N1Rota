@@ -93,11 +93,8 @@ final class PrivacyTest extends TestCase
     public function test_confirmed_deletion_cancels_the_open_subscription_immediately(): void
     {
         config(['n1rota.billing.gateway' => SimulatedGateway::NAME, 'n1rota.billing.simulated_webhook_secret' => 'segredo']);
-        DB::connection(config('n1rota.database.migrations_connection'))->statement(
-            "insert into billing.plans (id, code, name, price_amount, currency, billing_interval, status, created_at, updated_at)
-             values (gen_random_uuid(), 'teste-mensal', 'Plano de teste', 10.00, 'BRL', 'month', 'active', now(), now()) on conflict (code) do nothing",
-        );
-        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => 'teste-mensal'])->assertCreated();
+        $this->activeTestPlan('privacidade-mensal', '10.00');
+        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => 'privacidade-mensal'])->assertCreated();
         $subscription = fn () => $this->asTenantOf($this->driver, fn () => Subscription::withoutGlobalScope(TenantScope::class)->with('plan')->sole());
         app(SimulatedProviderEvents::class)->emit($subscription(), ProviderEventType::PaymentSucceeded);
 
@@ -111,7 +108,7 @@ final class PrivacyTest extends TestCase
         $this->fromSpa()->postJson('/api/v1/auth/account-deletion/confirm', ['token' => $token])->assertOk();
 
         $this->assertSame('canceled', $subscription()->status->value);
-        $this->assertSame('account_deletion', $this->asTenantOf($this->driver, fn () => DB::table('billing.subscription_events')->orderByDesc('occurred_at')->value('reason')));
+        $this->assertSame('account_deletion', $this->asTenantOf($this->driver, fn () => DB::table('billing.subscription_events')->where('to_status', 'canceled')->value('reason')));
     }
 
     public function test_deletion_requires_password_and_email_confirmation(): void

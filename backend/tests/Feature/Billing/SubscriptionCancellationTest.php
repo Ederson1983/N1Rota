@@ -8,7 +8,6 @@ use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Simulation\SimulatedProviderEvents;
 use App\Domain\Identity\Models\User;
 use App\Domain\Tenancy\Scopes\TenantScope;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\RefreshTestDatabase;
 use Tests\TestCase;
@@ -32,10 +31,7 @@ final class SubscriptionCancellationTest extends TestCase
             'n1rota.billing.simulated_webhook_secret' => 'segredo-de-teste-do-webhook',
             'n1rota.billing.enforce' => true,
         ]);
-        DB::connection(config('n1rota.database.migrations_connection'))->statement(
-            "insert into billing.plans (id, code, name, price_amount, currency, billing_interval, status, created_at, updated_at)
-             values (gen_random_uuid(), 'teste-mensal', 'Plano de teste', 10.00, 'BRL', 'month', 'active', now(), now()) on conflict (code) do nothing",
-        );
+        $this->activeTestPlan('cancelamento-mensal', '10.00');
 
         $this->travelTo('2026-10-12 10:00:00');
         $this->driver = $this->registerDriver();
@@ -93,7 +89,7 @@ final class SubscriptionCancellationTest extends TestCase
 
     public function test_pending_subscription_is_canceled_immediately(): void
     {
-        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => 'teste-mensal'])->assertCreated();
+        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => 'cancelamento-mensal'])->assertCreated();
 
         $this->cancel()->assertOk()->assertJsonPath('data.outcome', 'canceled')->assertJsonPath('data.status', 'canceled');
         $this->cancel()->assertNotFound();
@@ -120,7 +116,7 @@ final class SubscriptionCancellationTest extends TestCase
 
     private function activeSubscription(): void
     {
-        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => 'teste-mensal'])->assertCreated();
+        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => 'cancelamento-mensal'])->assertCreated();
         $this->assertSame('processed', app(SimulatedProviderEvents::class)->emit($this->subscription(), ProviderEventType::PaymentSucceeded));
     }
 

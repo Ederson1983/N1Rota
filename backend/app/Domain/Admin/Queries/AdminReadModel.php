@@ -16,7 +16,7 @@ final class AdminReadModel
     public const PER_PAGE = 20;
 
     /**
-     * @param  array{search?: string|null, status?: string|null, subscription?: string|null}  $filters
+     * @param  array{search?: string|null, status?: string|null, subscription?: string|null, origin?: string|null, plan?: string|null}  $filters
      * @return LengthAwarePaginator<int, object>
      */
     public function accounts(array $filters, int $page): LengthAwarePaginator
@@ -24,8 +24,9 @@ final class AdminReadModel
         $search = filled($filters['search'] ?? null) ? '%'.addcslashes((string) $filters['search'], '\\%_').'%' : null;
 
         $rows = DB::select(
-            'select * from admin.list_accounts(?, ?, ?, ?, ?)',
-            [$search, $filters['status'] ?? null, $filters['subscription'] ?? null, self::PER_PAGE, ($page - 1) * self::PER_PAGE],
+            'select * from admin.list_customers(?, ?, ?, ?, ?, ?, ?)',
+            [$search, $filters['status'] ?? null, $filters['subscription'] ?? null, $filters['origin'] ?? null, $filters['plan'] ?? null,
+                self::PER_PAGE, ($page - 1) * self::PER_PAGE],
         );
 
         return new LengthAwarePaginator($rows, (int) ($rows[0]->total_count ?? 0), self::PER_PAGE, $page);
@@ -33,7 +34,13 @@ final class AdminReadModel
 
     public function account(string $userId): ?object
     {
-        return DB::selectOne('select * from admin.list_accounts(null, null, null, 1, 0, ?)', [$userId]);
+        return DB::selectOne('select * from admin.list_customers(null, null, null, null, null, 1, 0, ?)', [$userId]);
+    }
+
+    /** @return list<object> pedidos de privacidade (sem token, IP ou conteúdo) */
+    public function privacyRequests(string $userId): array
+    {
+        return DB::select('select * from admin.account_privacy_requests(?)', [$userId]);
     }
 
     /** @return list<object> */

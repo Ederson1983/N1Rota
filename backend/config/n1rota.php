@@ -8,6 +8,10 @@ use App\Domain\Billing\Gateway\SimulatedGateway;
  * registrada em docs/adr/0003-autenticacao-sessao-spa.md).
  */
 return [
+    // Canal de atendimento exibido aos clientes. É endereço de contato, não o
+    // remetente dos e-mails do sistema (MAIL_FROM_ADDRESS / SMTP).
+    'support_email' => env('N1ROTA_SUPPORT_EMAIL', 'nissilab.tech@gmail.com'),
+
     'auth' => [
         'login_attempts_per_minute' => (int) env('N1ROTA_LOGIN_ATTEMPTS_PER_MINUTE', 5),
         'registrations_per_hour' => (int) env('N1ROTA_REGISTRATIONS_PER_HOUR', 10),
