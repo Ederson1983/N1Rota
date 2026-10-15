@@ -525,6 +525,21 @@ final class SalesFunnelTest extends TestCase
         $this->actingAsDriver($this->registerDriver())->getJson('/api/v1/admin/funnel')->assertUnauthorized();
     }
 
+    public function test_per_email_limit_is_not_shared_by_requests_without_email(): void
+    {
+        // Envios sem e-mail (formulário incompleto) não consomem um limite global comum.
+        for ($attempt = 0; $attempt < 6; $attempt++) {
+            $this->fromSpa()->postJson('/api/v1/sales/intents', ['accept_terms' => true])->assertUnprocessable();
+        }
+        $this->identify('Bruno', 'bruno@exemplo.com')->assertCreated();
+
+        // O limite por e-mail continua valendo para o mesmo endereço.
+        for ($attempt = 0; $attempt < 4; $attempt++) {
+            $this->identify('Bruno', 'bruno@exemplo.com');
+        }
+        $this->identify('Bruno', 'bruno@exemplo.com')->assertTooManyRequests();
+    }
+
     // ---------- auxiliares ----------
 
     /** @param  array<string, string>  $attribution */

@@ -132,11 +132,14 @@ class AppServiceProvider extends ServiceProvider
         // Funil comercial: identificação limitada por IP e por e-mail; consultas e beacon por IP.
         RateLimiter::for('sales-intent', function (Request $request) {
             $email = mb_strtolower(trim((string) $request->input('email')));
+            // Sem e-mail (motorista conectado ou formulário incompleto) o limite é por
+            // conta ou só por IP — nunca uma chave vazia compartilhada por todos.
+            $identity = $email !== '' ? 'email|'.$email : ($request->user() ? 'user|'.$request->user()->getAuthIdentifier() : null);
 
-            return [
+            return array_values(array_filter([
                 Limit::perHour(config('n1rota.sales.intents_per_hour_per_ip'))->by('sales-ip|'.$request->ip()),
-                Limit::perHour(5)->by('sales-email|'.$email),
-            ];
+                $identity === null ? null : Limit::perHour(5)->by('sales-'.$identity),
+            ]));
         });
         RateLimiter::for('sales-checkout', fn (Request $request) => Limit::perMinute(config('n1rota.sales.checkouts_per_minute_per_ip'))->by('sales-checkout|'.$request->ip()));
         RateLimiter::for('sales-public', fn (Request $request) => Limit::perMinute(60)->by('sales-public|'.$request->ip()));

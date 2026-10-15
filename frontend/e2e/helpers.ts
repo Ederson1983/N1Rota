@@ -8,7 +8,7 @@ const EVIDENCE_DIR = path.resolve(import.meta.dirname, '../../docs/evidence')
 export const PASSWORD = 'senhaForte123'
 
 export function isMobile(): boolean {
-  return test.info().project.name === 'mobile'
+  return test.info().project.name.startsWith('mobile')
 }
 
 export function uniqueEmail(label: string): string {

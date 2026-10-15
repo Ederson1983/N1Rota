@@ -181,7 +181,8 @@ test('motorista gera o PDF, cancela e desfaz pela central da assinatura e navega
     await page.getByRole('button', { name: 'Mais' }).click()
     const drawer = page.getByRole('dialog', { name: 'Menu de módulos' })
     await expect(drawer).toBeVisible()
-    expect((await drawer.boundingBox())?.x).toBe(0)
+    // Ao fim da animação de entrada, a gaveta encosta na borda esquerda.
+    await expect.poll(async () => (await drawer.boundingBox())?.x).toBe(0)
     await evidence(page, '35-gaveta-esquerda')
     await page.goBack()
     await expect(drawer).toBeHidden()
