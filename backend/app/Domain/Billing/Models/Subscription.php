@@ -28,6 +28,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $canceled_at
  * @property CarbonImmutable|null $ended_at
  * @property CarbonImmutable|null $last_provider_event_at
+ * @property string|null $price_amount preço contratado (o catálogo pode mudar depois)
+ * @property string|null $currency
+ * @property string|null $billing_interval
+ * @property CarbonImmutable|null $cancel_requested_at
+ * @property CarbonImmutable|null $cancel_at
+ * @property string|null $cancel_source
  */
 class Subscription extends Model
 {
@@ -44,6 +50,9 @@ class Subscription extends Model
         'canceled_at' => null,
         'ended_at' => null,
         'last_provider_event_at' => null,
+        'cancel_requested_at' => null,
+        'cancel_at' => null,
+        'cancel_source' => null,
     ];
 
     protected function casts(): array
@@ -56,6 +65,9 @@ class Subscription extends Model
             'canceled_at' => 'immutable_datetime',
             'ended_at' => 'immutable_datetime',
             'last_provider_event_at' => 'immutable_datetime',
+            'price_amount' => 'decimal:2',
+            'cancel_requested_at' => 'immutable_datetime',
+            'cancel_at' => 'immutable_datetime',
         ];
     }
 
@@ -77,6 +89,26 @@ class Subscription extends Model
         return $this->hasMany(PaymentTransaction::class)->orderByDesc('occurred_at');
     }
 
+    /** Registra as condições contratadas a partir do plano (preço, moeda, periodicidade). */
+    public function applyContract(Plan $plan): void
+    {
+        $this->price_amount = $plan->price_amount;
+        $this->currency = $plan->currency;
+        $this->billing_interval = $plan->billing_interval->value;
+    }
+
+    /**
+     * Receita recorrente mensal das condições contratadas (plano anual ÷ 12).
+     * Calculada com bcmath para não acumular erro de ponto flutuante.
+     */
+    public function monthlyAmount(): string
+    {
+        $price = (string) ($this->price_amount ?? $this->plan?->price_amount ?? '0');
+        $interval = $this->billing_interval ?? $this->plan?->billing_interval->value;
+
+        return $interval === 'year' ? bcdiv($price, '12', 2) : bcadd($price, '0', 2);
+    }
+
     /** Vigência literal: sem fim informado pelo provedor, não há corte por data. */
     public function isWithinPeriod(CarbonImmutable $now): bool
     {
@@ -84,9 +116,9 @@ class Subscription extends Model
     }
 
     /** Registra o estado inicial no histórico (assinatura recém-criada). */
-    public function recordCreation(EventSource $source, ?string $reason = null): void
+    public function recordCreation(EventSource $source, ?string $reason = null, ?CarbonImmutable $occurredAt = null): void
     {
-        $this->appendEvent(null, $this->status, $source, $reason, null);
+        $this->appendEvent(null, $this->status, $source, $reason, null, $occurredAt);
     }
 
     public function transitionTo(
@@ -94,6 +126,7 @@ class Subscription extends Model
         EventSource $source,
         ?string $reason = null,
         ?string $paymentEventId = null,
+        ?CarbonImmutable $occurredAt = null,
     ): void {
         $current = $this->status;
 
@@ -104,7 +137,7 @@ class Subscription extends Model
         $this->status = $target;
         $this->save();
 
-        $this->appendEvent($current, $target, $source, $reason, $paymentEventId);
+        $this->appendEvent($current, $target, $source, $reason, $paymentEventId, $occurredAt);
     }
 
     private function appendEvent(
@@ -113,6 +146,7 @@ class Subscription extends Model
         EventSource $source,
         ?string $reason,
         ?string $paymentEventId,
+        ?CarbonImmutable $occurredAt = null,
     ): void {
         $event = new SubscriptionEvent([
             'from_status' => $from,
@@ -123,6 +157,11 @@ class Subscription extends Model
         $event->tenant_id = $this->tenant_id;
         $event->subscription_id = $this->getKey();
         $event->payment_event_id = $paymentEventId;
+        // MRR da assinatura depois da transição: só estados que geram receita recorrente.
+        $event->monthly_amount = in_array($to, [SubscriptionStatus::Active, SubscriptionStatus::PastDue], true) ? $this->monthlyAmount() : '0.00';
+        if ($occurredAt !== null) {
+            $event->occurred_at = $occurredAt;
+        }
         $event->save();
     }
 }

@@ -30,6 +30,7 @@ final class StartSubscription
                     'provider' => $gateway->name(),
                     'is_simulated' => $gateway->isSimulated(),
                 ]);
+                $subscription->applyContract($plan);
                 $subscription->save();
 
                 $opened = $gateway->openSubscription($subscription, $plan);

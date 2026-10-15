@@ -8,6 +8,7 @@ use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Gateway\PaymentGateway;
 use App\Domain\Billing\Gateway\WebhookEvent;
 use App\Domain\Billing\Models\PaymentTransaction;
+use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Identity\Models\User;
 use App\Domain\Sales\ActivationTokens;
@@ -144,6 +145,7 @@ final class ProvisionPaidAccount
             'provider_subscription_ref' => $intent->provider_subscription_ref ?? $event->subscriptionReference,
         ]);
         $subscription->tenant_id = $tenantId;
+        $subscription->applyContract(Plan::query()->findOrFail($intent->plan_id));
         $subscription->save();
         $subscription->recordCreation(EventSource::Provider, 'Contratação pela página de vendas');
 

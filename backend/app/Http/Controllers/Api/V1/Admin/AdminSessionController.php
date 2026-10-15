@@ -67,7 +67,10 @@ final class AdminSessionController extends Controller
             'name' => $admin->name,
             'email' => $admin->email,
             'role' => $admin->role->value,
+            'role_label' => $admin->role->label(),
             'can_manage_accounts' => $admin->role->canManageAccounts(),
+            // O painel mostra ou esconde ações; a autorização é sempre conferida no servidor.
+            'permissions' => array_map(fn ($permission) => $permission->value, $admin->role->permissions()),
         ];
     }
 }

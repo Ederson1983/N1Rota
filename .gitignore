@@ -11,6 +11,7 @@ frontend/dist/
 frontend/coverage/
 frontend/playwright-report/
 frontend/test-results/
+/test-results/
 backend/vendor/
 
 # Evidências geradas localmente (capturas de tela de verificação)
