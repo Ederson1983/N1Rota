@@ -1,100 +1,203 @@
-# Implantação Nissitech (VPS Linux única)
+# Implantação Nissitech (VPS Hostinger)
 
-Nada aqui foi executado em servidor. Domínio `nissitec.com.br` registrado (sem H, grafia intencional; a marca segue
-NISSITECH); VPS e SMTP ainda não foram contratados e o DNS não foi alterado.
+## Situação atual (15/10/2026)
+
+| Item | Situação |
+| --- | --- |
+| VPS Hostinger KVM 2 (Ubuntu 24.04.5, 2 vCPU, ~8 GB, ~96 GB, IPv4 187.127.19.38) | contratada e configurada inicialmente |
+| Docker Engine 29.9.1 + Compose 5.6.0, Git | instalados |
+| UFW | ativo: 22, 80 e 443/TCP |
+| Rede Docker `nissitech_edge` | criada (a `nissitech_proxy` também existe, mas **não é usada**) |
+| Repositório N1Rota | clonado em `/opt/nissitech/n1rota` (fora do padrão `/srv`, ver §2) |
+| Caddy, PostgreSQL, stack N1Rota, site | **não iniciados** |
+| DNS de `nissitec.com.br` | **ainda não aponta para a VPS** |
+| Aplicação publicada | **não** |
+| Operação | como `root` (usuário dedicado adiado por decisão da empresa, ver §8) |
+
+Nada desta pasta foi executado na VPS. A stack foi construída e implantada com
+`deploy-n1rota.sh` em Docker local (Windows) para validação — ver "Validação local".
 
 ```
-Internet ─► Caddy (deploy/vps, 80/443, TLS automático)
-              ├─ nissitec.com.br ........ site estático (Nissitech-Site, /srv/nissitech-site/current)
+Internet ─► Caddy (/srv/edge, 80/443, TLS automático)
+              ├─ nissitec.com.br ........ site estático (/srv/nissitech-site/current)
               ├─ www.nissitec.com.br .... 301 → nissitec.com.br
-              └─ n1rota.nissitec.com.br ─► stack n1rota (rede nissitech_edge)
-                   web (nginx: SPA + /api, /sanctum, /up) ─► app (PHP-FPM)
-                   worker (queue:work) · scheduler (schedule:work)
-                   postgres (rede interna, sem porta publicada)
+              ├─ n1rota.nissitec.com.br ─► stack n1rota (rede nissitech_edge)
+              │    web (nginx sem root: SPA + /api, /sanctum, /up) ─► app (PHP-FPM, www-data)
+              │    worker (queue:work) · scheduler (schedule:work)
+              │    postgres (rede interna, sem porta publicada, volume n1rota_pgdata_prod)
+              └─ n1rota-homologacao.nissitec.com.br (opcional, com senha) ─► stack n1rota-homolog
 ```
 
-Cada produto tem stack, banco, segredos, logs (`label product=...`) e rotina de deploy próprios.
-O pool PHP de `scripts/api-pool.mjs` é só para desenvolvimento.
+## 1. Convenção de caminhos (única)
 
-## 1. Domínio e DNS (Registro.br)
+Todos os scripts, o `compose.yml` da borda e o `crontab.example` usam `/srv`:
 
-1. Domínio `nissitec.com.br` já registrado no Registro.br (canônico do site: sem `www`).
-2. Registros no DNS, apontando para o IP da VPS:
-   `A @`, `A www`, `A n1rota` (e `AAAA` se houver IPv6).
-3. Novos produtos: um `A <subdomínio>` e um bloco no `deploy/vps/Caddyfile`.
+| Caminho | Conteúdo |
+| --- | --- |
+| `/srv/edge/` | `compose.yml`, `Caddyfile` e `.env` (ACME_EMAIL) da borda |
+| `/srv/n1rota/repo/` | clone do N1Rota (tag implantada) |
+| `/srv/n1rota/.env.compose`, `.env.production` | segredos da produção (chmod 600) |
+| `/srv/n1rota-homolog/` | mesma estrutura para homologação (opcional) |
+| `/srv/nissitech-site/repo/`, `releases/`, `current` | site: clone, versões e link da ativa |
+| `/var/backups/n1rota/` | dumps do banco (700/600) |
+| `/var/log/nissitech/` | logs dos scripts agendados |
 
-## 2. Primeira configuração da VPS
+Os diretórios criados antes em `/opt/nissitech/*` **não são usados** pelos scripts.
+Não apague nada em `/opt`; depois de validar `/srv`, decida se arquiva.
+
+## 2. Preparação na VPS (uma vez)
 
 ```bash
-# Docker Engine + plugin compose; usuário de operação no grupo docker; firewall liberando 22, 80 e 443.
-docker network create nissitech_edge
-sudo mkdir -p /srv/edge /srv/n1rota /srv/nissitech-site/releases /var/backups/n1rota /var/log/nissitech
+# 2.1 Diretórios
+mkdir -p /srv/edge /srv/n1rota /srv/nissitech-site/releases /var/backups/n1rota /var/log/nissitech
+chmod 700 /var/backups/n1rota
 
-git clone <repo N1Rota> /srv/n1rota/repo
+# 2.2 Repositórios em /srv (o clone em /opt/nissitech/n1rota fica intacto)
+git clone https://github.com/Ederson1983/N1Rota.git /srv/n1rota/repo
+git clone https://github.com/Ederson1983/Nissitech-Site.git /srv/nissitech-site/repo
+#   repositórios privados: use uma deploy key somente leitura (ssh) ou um token
+#   com permissão só de leitura; não grave tokens em scripts.
+
+# 2.3 Borda
 cp /srv/n1rota/repo/deploy/vps/{compose.yml,Caddyfile} /srv/edge/
-cp /srv/n1rota/repo/deploy/n1rota/.env.compose.example /srv/n1rota/.env.compose    # preencher
-cp /srv/n1rota/repo/backend/.env.production.example /srv/n1rota/.env.production    # preencher
-chmod 600 /srv/n1rota/.env.*
-# APP_KEY: docker run --rm n1rota-app php artisan key:generate --show (após o primeiro build)
+echo "ACME_EMAIL=<e-mail para avisos do Let's Encrypt>" > /srv/edge/.env && chmod 600 /srv/edge/.env
 
-cd /srv/edge && ACME_EMAIL=<e-mail> docker compose up -d
-/srv/n1rota/repo/deploy/scripts/deploy-n1rota.sh <tag>
-/srv/n1rota/repo/deploy/scripts/deploy-site.sh <tag-do-site>   # repo do site em /srv/nissitech-site/repo
-crontab /srv/n1rota/repo/deploy/scripts/crontab.example         # ajuste caminhos e variáveis
+# 2.4 Segredos da stack
+cp /srv/n1rota/repo/deploy/n1rota/.env.compose.example /srv/n1rota/.env.compose
+cp /srv/n1rota/repo/backend/.env.production.example /srv/n1rota/.env.production
+chmod 600 /srv/n1rota/.env.*
+#   Gere senhas longas e aleatórias (ex.: openssl rand -base64 32) para:
+#   N1ROTA_PG_SUPERUSER_PASSWORD, N1ROTA_DB_OWNER_PASSWORD (= DB_MIGRATION_PASSWORD), DB_PASSWORD.
+#   APP_KEY: echo "base64:$(openssl rand -base64 32)"
+#   MAIL_*: provedor SMTP transacional (ver §6). Sem ele, cadastro e recuperação de senha não funcionam.
+
+# 2.5 Agendamentos e rotação dos logs dos scripts
+crontab /srv/n1rota/repo/deploy/scripts/crontab.example      # revise BACKUP_REMOTE/ALERT_WEBHOOK_URL
+cp /srv/n1rota/repo/deploy/scripts/logrotate.example /etc/logrotate.d/nissitech
 ```
 
-Na primeira subida, `postgres/init/01-owner-role.sh` cria `n1rota_owner`
-(NOSUPERUSER, BYPASSRLS, CREATEROLE). As migrations criam a role de runtime, e
-`n1rota:db:provision-runtime-role` define login e senha dela.
+`.env.production` é lido por todos os contêineres PHP; `.env.compose` só pelo Compose.
+Nenhum dos dois vai para o Git (`.gitignore` e `.dockerignore` os excluem).
 
-## 3. Deploy do N1Rota
+## 3. Implantação (ordem recomendada)
 
-`deploy-n1rota.sh <tag>` executa, nesta ordem:
+```bash
+# 3.1 N1Rota — build, backup, migrations, role de runtime, verificações, troca, /up
+/srv/n1rota/repo/deploy/scripts/deploy-n1rota.sh <tag>
+docker compose --project-directory /srv/n1rota -f /srv/n1rota/repo/deploy/n1rota/compose.yml \
+  --env-file /srv/n1rota/.env.compose ps                         # todos healthy/running
 
-1. backup;
-2. build das imagens;
-3. migrations com a identidade de migrations;
-4. provisionamento da role de runtime;
-5. `verify-rls` e `env:check`;
-6. `up` e `optimize`;
-7. health check em `/up`.
+# 3.2 Conta do painel (interativo; senha digitada sem eco, nunca em arquivo)
+docker compose --project-directory /srv/n1rota -f /srv/n1rota/repo/deploy/n1rota/compose.yml \
+  --env-file /srv/n1rota/.env.compose exec app \
+  php artisan n1rota:admin:provision --email=nissilab.tech@gmail.com --production
 
-Qualquer falha interrompe o script, e a versão anterior continua no ar.
+# 3.3 Site (build de produção num contêiner descartável + troca atômica do link)
+/srv/n1rota/repo/deploy/scripts/deploy-site.sh <tag-do-site>
 
-## 4. Backups e restauração
+# 3.4 Borda (só depois do DNS — sem ele o Let's Encrypt falha e repete tentativas)
+cd /srv/edge && docker compose up -d && docker compose logs -f caddy   # aguarde "certificate obtained"
+```
 
-- `backup-postgres.sh` faz o dump diário (`pg_dump -Fc`) com SHA-256 e retenção local de `BACKUP_KEEP_DAYS` (padrão 14 dias).
-- Se `BACKUP_REMOTE` estiver definido, ele também copia para um destino externo via `rclone` (qualquer armazenamento compatível).
-- `restore-check.sh` restaura o dump mais recente em um banco temporário, confere as tabelas essenciais e o apaga. Ele roda toda semana; falha nele significa que o backup não é confiável.
-- Para restaurar de fato:
-  1. pare `app`, `worker` e `scheduler`;
-  2. execute `pg_restore -U postgres -d n1rota --clean --if-exists /backups/<arquivo>`;
-  3. rode `n1rota:db:provision-runtime-role` e `n1rota:db:verify-rls`;
-  4. suba a stack.
+`deploy-n1rota.sh` para em qualquer falha. Até a troca dos contêineres, a versão
+anterior continua atendendo, **mas as migrations já foram aplicadas**: o script não
+desfaz migrations. Por isso cada deploy faz um backup antes delas.
 
-## 5. Monitoramento e limites
+## 4. Verificação depois de publicar
 
-- **Health checks**: `/up` (nginx → PHP-FPM) e `pg_isready`. O Caddy só encaminha para upstream saudável.
-- **`healthcheck.sh`** (cron a cada 5 minutos): verifica os endpoints públicos e o uso de disco. Se `ALERT_WEBHOOK_URL` estiver definido, envia alertas.
-- **Recursos**: `mem_limit` e `cpus` estão definidos por serviço no `compose.yml`. O pool do PHP-FPM fica em `php/www.conf`.
-- **Logs**: driver `json-file` com rotação (10 MB × 5). Use `docker compose logs -f app`.
-- **Reinício controlado**:
-  - os serviços usam `restart: unless-stopped`;
-  - `docker compose restart worker` aplica mudanças em jobs;
-  - o `deploy-n1rota.sh` reinicia somente o que mudou.
+```bash
+curl -sI https://nissitec.com.br/ | head -1                 # 200
+curl -sI https://www.nissitec.com.br/ | grep -i location    # → https://nissitec.com.br/
+curl -s  https://n1rota.nissitec.com.br/up                  # 200
+curl -sI https://n1rota.nissitec.com.br/ | grep -i x-robots # noindex, nofollow
+ss -tlnp | grep -E ':(5432|8080|9000)\b'                    # nada publicado além de 80/443 (e 22)
+docker compose --project-directory /srv/n1rota -f /srv/n1rota/repo/deploy/n1rota/compose.yml \
+  --env-file /srv/n1rota/.env.compose run --rm app php artisan n1rota:env:check
+/srv/n1rota/repo/deploy/scripts/backup-postgres.sh && /srv/n1rota/repo/deploy/scripts/restore-check.sh
+```
 
-## 6. E-mail transacional
+## 5. Backups e recuperação
 
-- Escolher um provedor de SMTP. Nenhum é obrigatório nem pré-contratado. Preencher `MAIL_*` no `.env.production`.
-- DNS do remetente (`n1rota.nissitec.com.br` ou `nissitec.com.br`):
-  - **SPF**: TXT `v=spf1 include:<provedor> -all`;
-  - **DKIM**: chaves fornecidas pelo provedor;
-  - **DMARC**: TXT `_dmarc` com `v=DMARC1; p=quarantine; rua=mailto:<caixa>`.
-- O Mailpit existe só no ambiente local (`infra/docker-compose.yml`).
+| Camada | O que existe | Situação |
+| --- | --- | --- |
+| Backup local | `backup-postgres.sh`: `pg_dump -Fc` diário, gravado pelo host (600), validado com `pg_restore --list`, SHA-256, retenção 14 dias mantendo sempre os 7 mais recentes | pronto |
+| Backup externo | o mesmo script copia via `rclone` se `BACKUP_REMOTE` estiver definido | **pendente: contratar armazenamento e configurar o rclone** |
+| Teste de restauração | `restore-check.sh` (semanal): checksum, restauração num banco temporário, tabelas essenciais e nº de migrations | pronto |
+| Recuperação completa | procedimento abaixo | manual; ensaiar antes de vender |
 
-## 7. Indexação
+Sem cópia externa, perder a VPS significa perder os dados. O volume `pgdata` sobrevive
+a `docker compose down` e a atualizações de imagem; só `down -v` ou `docker volume rm` o apagam.
 
-- O site institucional é indexável só no build de produção (`npm run build:production`).
-- O N1Rota responde `noindex` (cabeçalho, meta e `robots.txt`). A apresentação pública do produto fica em
+**Recuperação (versão nova com defeito):**
+
+```bash
+C=(docker compose --project-directory /srv/n1rota -f /srv/n1rota/repo/deploy/n1rota/compose.yml --env-file /srv/n1rota/.env.compose)
+"${C[@]}" stop app worker scheduler web
+"${C[@]}" exec -T postgres pg_restore -U postgres -d n1rota --clean --if-exists < /var/backups/n1rota/<dump do deploy>
+/srv/n1rota/repo/deploy/scripts/deploy-n1rota.sh <versão anterior>
+#   o deploy roda as migrations da versão anterior (já aplicadas → nada muda),
+#   recria a role de runtime e verifica o RLS.
+```
+
+Dados gravados entre o backup e a recuperação são perdidos; avalie antes.
+
+## 6. E-mail e cobrança
+
+- **E-mail transacional**: escolher um provedor SMTP e preencher `MAIL_*`. DNS do remetente:
+  SPF (`v=spf1 include:<provedor> -all`), DKIM (chaves do provedor) e DMARC
+  (`_dmarc`: `v=DMARC1; p=quarantine; rua=mailto:<caixa>`). `nissilab.tech@gmail.com` é só
+  o contato exibido aos clientes (`N1ROTA_SUPPORT_EMAIL`); não usar o Gmail como SMTP de produção.
+- **Cobrança**: nenhum provedor real integrado. Em produção `N1ROTA_BILLING_GATEWAY` fica vazio:
+  a contratação aparece como indisponível, o provedor simulado é recusado pelo próprio código, o
+  painel não publica plano pago e `n1rota:env:check` falha se `N1ROTA_BILLING_ENFORCE=true` sem
+  provedor. Preços oficiais ainda não foram definidos.
+- **Termos**: os textos são publicados no painel (Contratos e termos). Enquanto Termos de Uso e
+  Política de Privacidade não estiverem publicados, o aceite na contratação não fica vinculado a
+  uma versão — `n1rota:env:check` lista isso como pendência.
+
+## 7. Homologação (opcional, separada da produção)
+
+Mesma stack em `/srv/n1rota-homolog`, com `N1ROTA_STACK=n1rota-homolog`,
+`N1ROTA_PG_VOLUME=n1rota_pgdata_homolog`, `N1ROTA_BACKUP_DIR=/var/backups/n1rota-homolog`
+e `.env.production` próprio (`APP_URL=https://n1rota-homologacao.nissitec.com.br`).
+
+```bash
+N1ROTA_BASE=/srv/n1rota-homolog /srv/n1rota-homolog/repo/deploy/scripts/deploy-n1rota.sh <tag>
+```
+
+No `Caddyfile`, descomente o bloco de homologação (sempre com senha e `noindex`) depois do
+registro DNS e de definir `HOMOLOG_USER` e `HOMOLOG_PASSWORD_HASH` (`caddy hash-password`)
+em `/srv/edge/.env`. O provedor simulado só funciona com `APP_ENV=local/testing` e não deve
+ser usado em servidor exposto. Site de homologação: `npm run build:staging` (sempre `noindex`).
+
+## 8. Segurança e riscos aceitos
+
+- **Operação como root** (decisão da empresa): qualquer erro de comando atinge o sistema inteiro.
+  Controles compensatórios antes de expor:
+  1. SSH só por chave: `PasswordAuthentication no` e `PermitRootLogin prohibit-password`;
+  2. `fail2ban` no SSH;
+  3. `unattended-upgrades` ativo;
+  4. senha forte no painel da Hostinger, com 2FA;
+  5. snapshots da VPS antes de cada mudança grande.
+- **Docker × UFW**: portas publicadas pelo Docker não passam pelas regras do UFW. Por isso só o
+  Caddy publica portas (80, 443/TCP e 443/UDP para HTTP/3); PostgreSQL, PHP-FPM e nginx ficam em
+  redes internas. Nunca adicione `ports:` a esses serviços.
+- **Contêineres**: PHP como `www-data`, nginx sem root, `no-new-privileges`, `cap_drop: ALL` nos
+  serviços PHP e no nginx, limites de memória/CPU (≈2 GB somados, folga para a KVM 2) e logs
+  `json-file` com rotação (10 MB × 5).
+- **Banco**: runtime `n1rota_app` sem BYPASSRLS; migrations com `n1rota_owner` (sem superusuário);
+  `postgres` só para manutenção e backup.
+
+## 9. Validação local (Windows, Docker Desktop)
+
+`deploy-n1rota.sh` foi executado contra um diretório que imita `/srv/n1rota` (stack
+`n1rota-validacao`, volume próprio): build das imagens, banco, backup, migrations com a
+identidade sem superusuário, role de runtime, `verify-rls`, `env:check`, troca e `/up`. O Caddyfile
+foi validado com `caddy validate` (2.8.4) e os scripts com `shellcheck`. Não validado localmente:
+emissão de certificado TLS, DNS e o comportamento real do UFW na VPS.
+
+## 10. Indexação
+
+- Site: indexável só no build de produção (`npm run build:production`).
+- N1Rota: sempre `noindex` (cabeçalho, meta e `robots.txt`); a apresentação pública fica em
   `nissitec.com.br/produtos/n1rota/`.
-- Homologação deve usar `npm run build:staging` e subdomínios próprios, que ficam fora do índice.

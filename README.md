@@ -2,10 +2,11 @@
 
 Micro SaaS financeiro para motoristas de aplicativo — Nissitech. Evolução web do Rota Livre desktop.
 
-> Estado: **Sprint 05** — 13 módulos, RLS ([ADR-0007](docs/adr/0007-row-level-security.md)), contas e
-> billing com provedor simulado ([ADR-0008](docs/adr/0008-billing.md)), painel Nissitech e direitos do
-> titular ([ADR-0009](docs/adr/0009-painel-administrativo-e-lgpd.md)), implantação em VPS preparada
-> ([deploy/](deploy/README.md)). Sem gateway real e sem deploy público.
+> Estado: **Sprint 06.1** — 13 módulos, RLS ([ADR-0007](docs/adr/0007-row-level-security.md)), billing com
+> provedor simulado ([ADR-0008](docs/adr/0008-billing.md)), painel Nissitech com gestão comercial e termos
+> ([ADR-0009](docs/adr/0009-painel-administrativo-e-lgpd.md)), funil de vendas. VPS Hostinger contratada e
+> preparada (Docker, rede `nissitech_edge`); **ainda sem implantação nem DNS** — ver [deploy/](deploy/README.md).
+> Sem gateway de pagamento real.
 
 ## Estrutura
 
