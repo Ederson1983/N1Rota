@@ -144,6 +144,19 @@ function PlanCard({
           <dt>Criado em</dt>
           <dd>{formatDate(plan.created_at)}</dd>
         </div>
+        <div>
+          <dt>Histórico de preços</dt>
+          <dd>
+            {(plan.price_history ?? []).length === 0
+              ? '—'
+              : (plan.price_history ?? []).map((entry) => (
+                  <span key={entry.valid_from} className={styles.historyLine}>
+                    {formatCurrency(entry.price_amount)} desde {formatDate(entry.valid_from)}
+                    {entry.valid_to ? ` até ${formatDate(entry.valid_to)}` : ' (vigente)'}
+                  </span>
+                ))}
+          </dd>
+        </div>
       </dl>
 
       {error && <Alert tone="danger">{error.message}</Alert>}

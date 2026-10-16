@@ -10,6 +10,7 @@ use App\Domain\Billing\Gateway\GatewayRegistry;
 use App\Domain\Billing\Models\Plan;
 use App\Http\Controllers\Api\V1\Admin\Concerns\AdminRequests;
 use App\Http\Controllers\Controller;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,6 +37,9 @@ final class AdminPlanController extends Controller
                     count(*) filter (where status not in ('canceled', 'expired')) as open
                from admin.billing_subscriptions() group by plan_id",
         ))->keyBy('plan_id');
+        $history = collect(DB::select(
+            'select plan_id, price_amount, currency, billing_interval, valid_from, valid_to from billing.plan_prices order by valid_from',
+        ))->groupBy('plan_id');
 
         return response()->json(['data' => Plan::query()->orderByRaw("case status when 'active' then 0 when 'draft' then 1 else 2 end")->orderBy('code')->get()
             ->map(fn (Plan $plan): array => [
@@ -45,6 +49,14 @@ final class AdminPlanController extends Controller
                     'open' => (int) ($counts[$plan->id]->open ?? 0),
                     'paying' => (int) ($counts[$plan->id]->paying ?? 0),
                 ],
+                // Cada valor do plano com início e fim de vigência (assinaturas guardam o preço contratado).
+                'price_history' => $history->get($plan->id, collect())->map(fn (object $row): array => [
+                    'price_amount' => $row->price_amount,
+                    'currency' => $row->currency,
+                    'billing_interval' => $row->billing_interval,
+                    'valid_from' => CarbonImmutable::parse($row->valid_from)->toIso8601String(),
+                    'valid_to' => $row->valid_to === null ? null : CarbonImmutable::parse($row->valid_to)->toIso8601String(),
+                ])->values()->all(),
             ])->all(),
             'meta' => ['test_plans_allowed' => $this->testPlansAllowed()],
         ]);

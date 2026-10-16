@@ -155,6 +155,8 @@ export interface FinanceReport {
     note: string | null
     received_at: string
   }[]
+  /** Divergências entre assinaturas, cobranças e eventos (a rotina só aponta). */
+  reconciliation: { code: string; label: string; subscription_id: string | null; detail: string }[]
 }
 
 export interface AdminPlan {
@@ -169,6 +171,13 @@ export interface AdminPlan {
   is_test: boolean
   created_at: string | null
   subscriptions?: { total: number; open: number; paying: number }
+  price_history?: {
+    price_amount: string
+    currency: string
+    billing_interval: string
+    valid_from: string
+    valid_to: string | null
+  }[]
 }
 
 export interface AdminNote {
@@ -198,6 +207,17 @@ export interface LegalDocumentSummary {
   body?: string
 }
 
+/** Categoria de retenção: prazo configurado no ambiente e proposta ainda não decidida. */
+export interface RetentionCategory {
+  key: string
+  label: string
+  data: string
+  configured_days: number | null
+  proposal: string
+  basis: string
+  automatic: boolean
+}
+
 export interface AdminSettings {
   environment: string
   me: { name: string; role: string; role_label: string; permissions: string[] }
@@ -213,7 +233,11 @@ export interface AdminSettings {
     google_tag: boolean
     google_server_upload: boolean
   }
-  privacy: { erase_after_days: number | null }
+  privacy: {
+    erase_after_days: number | null
+    auto_erase: boolean
+    retention: RetentionCategory[]
+  }
   team: {
     name: string
     email: string

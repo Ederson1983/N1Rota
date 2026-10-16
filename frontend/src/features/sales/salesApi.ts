@@ -18,6 +18,8 @@ export interface Offer {
   simulated: boolean
   /** Versões publicadas que o comprador aceita ao continuar. */
   legal_documents?: { type: string; title: string; version: number }[]
+  /** Contratação real exige Termos, Privacidade e Contrato publicados. */
+  legal_ready?: boolean
 }
 
 export type IntentStatus =

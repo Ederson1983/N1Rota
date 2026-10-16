@@ -156,9 +156,33 @@ final class PrivacyTest extends TestCase
         $this->assertSame('dados@example.com', $this->driver->fresh()->email);
     }
 
+    public function test_irreversible_erase_requires_explicit_authorization_and_simulation_erases_nothing(): void
+    {
+        config(['n1rota.privacy.erase_after_days' => 0, 'n1rota.privacy.auto_erase' => false]);
+        $this->confirmDeletion();
+
+        $this->artisan('n1rota:privacy:process-deletions')
+            ->expectsOutputToContain('Apagamento automático não autorizado')
+            ->assertSuccessful();
+
+        config(['n1rota.privacy.auto_erase' => true]);
+        $this->artisan('n1rota:privacy:process-deletions', ['--simular' => true])
+            ->expectsOutputToContain('Simulação: 1 exclusão(ões) vencida(s)')
+            ->assertSuccessful();
+
+        $this->assertSame(1, $this->asTenantOf($this->driver, fn () => DB::table('finance.earnings')->count()));
+        $this->assertSame('dados@example.com', $this->driver->fresh()->email);
+
+        config(['n1rota.privacy.auto_erase' => false]);
+        $this->artisan('n1rota:privacy:process-deletions', ['--confirmar' => true])
+            ->expectsOutputToContain('1 exclusão(ões) processada(s)')
+            ->assertSuccessful();
+        $this->assertSame(0, $this->tenantRows($this->driver, 'finance.earnings'));
+    }
+
     public function test_with_retention_policy_data_is_erased_identity_anonymized_and_billing_kept(): void
     {
-        config(['n1rota.privacy.erase_after_days' => 0]);
+        config(['n1rota.privacy.erase_after_days' => 0, 'n1rota.privacy.auto_erase' => true]);
         $this->confirmDeletion();
 
         $this->artisan('n1rota:privacy:process-deletions')->expectsOutputToContain('1 exclusão(ões) processada(s)')->assertSuccessful();

@@ -176,6 +176,33 @@ export function AdminFinancePage() {
               )}
             </section>
 
+            <Card title="Conciliação" titleId="finance-reconciliation-title">
+              {report.reconciliation.length === 0 ? (
+                <p className={styles.muted}>
+                  Nenhuma divergência entre assinaturas, cobranças e eventos.
+                </p>
+              ) : (
+                <ol className={styles.timeline}>
+                  {report.reconciliation.map((item, index) => (
+                    <li key={`${item.code}-${item.subscription_id ?? index}-${index}`}>
+                      <span>
+                        <span className={`${styles.pill} ${styles.pillBad}`}>{item.label}</span>
+                      </span>
+                      <span>{item.detail}</span>
+                      {item.subscription_id && (
+                        <Link to={`/admin/assinaturas/${item.subscription_id}`}>
+                          Abrir assinatura
+                        </Link>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              )}
+              <p className={styles.muted}>
+                A conciliação aponta divergências; correções passam pelo provedor e pela assinatura.
+              </p>
+            </Card>
+
             <Card title="Eventos do provedor com atenção" titleId="finance-webhooks-title">
               {report.webhook_issues.length === 0 ? (
                 <p className={styles.muted}>

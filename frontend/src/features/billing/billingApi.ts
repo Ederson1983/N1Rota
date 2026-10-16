@@ -9,12 +9,13 @@ export async function fetchBilling(signal?: AbortSignal): Promise<BillingOvervie
 /** checkout_url: página de pagamento do provedor, quando ele usa uma (nula no simulado). */
 export async function subscribe(
   planCode: string,
+  acceptTerms: boolean,
 ): Promise<BillingSubscription & { checkout_url: string | null }> {
   const response = await apiRequest<{
     data: BillingSubscription & { checkout_url: string | null }
   }>('/billing/subscription', {
     method: 'POST',
-    body: { plan_code: planCode },
+    body: { plan_code: planCode, accept_terms: acceptTerms },
   })
   return response.data
 }
@@ -33,6 +34,18 @@ export async function revokeCancellation(): Promise<BillingSubscription> {
   const response = await apiRequest<{ data: BillingSubscription }>(
     '/billing/subscription/cancellation',
     { method: 'DELETE' },
+  )
+  return response.data
+}
+
+/** Direito de arrependimento: encerra agora e pede o estorno ao provedor. */
+export async function withdrawSubscription(): Promise<BillingSubscription> {
+  const response = await apiRequest<{ data: BillingSubscription }>(
+    '/billing/subscription/withdrawal',
+    {
+      method: 'POST',
+      body: { confirm: true },
+    },
   )
   return response.data
 }

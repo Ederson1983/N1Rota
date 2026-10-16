@@ -59,6 +59,9 @@ return [
         'erase_after_days' => env('N1ROTA_DELETION_ERASE_AFTER_DAYS') === null || env('N1ROTA_DELETION_ERASE_AFTER_DAYS') === ''
             ? null
             : (int) env('N1ROTA_DELETION_ERASE_AFTER_DAYS'),
+        // Apagamento irreversível automático (agendador) só com autorização explícita,
+        // mesmo com o prazo definido; sem ela, apenas manualmente com --confirmar.
+        'auto_erase' => filter_var(env('N1ROTA_PRIVACY_AUTO_ERASE', false), FILTER_VALIDATE_BOOL),
         // Registros de cobrança podem ter retenção fiscal: preservados até decisão jurídica.
         'retain_billing_records' => true,
         'exports_per_hour' => (int) env('N1ROTA_EXPORTS_PER_HOUR', 5),

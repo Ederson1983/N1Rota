@@ -7,6 +7,7 @@ import { LoadingState } from '../../components/ui/StatusViews'
 import { ApiError } from '../../lib/api/ApiError'
 import { attributionFromUrl, campaignQuery } from '../../lib/tracking/attribution'
 import { consentForServer } from '../../lib/tracking/consent'
+import { SUPPORT_WHATSAPP_URL, supportMailto } from '../../lib/support'
 import { track } from '../../lib/tracking/tracker'
 import { useSession } from '../session/SessionContext'
 import { FunnelLayout } from './FunnelLayout'
@@ -98,15 +99,33 @@ export function ContractPage() {
     )
   }
 
-  if (offer === null || offer.plan === null || !offer.checkout_available) {
+  if (
+    offer === null ||
+    offer.plan === null ||
+    !offer.checkout_available ||
+    offer.legal_ready === false
+  ) {
     return (
       <FunnelLayout step={1}>
         <div className={styles.card}>
           <h1 className={styles.title}>Contratação indisponível no momento</h1>
           <Alert tone="info">
             {offerError?.message ??
-              'Os planos do N1Rota ainda não estão abertos para contratação. Fale com a Nissitech para saber quando abrirão.'}
+              'A contratação online está temporariamente indisponível. Fale com a equipe Nissitech para assinar o N1Rota.'}
           </Alert>
+          <div className={styles.interest}>
+            <a
+              className={styles.interestLink}
+              href={`${SUPPORT_WHATSAPP_URL}?text=${encodeURIComponent('Olá! Quero assinar o N1Rota.')}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Falar pelo WhatsApp
+            </a>
+            <a className={styles.interestLink} href={supportMailto('Quero assinar o N1Rota')}>
+              Enviar e-mail
+            </a>
+          </div>
         </div>
       </FunnelLayout>
     )

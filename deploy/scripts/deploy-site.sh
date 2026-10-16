@@ -17,8 +17,7 @@ git -C "$BASE/repo" checkout --quiet "$VERSION"
 
 # Build de produção (indexável, URLs públicas) dentro de um contêiner descartável;
 # check-dist confirma que o resultado é indexável e sem endereços locais.
-# PUBLIC_N1ROTA_SALES_OPEN=true só depois do pagamento real e dos termos publicados no N1Rota.
-docker run --rm -e PUBLIC_N1ROTA_SALES_OPEN="${PUBLIC_N1ROTA_SALES_OPEN:-false}" -v "$BASE/repo:/site" -w /site node:24-alpine \
+docker run --rm -v "$BASE/repo:/site" -w /site node:24-alpine \
   sh -c "npm ci --no-audit --no-fund && npm run build:production && EXPECT_INDEXABLE=true npm run test:site"
 
 rm -rf "$RELEASE.tmp"

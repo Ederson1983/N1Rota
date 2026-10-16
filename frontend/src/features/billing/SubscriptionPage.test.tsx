@@ -93,12 +93,16 @@ describe('SubscriptionPage', () => {
           currency: 'BRL',
           billing_interval: 'month',
           contracted_at: '2026-10-12T09:00:00+00:00',
+          billing_anchor_day: 12,
+          document: { title: 'Contrato de Assinatura', version: 1, body_hash: 'abc' },
         },
         cancellation: { requested_at: null, effective_at: null, source: null },
         next_charge_at: '2026-11-12T10:00:00+00:00',
         actions: {
           can_cancel: true,
           can_revoke_cancellation: false,
+          can_withdraw: true,
+          withdrawal_until: '2026-10-19T10:00:00+00:00',
           can_change_plan: false,
           can_update_payment_method: false,
         },
@@ -137,8 +141,14 @@ describe('SubscriptionPage', () => {
     expect(screen.getByText('12/10/2026 a 12/11/2026')).toBeVisible()
 
     const payments = screen.getByRole('region', { name: 'Pagamentos' })
-    expect(within(payments).getByText('Simulada')).toBeVisible()
-    expect(within(payments).getByText(/Aprovado/)).toBeVisible()
+    expect(within(payments).getByText('Simulada — sem cobrança real')).toBeVisible()
+    expect(within(payments).getByText(/Aprovado na simulação/)).toBeVisible()
+    expect(
+      within(screen.getByRole('region', { name: 'Contrato' })).getByText(
+        'Contrato de Assinatura — versão 1',
+      ),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Desistir da contratação' })).toBeVisible()
 
     const contract = screen.getByRole('region', { name: 'Contrato' })
     expect(within(contract).getByText('Mensal')).toBeVisible()

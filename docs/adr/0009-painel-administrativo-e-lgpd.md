@@ -28,6 +28,14 @@ Status: aceita (Sprint 05).
   - apaga os dados financeiros e de veículo do tenant;
   - preserva os registros de cobrança;
   - anonimiza a identidade.
+
+  O apagamento é irreversível; por isso, mesmo com prazo, o agendador só apaga com
+  `N1ROTA_PRIVACY_AUTO_ERASE=true` (decisão explícita da empresa). Sem ela, relata o que venceu; a
+  execução manual exige `--confirmar`, e `--simular` lista sem apagar.
+- **Política de retenção (proposta, não decidida).** `App\Domain\Privacy\RetentionPolicy` cataloga as
+  categorias (conta excluída, cobrança, aceites, registros de acesso/auditoria, atribuição de campanha)
+  com o prazo em vigor e uma proposta para decisão com jurídico e contador; o painel mostra a tabela em
+  Configurações. Nenhuma proposta vale até ser configurada; sem prazo, o dado é preservado.
 - **Core.** A role de runtime não tem `DELETE` em usuários, tenants, vínculos nem administradores.
 
 Pendências jurídicas: prazos de retenção, canal do encarregado (DPO) e revisão dos textos.

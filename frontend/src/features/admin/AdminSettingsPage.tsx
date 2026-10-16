@@ -94,9 +94,50 @@ export function AdminSettingsPage() {
                     ? 'Prazo de retenção não definido (nada é apagado)'
                     : `${data.privacy.erase_after_days} dia(s)`}
                 </Fact>
+                <Fact label="Apagamento automático">
+                  {data.privacy.auto_erase
+                    ? 'Autorizado (N1ROTA_PRIVACY_AUTO_ERASE)'
+                    : 'Não autorizado — a rotina apenas relata'}
+                </Fact>
               </dl>
             </Card>
           </div>
+          <Card title="Política de retenção" titleId="settings-retention-title">
+            <p className={styles.muted}>
+              Propostas para decisão da empresa com o jurídico e o contador. Só vale o prazo
+              configurado no ambiente; sem prazo, nada é apagado.
+            </p>
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">Categoria</th>
+                    <th scope="col">Prazo em vigor</th>
+                    <th scope="col">Proposta (não decidida)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.privacy.retention.map((category) => (
+                    <tr key={category.key}>
+                      <td>
+                        {category.label}
+                        <small>{category.data}</small>
+                      </td>
+                      <td>
+                        {category.configured_days === null
+                          ? 'Não definido — preservado'
+                          : `${category.configured_days} dia(s)${category.automatic ? '' : ' (sem apagamento automático)'}`}
+                      </td>
+                      <td>
+                        {category.proposal}
+                        <small>{category.basis}</small>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
           <Card title="Equipe do painel" titleId="settings-team-title">
             <p className={styles.muted}>
               Você: {data.me.name} · {data.me.role_label}. Permissões:{' '}

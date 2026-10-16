@@ -33,5 +33,8 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- Valores locais da .env que não podem vazar para os testes. -->
+        <env name="N1ROTA_SALES_DEFAULT_PLAN" value="" force="true"/>
+        <env name="N1ROTA_DEV_MAILBOX_URL" value="" force="true"/>
     </php>
 </phpunit>

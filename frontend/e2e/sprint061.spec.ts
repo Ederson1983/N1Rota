@@ -162,6 +162,8 @@ test('motorista gera o PDF, cancela e desfaz pela central da assinatura e navega
 
   // Contratação simulada pela tela de assinatura, aprovada pelo provedor simulado.
   await page.goto('/assinatura')
+  // Aceite explícito dos termos e do contrato antes de assinar.
+  await page.getByLabel(/Li e aceito os/).check()
   await page.getByRole('button', { name: 'Assinar (simulação)' }).first().click()
   artisan('n1rota:billing:simulate', email, 'payment_succeeded')
   await page.reload()

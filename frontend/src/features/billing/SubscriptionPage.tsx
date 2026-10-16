@@ -18,7 +18,13 @@ import { formatCurrency } from '../../lib/format'
 import { SUPPORT_EMAIL, SUPPORT_WHATSAPP_URL, supportMailto } from '../../lib/support'
 import { useApiResource } from '../../lib/hooks/useApiResource'
 import { useAuthenticatedSession } from '../session/SessionContext'
-import { cancelSubscription, fetchBilling, revokeCancellation, subscribe } from './billingApi'
+import {
+  cancelSubscription,
+  fetchBilling,
+  revokeCancellation,
+  subscribe,
+  withdrawSubscription,
+} from './billingApi'
 import styles from './SubscriptionPage.module.css'
 
 const STATUS_LABELS: Record<SubscriptionStatus, string> = {
@@ -53,6 +59,14 @@ const MILESTONE_LABELS: Record<
 > = {
   cancel_requested: 'Cancelamento solicitado',
   cancel_revoked: 'Cancelamento desfeito',
+  withdrawal: 'Desistência (direito de arrependimento)',
+  account_deletion: 'Encerrada pela exclusão da conta',
+}
+
+const KIND_LABELS: Record<NonNullable<BillingTransaction['kind']>, string> = {
+  first_payment: 'Contratação',
+  renewal: 'Renovação',
+  charge: 'Cobrança',
 }
 
 /** Assinatura: plano, situação, vigência e histórico, como informados pelo servidor. */
@@ -147,6 +161,7 @@ function ContractCard({
   const { tenant } = useAuthenticatedSession()
   const { notify } = useToast()
   const [confirming, setConfirming] = useState(false)
+  const [withdrawing, setWithdrawing] = useState(false)
   const [busy, setBusy] = useState(false)
   const { contract, cancellation, actions } = subscription
   const date = (iso: string | null) => (iso ? formatDate(iso, tenant.timezone) : '—')
@@ -158,6 +173,7 @@ function ContractCard({
       await action()
       notify(message)
       setConfirming(false)
+      setWithdrawing(false)
       onChange()
     } catch (error) {
       notify(error instanceof ApiError ? error.message : 'Não foi possível concluir.', 'error')
@@ -189,6 +205,11 @@ function ContractCard({
               ? 'Automática ao fim de cada período'
               : '—'}
         </Fact>
+        <Fact label="Condições aceitas">
+          {contract.document
+            ? `${contract.document.title} — versão ${contract.document.version}`
+            : 'Contratada antes da publicação do Contrato de Assinatura'}
+        </Fact>
       </dl>
 
       {scheduled && (
@@ -215,6 +236,11 @@ function ContractCard({
             }
           >
             Desfazer cancelamento
+          </Button>
+        )}
+        {actions.can_withdraw && (
+          <Button variant="subtle" disabled={busy} onClick={() => setWithdrawing(true)}>
+            Desistir da contratação
           </Button>
         )}
         <a className={styles.link} href={supportMailto('Assinatura N1Rota')}>
@@ -246,6 +272,20 @@ function ContractCard({
         busy={busy}
         onConfirm={() => void run(cancelSubscription, 'Cancelamento registrado.')}
         onCancel={() => setConfirming(false)}
+      />
+      <ConfirmDialog
+        open={withdrawing}
+        title="Desistir da contratação?"
+        description={`Direito de arrependimento (CDC, art. 49), válido até ${date(actions.withdrawal_until)}. A assinatura é encerrada agora e o estorno do pagamento é pedido ao provedor; ele aparece aqui quando o provedor confirmar.`}
+        confirmLabel="Desistir e pedir estorno"
+        busy={busy}
+        onConfirm={() =>
+          void run(
+            withdrawSubscription,
+            'Desistência registrada. O estorno foi pedido ao provedor.',
+          )
+        }
+        onCancel={() => setWithdrawing(false)}
       />
     </Card>
   )
@@ -283,12 +323,17 @@ function SubscriptionDetails({ subscription }: { subscription: BillingSubscripti
               <li key={transaction.id} className={styles.row}>
                 <span>
                   {formatDate(transaction.occurred_at, tenant.timezone)} ·{' '}
-                  {TRANSACTION_LABELS[transaction.status]}
+                  {transaction.kind && `${KIND_LABELS[transaction.kind]} · `}
+                  {transaction.is_simulated && transaction.status === 'succeeded'
+                    ? 'Aprovado na simulação'
+                    : TRANSACTION_LABELS[transaction.status]}
                   {transaction.failure_reason && <small> — {transaction.failure_reason}</small>}
                 </span>
                 <span className={styles.amount}>
                   {formatCurrency(transaction.amount)}
-                  {transaction.is_simulated && <span className={styles.simulated}>Simulada</span>}
+                  {transaction.is_simulated && (
+                    <span className={styles.simulated}>Simulada — sem cobrança real</span>
+                  )}
                 </span>
               </li>
             ))}
@@ -317,6 +362,7 @@ function SubscriptionDetails({ subscription }: { subscription: BillingSubscripti
 function PlanChooser({ data, onSubscribed }: { data: BillingOverview; onSubscribed: () => void }) {
   const { notify } = useToast()
   const [submitting, setSubmitting] = useState<string | null>(null)
+  const [accepted, setAccepted] = useState(false)
 
   if (data.plans.length === 0) {
     return (
@@ -331,7 +377,7 @@ function PlanChooser({ data, onSubscribed }: { data: BillingOverview; onSubscrib
   async function choose(plan: BillingPlan) {
     setSubmitting(plan.code)
     try {
-      const created = await subscribe(plan.code)
+      const created = await subscribe(plan.code, accepted)
       if (created.checkout_url) {
         // Pagamento na página hospedada do provedor; a ativação chega por webhook.
         window.location.assign(created.checkout_url)
@@ -359,7 +405,7 @@ function PlanChooser({ data, onSubscribed }: { data: BillingOverview; onSubscrib
               </p>
             </div>
             <Button
-              disabled={!data.gateway.available}
+              disabled={!data.gateway.available || !accepted}
               loading={submitting === plan.code}
               onClick={() => void choose(plan)}
             >
@@ -368,6 +414,29 @@ function PlanChooser({ data, onSubscribed }: { data: BillingOverview; onSubscrib
           </li>
         ))}
       </ul>
+      <div className={styles.terms}>
+        <input
+          id="billing-accept-terms"
+          type="checkbox"
+          checked={accepted}
+          onChange={(event) => setAccepted(event.target.checked)}
+        />
+        <label htmlFor="billing-accept-terms">
+          Li e aceito os{' '}
+          <a href="/documentos/terms_of_use" target="_blank" rel="noopener">
+            Termos de Uso
+          </a>
+          , a{' '}
+          <a href="/documentos/privacy_policy" target="_blank" rel="noopener">
+            Política de Privacidade
+          </a>{' '}
+          e o{' '}
+          <a href="/documentos/subscription_contract" target="_blank" rel="noopener">
+            Contrato de Assinatura
+          </a>
+          .
+        </label>
+      </div>
       {!data.gateway.available && (
         <p className={styles.note}>A contratação ainda não está disponível.</p>
       )}

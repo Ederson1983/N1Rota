@@ -347,3 +347,8 @@
   font-size: var(--text-md);
   font-weight: 700;
 }
+
+.historyLine {
+  display: block;
+  font-weight: 500;
+}

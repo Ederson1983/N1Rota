@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Domain\Billing\Gateway\GatewayRegistry;
+use App\Domain\Privacy\RetentionPolicy;
 use App\Http\Controllers\Api\V1\Admin\Concerns\AdminRequests;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -52,6 +53,8 @@ final class AdminSettingsController extends Controller
             ],
             'privacy' => [
                 'erase_after_days' => config('n1rota.privacy.erase_after_days'),
+                'auto_erase' => RetentionPolicy::autoEraseAllowed(),
+                'retention' => RetentionPolicy::categories(),
             ],
             'team' => array_map(fn (object $row): array => [
                 'name' => $row->name,

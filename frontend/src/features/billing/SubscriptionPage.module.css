@@ -143,3 +143,23 @@
 .pending a {
   color: var(--amber-text);
 }
+
+.terms {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.terms input {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--amber);
+}
+
+.terms a {
+  color: var(--amber-text);
+}

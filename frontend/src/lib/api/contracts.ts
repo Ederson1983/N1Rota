@@ -554,6 +554,8 @@ export interface BillingPlan {
 
 export interface BillingTransaction {
   id: string
+  /** Contratação, renovação ou outra cobrança. */
+  kind?: 'first_payment' | 'renewal' | 'charge'
   status: 'pending' | 'succeeded' | 'failed' | 'refunded'
   amount: string
   currency: string
@@ -579,6 +581,9 @@ export interface BillingSubscription {
     currency: string
     billing_interval: 'month' | 'year'
     contracted_at: string | null
+    billing_anchor_day: number | null
+    /** Versão do Contrato de Assinatura aceita na contratação. */
+    document: { title: string; version: number; body_hash: string } | null
   }
   cancellation: {
     requested_at: string | null
@@ -589,6 +594,9 @@ export interface BillingSubscription {
   actions: {
     can_cancel: boolean
     can_revoke_cancellation: boolean
+    /** Direito de arrependimento (7 dias após o primeiro pagamento). */
+    can_withdraw: boolean
+    withdrawal_until: string | null
     /** Dependem do provedor real de pagamento (ainda não integrado). */
     can_change_plan: boolean
     can_update_payment_method: boolean
@@ -597,7 +605,7 @@ export interface BillingSubscription {
     from_status: SubscriptionStatus | null
     to_status: SubscriptionStatus
     source: 'system' | 'provider' | 'user' | 'admin'
-    reason: 'cancel_requested' | 'cancel_revoked' | null
+    reason: 'cancel_requested' | 'cancel_revoked' | 'withdrawal' | 'account_deletion' | null
     occurred_at: string
   }[]
   transactions: BillingTransaction[]
