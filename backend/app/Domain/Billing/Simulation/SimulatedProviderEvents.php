@@ -2,7 +2,6 @@
 
 namespace App\Domain\Billing\Simulation;
 
-use App\Domain\Billing\Enums\BillingInterval;
 use App\Domain\Billing\Enums\ProviderEventType;
 use App\Domain\Billing\Gateway\GatewayRegistry;
 use App\Domain\Billing\Gateway\SimulatedGateway;
@@ -61,21 +60,22 @@ final class SimulatedProviderEvents
         }
 
         if ($type === ProviderEventType::PaymentSucceeded) {
-            // Renovação começa no fim da vigência atual (se ainda não venceu).
-            $start = $subscription->current_period_end !== null && $subscription->current_period_end->greaterThan($now)
-                ? $subscription->current_period_end
-                : $now;
-            $yearly = ($subscription->billing_interval ?? $subscription->plan->billing_interval->value) === BillingInterval::Year->value;
+            // Renovação continua do fim da vigência atual (dia-âncora preservado); se a
+            // assinatura ficou mais de um ciclo sem pagamento, o novo período começa agora.
+            $start = $subscription->current_period_end ?? $now;
+            if ($subscription->nextPeriodEnd($start)->lessThanOrEqualTo($now)) {
+                $start = $now;
+            }
             $payload['period'] = [
                 'start' => $start->toIso8601String(),
-                'end' => ($yearly ? $start->addYear() : $start->addMonth())->toIso8601String(),
+                'end' => $subscription->nextPeriodEnd($start)->toIso8601String(),
             ];
         }
 
         $body = json_encode($payload, JSON_THROW_ON_ERROR);
         $request = Request::create('/api/v1/billing/webhooks/'.SimulatedGateway::NAME, 'POST', server: [
             'CONTENT_TYPE' => 'application/json',
-            'HTTP_'.str_replace('-', '_', strtoupper(SimulatedGateway::SIGNATURE_HEADER)) => $gateway->sign($body),
+            ...$gateway->signedServerHeaders($body),
         ], content: $body);
 
         return $this->process->handle($gateway, $gateway->parseWebhook($request));

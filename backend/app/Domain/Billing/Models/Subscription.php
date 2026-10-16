@@ -2,6 +2,7 @@
 
 namespace App\Domain\Billing\Models;
 
+use App\Domain\Billing\BillingCycle;
 use App\Domain\Billing\Enums\EventSource;
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Exceptions\InvalidSubscriptionTransition;
@@ -34,6 +35,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $cancel_requested_at
  * @property CarbonImmutable|null $cancel_at
  * @property string|null $cancel_source
+ * @property int|null $billing_anchor_day dia do mês das renovações (BillingCycle)
+ * @property string|null $contract_document_id versão do Contrato de Assinatura aceita
+ * @property string|null $contract_body_hash SHA-256 do texto aceito
  */
 class Subscription extends Model
 {
@@ -107,6 +111,29 @@ class Subscription extends Model
         $interval = $this->billing_interval ?? $this->plan?->billing_interval->value;
 
         return $interval === 'year' ? bcdiv($price, '12', 2) : bcadd($price, '0', 2);
+    }
+
+    /** Período informado pelo provedor; o primeiro define o dia-âncora das renovações. */
+    public function startPeriod(CarbonImmutable $start, CarbonImmutable $end): void
+    {
+        $this->current_period_start = $start;
+        $this->current_period_end = $end;
+        $this->billing_anchor_day ??= BillingCycle::anchorDay($start);
+    }
+
+    /** Fim do próximo período a partir de $start, pela política de datas (provedor simulado). */
+    public function nextPeriodEnd(CarbonImmutable $start): CarbonImmutable
+    {
+        return BillingCycle::periodEnd($start, $this->billing_anchor_day ?? BillingCycle::anchorDay($start), $this->billing_interval ?? $this->plan->billing_interval->value);
+    }
+
+    /** Liga a assinatura à versão exata do Contrato de Assinatura aceita. */
+    public function attachContract(?object $document): void
+    {
+        if ($document !== null) {
+            $this->contract_document_id = $document->id;
+            $this->contract_body_hash = $document->body_hash;
+        }
     }
 
     /** Vigência literal: sem fim informado pelo provedor, não há corte por data. */

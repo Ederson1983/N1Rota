@@ -37,6 +37,9 @@ final class CheckEnvironment extends Command
             'Senha da identidade de runtime definida' => filled($runtime['password'] ?? null),
             'Identidades de runtime e migrations distintas' => ($runtime['username'] ?? null) !== ($migrations['username'] ?? null),
             'E-mail transacional real (MAIL_MAILER não é log/array)' => ! in_array(config('mail.default'), ['log', 'array'], true),
+            // Caixa de testes local (Mailpit) retém as mensagens: ninguém as recebe.
+            'SMTP fora da caixa de testes local (MAIL_HOST)' => ! in_array((string) config('mail.mailers.smtp.host'), ['127.0.0.1', 'localhost', 'mailpit', ''], true)
+                || config('mail.default') !== 'smtp',
             'Remetente de e-mail definido' => filled(config('mail.from.address')),
             'Confirmação de e-mail obrigatória' => (bool) config('n1rota.auth.require_verified_email'),
             'Provedor de pagamento simulado desligado' => config('n1rota.billing.gateway') !== 'simulated',

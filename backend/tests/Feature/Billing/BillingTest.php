@@ -123,7 +123,8 @@ final class BillingTest extends TestCase
         $this->call('POST', '/api/v1/billing/webhooks/simulated', server: [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ACCEPT' => 'application/json',
-            'HTTP_X_N1ROTA_SIGNATURE' => hash_hmac('sha256', $body, 'segredo-errado'),
+            'HTTP_X_N1ROTA_TIMESTAMP' => (string) now()->getTimestamp(),
+            'HTTP_X_N1ROTA_SIGNATURE' => hash_hmac('sha256', now()->getTimestamp().'.'.$body, 'segredo-errado'),
         ], content: $body)->assertUnauthorized()->assertJsonPath('error.code', 'invalid_signature');
 
         $this->call('POST', '/api/v1/billing/webhooks/simulated', server: ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], content: $body)
@@ -131,6 +132,31 @@ final class BillingTest extends TestCase
 
         $this->assertSame(0, (int) DB::scalar('select count(*) from billing.payment_events'));
         $this->billing()->assertJsonPath('data.subscription.status', 'pending');
+    }
+
+    public function test_replayed_or_tampered_timestamps_are_rejected(): void
+    {
+        $this->subscribe();
+        $body = json_encode(['id' => 'evt_replay', 'type' => 'payment_succeeded', 'subscription_ref' => $this->providerRef(), 'payment' => ['reference' => 'pay_r', 'amount' => '10.00', 'currency' => 'BRL']]);
+        $send = fn (int $timestamp, int $signedTimestamp) => $this->call('POST', '/api/v1/billing/webhooks/simulated', server: [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_N1ROTA_TIMESTAMP' => (string) $timestamp,
+            'HTTP_X_N1ROTA_SIGNATURE' => hash_hmac('sha256', $signedTimestamp.'.'.$body, self::SECRET),
+        ], content: $body);
+        $now = now()->getTimestamp();
+
+        // Mensagem legítima capturada e reenviada 6 minutos depois.
+        $send($now - 360, $now - 360)->assertUnauthorized();
+        // Carimbo trocado para "agora" sem refazer a assinatura.
+        $send($now, $now - 360)->assertUnauthorized();
+        // Carimbo no futuro além da tolerância.
+        $send($now + 600, $now + 600)->assertUnauthorized();
+
+        $this->assertSame(0, (int) DB::scalar('select count(*) from billing.payment_events'));
+        $send($now, $now)->assertOk()->assertJsonPath('data.status', 'processed');
+        // A mesma entrega repetida dentro da janela não é reprocessada.
+        $send($now, $now)->assertOk()->assertJsonPath('data.status', 'duplicate');
     }
 
     public function test_unknown_provider_has_no_webhook_endpoint(): void
@@ -292,7 +318,7 @@ final class BillingTest extends TestCase
 
     private function subscribe(string $plan = 'teste-mensal'): TestResponse
     {
-        return $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => $plan]);
+        return $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => $plan, 'accept_terms' => true]);
     }
 
     private function providerRef(): string
@@ -332,7 +358,8 @@ final class BillingTest extends TestCase
         return $this->call('POST', '/api/v1/billing/webhooks/simulated', server: [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ACCEPT' => 'application/json',
-            'HTTP_X_N1ROTA_SIGNATURE' => hash_hmac('sha256', $body, self::SECRET),
+            'HTTP_X_N1ROTA_TIMESTAMP' => (string) now()->getTimestamp(),
+            'HTTP_X_N1ROTA_SIGNATURE' => hash_hmac('sha256', now()->getTimestamp().'.'.$body, self::SECRET),
         ], content: $body);
     }
 

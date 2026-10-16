@@ -163,6 +163,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::post('billing/subscription', [BillingController::class, 'subscribe'])->name('billing.subscription.store');
             Route::post('billing/subscription/cancellation', [BillingController::class, 'cancel'])->middleware('throttle:billing-action')->name('billing.subscription.cancel');
             Route::delete('billing/subscription/cancellation', [BillingController::class, 'revokeCancellation'])->middleware('throttle:billing-action')->name('billing.subscription.revoke-cancellation');
+            Route::post('billing/subscription/withdrawal', [BillingController::class, 'withdraw'])->middleware('throttle:billing-action')->name('billing.subscription.withdraw');
 
             Route::get('tenant-context', TenantContextController::class)->name('tenant-context');
 

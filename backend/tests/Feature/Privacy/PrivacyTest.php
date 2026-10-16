@@ -94,7 +94,7 @@ final class PrivacyTest extends TestCase
     {
         config(['n1rota.billing.gateway' => SimulatedGateway::NAME, 'n1rota.billing.simulated_webhook_secret' => 'segredo']);
         $this->activeTestPlan('privacidade-mensal', '10.00');
-        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => 'privacidade-mensal'])->assertCreated();
+        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => 'privacidade-mensal', 'accept_terms' => true])->assertCreated();
         $subscription = fn () => $this->asTenantOf($this->driver, fn () => Subscription::withoutGlobalScope(TenantScope::class)->with('plan')->sole());
         app(SimulatedProviderEvents::class)->emit($subscription(), ProviderEventType::PaymentSucceeded);
 

@@ -90,7 +90,7 @@ final class SubscriptionCancellationTest extends TestCase
 
     public function test_pending_subscription_is_canceled_immediately(): void
     {
-        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => 'cancelamento-mensal'])->assertCreated();
+        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => 'cancelamento-mensal', 'accept_terms' => true])->assertCreated();
 
         $this->cancel()->assertOk()->assertJsonPath('data.outcome', 'canceled')->assertJsonPath('data.status', 'canceled');
         $this->cancel()->assertNotFound();
@@ -117,7 +117,7 @@ final class SubscriptionCancellationTest extends TestCase
 
     private function activeSubscription(): void
     {
-        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => 'cancelamento-mensal'])->assertCreated();
+        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => 'cancelamento-mensal', 'accept_terms' => true])->assertCreated();
         $this->assertSame('processed', app(SimulatedProviderEvents::class)->emit($this->subscription(), ProviderEventType::PaymentSucceeded));
     }
 

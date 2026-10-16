@@ -4,10 +4,13 @@ namespace App\Domain\Billing\Actions;
 
 use App\Domain\Billing\Enums\EventSource;
 use App\Domain\Billing\Enums\ProviderEventType;
+use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Gateway\PaymentGateway;
 use App\Domain\Billing\Gateway\WebhookEvent;
 use App\Domain\Billing\Models\PaymentTransaction;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Notifications\SubscriptionUpdateNotification;
+use App\Domain\Billing\SubscriptionMailer;
 use App\Domain\Billing\WebhookInbox;
 use App\Domain\Sales\Enums\FunnelEvent;
 use App\Domain\Sales\FunnelRecorder;
@@ -28,6 +31,7 @@ final class ApplyProviderEvent
     public function __construct(
         private readonly TenantTransaction $tenantTransaction,
         private readonly FunnelRecorder $funnel,
+        private readonly SubscriptionMailer $mailer,
     ) {}
 
     /** @return array{status: string, note: string|null, subscription_id: string|null} */
@@ -67,6 +71,9 @@ final class ApplyProviderEvent
 
         if ($target === null) {
             $this->touch($subscription, $event);
+            if ($event->type === ProviderEventType::PaymentRefunded) {
+                $this->mailer->send($subscription, SubscriptionUpdateNotification::REFUNDED);
+            }
 
             return $this->outcome(WebhookInbox::PROCESSED, null, $subscription);
         }
@@ -91,7 +98,9 @@ final class ApplyProviderEvent
         };
 
         $subscription->last_provider_event_at = $event->occurredAt;
+        $previous = $subscription->status;
         $subscription->transitionTo($target, EventSource::Provider, $event->type->value, $paymentEventId);
+        $this->notify($subscription, $previous, $event);
 
         return $this->outcome(WebhookInbox::PROCESSED, null, $subscription);
     }
@@ -158,8 +167,23 @@ final class ApplyProviderEvent
     private function applyPeriod(Subscription $subscription, WebhookEvent $event): void
     {
         if ($event->periodStart !== null && $event->periodEnd !== null && $event->periodEnd->greaterThan($event->periodStart)) {
-            $subscription->current_period_start = $event->periodStart;
-            $subscription->current_period_end = $event->periodEnd;
+            $subscription->startPeriod($event->periodStart, $event->periodEnd);
+        }
+    }
+
+    /** Avisos ao titular: renovação, recusa e encerramento (a 1ª ativação tem e-mail próprio). */
+    private function notify(Subscription $subscription, SubscriptionStatus $previous, WebhookEvent $event): void
+    {
+        $kind = match (true) {
+            $event->type === ProviderEventType::PaymentSucceeded && $previous !== SubscriptionStatus::Pending => SubscriptionUpdateNotification::RENEWED,
+            $event->type === ProviderEventType::PaymentFailed => SubscriptionUpdateNotification::PAYMENT_FAILED,
+            in_array($subscription->status, [SubscriptionStatus::Canceled, SubscriptionStatus::Expired], true) => SubscriptionUpdateNotification::ENDED,
+            default => null,
+        };
+
+        if ($kind !== null) {
+            $date = $kind === SubscriptionUpdateNotification::RENEWED ? $subscription->current_period_end : $event->occurredAt;
+            $this->mailer->send($subscription, $kind, $date);
         }
     }
 

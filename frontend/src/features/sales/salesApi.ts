@@ -42,6 +42,8 @@ export interface CheckoutIntent {
   purchase_event_id: string | null
   expires_at: string
   lead_event_id?: string | null
+  /** Só em desenvolvimento: caixa de testes onde ficam todos os e-mails. */
+  dev_mailbox_url?: string | null
 }
 
 export interface IdentifyInput {

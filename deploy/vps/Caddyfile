@@ -36,6 +36,13 @@ nissitec.com.br {
 	redir @n1rota_campanha /produtos/n1rota/?{query} permanent
 	@n1rota_atalho path /n1rota /n1rota/
 	redir @n1rota_atalho /produtos/n1rota/ permanent
+	# Páginas incorporadas a outras (site reformulado): 301 para o conteúdo atual.
+	@sobre path /sobre /sobre/
+	redir @sobre / permanent
+	@sob_encomenda path /desenvolvimento-sob-encomenda /desenvolvimento-sob-encomenda/
+	redir @sob_encomenda /solucoes/#sob-encomenda permanent
+	@gestao path /sistemas-de-gestao /sistemas-de-gestao/
+	redir @gestao /solucoes/#gestao permanent
 	# deploy-site.sh troca o link current para a versão ativa (releases/<versão>).
 	root * /srv/nissitech-site/current
 	@assets path /_astro/*

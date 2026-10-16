@@ -44,4 +44,10 @@ interface PaymentGateway
 
     /** Desfaz um pedido de cancelamento ainda não efetivado. */
     public function revokeCancellation(Subscription $subscription): void;
+
+    /**
+     * Pede ao provedor o estorno de um pagamento (ex.: direito de arrependimento).
+     * O estorno só vale quando o provedor o confirma por webhook (payment_refunded).
+     */
+    public function requestRefund(Subscription $subscription, string $paymentReference): void;
 }

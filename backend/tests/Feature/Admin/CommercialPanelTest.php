@@ -269,7 +269,7 @@ final class CommercialPanelTest extends TestCase
 
     private function activeSubscription(): string
     {
-        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => 'painel-mensal'])->assertCreated();
+        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => 'painel-mensal', 'accept_terms' => true])->assertCreated();
         $this->app['auth']->forgetGuards();
         $this->app['session']->driver()->flush();
         $this->assertSame('processed', app(SimulatedProviderEvents::class)->emit($this->subscription(), ProviderEventType::PaymentSucceeded));

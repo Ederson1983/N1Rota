@@ -2,7 +2,7 @@
 
 namespace App\Domain\Sales;
 
-use App\Domain\Billing\Enums\BillingInterval;
+use App\Domain\Billing\BillingCycle;
 use App\Domain\Billing\Enums\ProviderEventType;
 use App\Domain\Billing\Gateway\GatewayRegistry;
 use App\Domain\Billing\Gateway\SimulatedGateway;
@@ -72,14 +72,14 @@ final class SimulatedCheckoutProvider
         if ($type === ProviderEventType::PaymentSucceeded) {
             $payload['period'] = [
                 'start' => $now->toIso8601String(),
-                'end' => ($plan->billing_interval === BillingInterval::Year ? $now->addYear() : $now->addMonth())->toIso8601String(),
+                'end' => BillingCycle::periodEnd($now, BillingCycle::anchorDay($now), $plan->billing_interval)->toIso8601String(),
             ];
         }
 
         $body = json_encode($payload, JSON_THROW_ON_ERROR);
         $request = Request::create('/api/v1/billing/webhooks/'.SimulatedGateway::NAME, 'POST', server: [
             'CONTENT_TYPE' => 'application/json',
-            'HTTP_'.str_replace('-', '_', strtoupper(SimulatedGateway::SIGNATURE_HEADER)) => $gateway->sign($body),
+            ...$gateway->signedServerHeaders($body),
         ], content: $body);
 
         return $this->process->handle($gateway, $gateway->parseWebhook($request));

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Sales;
 use App\Domain\Billing\Gateway\GatewayRegistry;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Identity\Models\User;
+use App\Domain\Legal\ContractingDocuments;
 use App\Domain\Legal\LegalAcceptances;
 use App\Domain\Legal\Models\LegalDocument;
 use App\Domain\Sales\Actions\IdentifyBuyer;
@@ -39,6 +40,8 @@ final class CheckoutIntentController extends Controller
             'plan' => $plan === null ? null : $this->planPayload($plan),
             'checkout_available' => $plan !== null && $gateway !== null,
             'simulated' => $gateway?->isSimulated() ?? false,
+            // Contratação real só com os termos publicados (ver ContractingDocuments).
+            'legal_ready' => $gateway !== null && ($gateway->isSimulated() || app(ContractingDocuments::class)->missing() === []),
             // Versões vigentes que o comprador aceita ao continuar.
             'legal_documents' => LegalDocument::query()->published()->orderBy('type')->get()->map(fn (LegalDocument $document): array => [
                 'type' => $document->type,
@@ -48,9 +51,10 @@ final class CheckoutIntentController extends Controller
         ]]);
     }
 
-    public function store(Request $request, IdentifyBuyer $identify, GatewayRegistry $gateways, LegalAcceptances $acceptances): JsonResponse
+    public function store(Request $request, IdentifyBuyer $identify, GatewayRegistry $gateways, LegalAcceptances $acceptances, ContractingDocuments $documents): JsonResponse
     {
-        $gateways->current() ?? throw ApiProblem::billingUnavailable();
+        $gateway = $gateways->current() ?? throw ApiProblem::billingUnavailable();
+        $documents->ensureReadyFor($gateway);
         $user = $this->authenticatedUser($request);
 
         $request->merge([
@@ -171,6 +175,8 @@ final class CheckoutIntentController extends Controller
             ],
             'purchase_event_id' => $purchaseEventId,
             'expires_at' => $intent->expires_at->toIso8601String(),
+            // Só em desenvolvimento: onde ver o e-mail de ativação (nenhum e-mail sai para a internet).
+            'dev_mailbox_url' => config('n1rota.dev_mailbox_url'),
         ];
     }
 

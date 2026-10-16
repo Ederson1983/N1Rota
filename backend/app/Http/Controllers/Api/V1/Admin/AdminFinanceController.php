@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Domain\Admin\AdminAudit;
 use App\Domain\Admin\Queries\CommercialReports;
+use App\Domain\Billing\Reconciliation;
 use App\Http\Controllers\Api\V1\Admin\Concerns\AdminRequests;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -19,7 +20,7 @@ final class AdminFinanceController extends Controller
 {
     use AdminRequests;
 
-    public function __invoke(Request $request, CommercialReports $reports, AdminAudit $audit): JsonResponse
+    public function __invoke(Request $request, CommercialReports $reports, AdminAudit $audit, Reconciliation $reconciliation): JsonResponse
     {
         $filters = $this->periodFilters($request, ['pending', 'succeeded', 'failed', 'refunded']);
         $page = max(1, min(10000, (int) $request->query('page', '1')));
@@ -33,6 +34,8 @@ final class AdminFinanceController extends Controller
                 'filters' => [...$this->periodPayload($filters), 'status' => $filters['status']],
                 ...$finance,
                 'transactions' => $transactions->items(),
+                // Divergências entre assinaturas, cobranças e eventos (só aponta; não corrige).
+                'reconciliation' => $reconciliation->run($filters['simulated']),
             ],
             'meta' => [
                 'current_page' => $transactions->currentPage(),

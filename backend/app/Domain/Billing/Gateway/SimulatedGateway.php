@@ -26,6 +26,11 @@ final class SimulatedGateway implements PaymentGateway
 
     public const SIGNATURE_HEADER = 'X-N1Rota-Signature';
 
+    public const TIMESTAMP_HEADER = 'X-N1Rota-Timestamp';
+
+    /** Janela aceita entre o carimbo de tempo do evento e o relógio do servidor (anti-replay). */
+    public const TOLERANCE_SECONDS = 300;
+
     public function __construct(private readonly string $webhookSecret, string $environment)
     {
         if (! in_array($environment, ['local', 'testing'], true)) {
@@ -75,18 +80,39 @@ final class SimulatedGateway implements PaymentGateway
 
     public function revokeCancellation(Subscription $subscription): void {}
 
-    public function sign(string $body): string
+    /** Simulação: a confirmação chega como webhook simulado (SimulatedProviderEvents). */
+    public function requestRefund(Subscription $subscription, string $paymentReference): void {}
+
+    /**
+     * Assinatura HMAC-SHA256 de "<timestamp>.<corpo>": alterar o corpo ou o
+     * carimbo de tempo invalida a assinatura, e mensagens antigas são recusadas.
+     */
+    public function sign(string $body, int $timestamp): string
     {
-        return hash_hmac('sha256', $body, $this->webhookSecret);
+        return hash_hmac('sha256', $timestamp.'.'.$body, $this->webhookSecret);
+    }
+
+    /** @return array<string, string> cabeçalhos HTTP (formato $_SERVER) de um webhook assinado agora */
+    public function signedServerHeaders(string $body): array
+    {
+        $timestamp = now()->getTimestamp();
+
+        return [
+            'HTTP_'.str_replace('-', '_', strtoupper(self::SIGNATURE_HEADER)) => $this->sign($body, $timestamp),
+            'HTTP_'.str_replace('-', '_', strtoupper(self::TIMESTAMP_HEADER)) => (string) $timestamp,
+        ];
     }
 
     public function parseWebhook(Request $request): WebhookEvent
     {
         $body = $request->getContent();
         $signature = (string) $request->header(self::SIGNATURE_HEADER);
+        $timestamp = (string) $request->header(self::TIMESTAMP_HEADER);
 
-        if ($this->webhookSecret === '' || $signature === '' || ! hash_equals($this->sign($body), $signature)) {
-            throw new InvalidWebhookSignature('Assinatura do webhook simulado inválida.');
+        if ($this->webhookSecret === '' || $signature === '' || ! ctype_digit($timestamp)
+            || abs(now()->getTimestamp() - (int) $timestamp) > self::TOLERANCE_SECONDS
+            || ! hash_equals($this->sign($body, (int) $timestamp), $signature)) {
+            throw new InvalidWebhookSignature('Assinatura do webhook simulado inválida ou expirada.');
         }
 
         $payload = json_decode($body, true);

@@ -5,12 +5,18 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Billing\Actions\RequestCancellation;
 use App\Domain\Billing\Actions\RevokeCancellation;
 use App\Domain\Billing\Actions\StartSubscription;
+use App\Domain\Billing\Actions\WithdrawSubscription;
 use App\Domain\Billing\Enums\EventSource;
+use App\Domain\Billing\Enums\ProviderEventType;
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Gateway\GatewayRegistry;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Simulation\SimulatedProviderEvents;
 use App\Domain\Billing\SubscriptionAccess;
+use App\Domain\Legal\ContractingDocuments;
+use App\Domain\Legal\LegalAcceptances;
+use App\Domain\Legal\Models\LegalDocument;
 use App\Domain\Tenancy\Enums\MembershipRole;
 use App\Domain\Tenancy\TenantContext;
 use App\Http\ApiProblem;
@@ -48,20 +54,27 @@ final class BillingController extends Controller
         ]]);
     }
 
-    public function subscribe(Request $request, TenantContext $context, GatewayRegistry $gateways, StartSubscription $start): JsonResponse
+    public function subscribe(Request $request, TenantContext $context, GatewayRegistry $gateways, StartSubscription $start, ContractingDocuments $documents, LegalAcceptances $acceptances): JsonResponse
     {
         if ($context->membership()->role !== MembershipRole::Owner) {
             throw new AccessDeniedHttpException;
         }
 
         $gateway = $gateways->current() ?? throw ApiProblem::billingUnavailable();
+        $documents->ensureReadyFor($gateway);
 
         $validated = $request->validate([
             'plan_code' => ['required', 'string', Rule::exists(Plan::class, 'code')->where('status', 'active')],
+            // Aceite explícito, separado de qualquer consentimento opcional.
+            'accept_terms' => ['required', 'accepted'],
+        ], [
+            'accept_terms.required' => 'Para assinar, aceite os Termos de Uso, a Política de Privacidade e o Contrato de Assinatura.',
+            'accept_terms.accepted' => 'Para assinar, aceite os Termos de Uso, a Política de Privacidade e o Contrato de Assinatura.',
         ], attributes: ['plan_code' => 'plano']);
 
         $plan = Plan::query()->offered()->where('code', $validated['plan_code'])->sole();
-        [$subscription, $checkoutUrl] = $start->handle($plan, $gateway);
+        [$subscription, $checkoutUrl] = $start->handle($plan, $gateway, $documents->contract());
+        $acceptances->record('in_app', $request->user()->id, null, $request);
 
         return response()->json(['data' => [
             ...$this->subscriptionPayload($subscription->load('plan')),
@@ -81,6 +94,21 @@ final class BillingController extends Controller
             ...$this->subscriptionPayload($subscription->refresh()->load('plan')),
             'outcome' => $outcome,
         ]]);
+    }
+
+    /** Desistência em até 7 dias (CDC, art. 49): encerra já e pede o estorno ao provedor. */
+    public function withdraw(Request $request, TenantContext $context, WithdrawSubscription $withdraw, SimulatedProviderEvents $simulated): JsonResponse
+    {
+        $subscription = $this->ownedOpenSubscription($context);
+        $request->validate(['confirm' => ['required', 'accepted']], attributes: ['confirm' => 'confirmação']);
+
+        $reference = $withdraw->handle($subscription, EventSource::User);
+        // Provedor simulado: confirma o estorno como faria um provedor real (webhook assinado).
+        if ($subscription->is_simulated && $simulated->available()) {
+            $simulated->emit($subscription, ProviderEventType::PaymentRefunded, ['payment_reference' => $reference]);
+        }
+
+        return response()->json(['data' => $this->subscriptionPayload(SubscriptionAccess::currentSubscription())]);
     }
 
     public function revokeCancellation(TenantContext $context, RevokeCancellation $revoke): JsonResponse
@@ -121,6 +149,9 @@ final class BillingController extends Controller
                 'currency' => $subscription->currency ?? $subscription->plan->currency,
                 'billing_interval' => $subscription->billing_interval ?? $subscription->plan->billing_interval->value,
                 'contracted_at' => $subscription->created_at?->toIso8601String(),
+                'billing_anchor_day' => $subscription->billing_anchor_day,
+                // Versão exata do Contrato de Assinatura aceita (quando havia uma publicada).
+                'document' => $this->contractDocument($subscription),
             ],
             'cancellation' => [
                 'requested_at' => $subscription->cancel_requested_at?->toIso8601String(),
@@ -134,6 +165,9 @@ final class BillingController extends Controller
             'actions' => [
                 'can_cancel' => $subscription->status->isOpen() && ! $subscription->hasScheduledCancellation(),
                 'can_revoke_cancellation' => $subscription->hasScheduledCancellation() && $subscription->cancel_at?->isFuture() === true,
+                // Direito de arrependimento: até 7 dias após o primeiro pagamento aprovado.
+                'can_withdraw' => WithdrawSubscription::available($subscription, now()->toImmutable()),
+                'withdrawal_until' => WithdrawSubscription::firstPayment($subscription)?->occurred_at->addDays(WithdrawSubscription::DAYS)->toIso8601String(),
                 // Dependem de integração com provedor real (troca de plano e de forma de pagamento).
                 'can_change_plan' => false,
                 'can_update_payment_method' => false,
@@ -142,11 +176,15 @@ final class BillingController extends Controller
                 'from_status' => $event->from_status?->value,
                 'to_status' => $event->to_status->value,
                 'source' => $event->source->value,
-                'reason' => in_array($event->reason, ['cancel_requested', 'cancel_revoked'], true) ? $event->reason : null,
+                'reason' => in_array($event->reason, ['cancel_requested', 'cancel_revoked', 'withdrawal', 'account_deletion'], true) ? $event->reason : null,
                 'occurred_at' => $event->occurred_at->toIso8601String(),
             ])->all(),
             'transactions' => $subscription->transactions()->limit(24)->get()->map(fn ($transaction) => [
                 'id' => $transaction->id,
+                // Primeiro pagamento aprovado = contratação; os seguintes = renovações.
+                'kind' => $transaction->id === WithdrawSubscription::firstPayment($subscription)?->id || $transaction->status->value !== 'succeeded'
+                    ? ($transaction->id === WithdrawSubscription::firstPayment($subscription)?->id ? 'first_payment' : 'charge')
+                    : 'renewal',
                 'status' => $transaction->status->value,
                 'amount' => $transaction->amount,
                 'currency' => $transaction->currency,
@@ -155,6 +193,14 @@ final class BillingController extends Controller
                 'occurred_at' => $transaction->occurred_at->toIso8601String(),
             ])->all(),
         ];
+    }
+
+    /** @return array{title: string, version: int, body_hash: string}|null */
+    private function contractDocument(Subscription $subscription): ?array
+    {
+        $document = $subscription->contract_document_id === null ? null : LegalDocument::query()->find($subscription->contract_document_id);
+
+        return $document === null ? null : ['title' => $document->title, 'version' => $document->version, 'body_hash' => (string) $subscription->contract_body_hash];
     }
 
     /** @return array<string, mixed> */

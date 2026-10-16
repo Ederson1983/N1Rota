@@ -15,3 +15,6 @@ Schedule::command('n1rota:sales:maintain')->hourly()->withoutOverlapping();
 
 // Billing: efetiva cancelamentos agendados de assinaturas simuladas (o provedor real envia o próprio evento).
 Schedule::command('n1rota:billing:maintain')->hourly()->withoutOverlapping();
+
+// Conciliação diária do billing real: divergências ficam no log do scheduler (a rotina não corrige nada).
+Schedule::command('n1rota:billing:reconcile')->dailyAt('05:00')->withoutOverlapping();

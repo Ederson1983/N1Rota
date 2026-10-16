@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Domain\Billing\Enums\BillingInterval;
 use App\Domain\Billing\Enums\ProviderEventType;
 use App\Domain\Billing\Gateway\GatewayRegistry;
 use App\Domain\Billing\Gateway\SimulatedGateway;
@@ -73,7 +72,7 @@ final class SimulateBillingWebhook extends Command
         if ($type === ProviderEventType::PaymentSucceeded) {
             $payload['period'] = [
                 'start' => $now->toIso8601String(),
-                'end' => ($subscription->plan->billing_interval === BillingInterval::Year ? $now->addYear() : $now->addMonth())->toIso8601String(),
+                'end' => $subscription->nextPeriodEnd($now)->toIso8601String(),
             ];
         }
 
@@ -81,7 +80,7 @@ final class SimulateBillingWebhook extends Command
         $request = Request::create('/api/v1/billing/webhooks/'.SimulatedGateway::NAME, 'POST', server: [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ACCEPT' => 'application/json',
-            'HTTP_'.str_replace('-', '_', strtoupper(SimulatedGateway::SIGNATURE_HEADER)) => $gateway->sign($body),
+            ...$gateway->signedServerHeaders($body),
         ], content: $body);
 
         $response = $kernel->handle($request);

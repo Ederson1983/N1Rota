@@ -445,7 +445,8 @@ final class SalesFunnelTest extends TestCase
         $this->call('POST', '/api/v1/billing/webhooks/simulated', server: [
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ACCEPT' => 'application/json',
-            'HTTP_X_N1ROTA_SIGNATURE' => hash_hmac('sha256', $body, self::SECRET),
+            'HTTP_X_N1ROTA_TIMESTAMP' => (string) now()->getTimestamp(),
+            'HTTP_X_N1ROTA_SIGNATURE' => hash_hmac('sha256', now()->getTimestamp().'.'.$body, self::SECRET),
         ], content: $body)->assertOk()->assertJsonPath('data.status', 'processed');
 
         $this->assertSame(1, (int) DB::scalar("select count(*) from sales.funnel_events where event_name = 'purchase'"));

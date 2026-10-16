@@ -12,6 +12,10 @@ return [
     // remetente dos e-mails do sistema (MAIL_FROM_ADDRESS / SMTP).
     'support_email' => env('N1ROTA_SUPPORT_EMAIL', 'nissilab.tech@gmail.com'),
 
+    // Desenvolvimento: endereço da caixa de testes (Mailpit) que retém TODOS os e-mails.
+    // As telas avisam onde ver a mensagem. Ignorado fora de local/testing.
+    'dev_mailbox_url' => in_array(env('APP_ENV', 'production'), ['local', 'testing'], true) ? env('N1ROTA_DEV_MAILBOX_URL') : null,
+
     'auth' => [
         'login_attempts_per_minute' => (int) env('N1ROTA_LOGIN_ATTEMPTS_PER_MINUTE', 5),
         'registrations_per_hour' => (int) env('N1ROTA_REGISTRATIONS_PER_HOUR', 10),

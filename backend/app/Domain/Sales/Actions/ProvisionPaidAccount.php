@@ -150,9 +150,14 @@ final class ProvisionPaidAccount
         $subscription->recordCreation(EventSource::Provider, 'Contratação pela página de vendas');
 
         if ($event->periodStart !== null && $event->periodEnd !== null && $event->periodEnd->greaterThan($event->periodStart)) {
-            $subscription->current_period_start = $event->periodStart;
-            $subscription->current_period_end = $event->periodEnd;
+            $subscription->startPeriod($event->periodStart, $event->periodEnd);
         }
+        // Versão do Contrato de Assinatura aceita na contratação (se havia uma publicada).
+        $subscription->attachContract(DB::selectOne(
+            "select d.id, a.body_hash from legal.acceptances a join legal.documents d on d.id = a.document_id
+              where a.intent_id = ? and d.type = 'subscription_contract' order by a.accepted_at desc limit 1",
+            [$intent->getKey()],
+        ));
         $subscription->last_provider_event_at = $event->occurredAt;
         $subscription->transitionTo(SubscriptionStatus::Active, EventSource::Provider, $event->type->value, $paymentEventId);
 

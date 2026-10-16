@@ -6,6 +6,8 @@ use App\Domain\Billing\Enums\EventSource;
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Gateway\GatewayRegistry;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Notifications\SubscriptionUpdateNotification;
+use App\Domain\Billing\SubscriptionMailer;
 use App\Http\ApiProblem;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -24,7 +26,10 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  */
 final class RequestCancellation
 {
-    public function __construct(private readonly GatewayRegistry $gateways) {}
+    public function __construct(
+        private readonly GatewayRegistry $gateways,
+        private readonly SubscriptionMailer $mailer,
+    ) {}
 
     /**
      * @param  bool  $immediate  encerra já (ex.: exclusão da conta), sem esperar o fim da vigência
@@ -58,6 +63,7 @@ final class RequestCancellation
                 $subscription->cancel_at = $subscription->current_period_end;
                 $subscription->save();
                 $subscription->recordMilestone($source, $reason);
+                $this->mailer->send($subscription, SubscriptionUpdateNotification::CANCELLATION_SCHEDULED, $subscription->cancel_at);
 
                 return 'scheduled';
             }
@@ -65,6 +71,7 @@ final class RequestCancellation
             $subscription->cancel_at = $now;
             $subscription->canceled_at = $now;
             $subscription->transitionTo(SubscriptionStatus::Canceled, $source, $reason);
+            $this->mailer->send($subscription, SubscriptionUpdateNotification::ENDED, $now);
 
             return 'canceled';
         });

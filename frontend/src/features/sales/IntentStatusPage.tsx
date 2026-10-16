@@ -137,6 +137,14 @@ export function IntentStatusPage() {
             Se o pagamento estiver confirmado, um novo link foi enviado para o seu e-mail.
           </Alert>
         )}
+        {intent.dev_mailbox_url && view.action === 'activation' && (
+          <Alert tone="info" title="Ambiente de desenvolvimento">
+            Nenhum e-mail sai para a internet: as mensagens ficam na caixa de testes.{' '}
+            <a href={intent.dev_mailbox_url} target="_blank" rel="noopener noreferrer">
+              Abrir a caixa de testes
+            </a>
+          </Alert>
+        )}
 
         <div className={styles.actions}>
           {view.action === 'checkout' && (
