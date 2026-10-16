@@ -1,25 +1,35 @@
 # Borda da VPS Nissitech: único processo exposto à internet (80/443).
 # Termina TLS (certificados automáticos via Let's Encrypt), serve o site
 # institucional estático e encaminha cada subdomínio à stack do produto.
-# Uso (em /srv/edge): docker network create nissitech_edge; docker compose up -d
+# Uso (em /srv/edge, com compose.yml, Caddyfile e .env copiados do repositório):
+#   docker compose up -d
+# A rede nissitech_edge é criada uma vez: docker network create nissitech_edge
 name: nissitech-edge
 
 services:
   caddy:
     image: caddy:2.8.4-alpine
     restart: unless-stopped
+    # Únicas portas publicadas da VPS. Atenção: portas publicadas pelo Docker
+    # não passam pelas regras do UFW; por isso nenhum outro serviço publica portas.
     ports:
       - "80:80"
       - "443:443"
       - "443:443/udp"
     environment:
       ACME_EMAIL: ${ACME_EMAIL:?defina o e-mail para avisos do Let's Encrypt}
+      # Homologação (opcional): usuário e hash bcrypt (caddy hash-password); vazio = bloco desativado.
+      HOMOLOG_USER: ${HOMOLOG_USER:-}
+      HOMOLOG_PASSWORD_HASH: ${HOMOLOG_PASSWORD_HASH:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - /srv/nissitech-site/current:/srv/nissitech-site:ro
+      # O diretório inteiro (não o link "current"): o Docker resolveria o link só na
+      # criação do contêiner e um novo deploy do site não apareceria sem recriá-lo.
+      - /srv/nissitech-site:/srv/nissitech-site:ro
       - caddy_data:/data
       - caddy_config:/config
     networks: [edge]
+    security_opt: ["no-new-privileges:true"]
     mem_limit: 128m
     cpus: 0.5
     logging:

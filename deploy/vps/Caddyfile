@@ -36,7 +36,8 @@ nissitec.com.br {
 	redir @n1rota_campanha /produtos/n1rota/?{query} permanent
 	@n1rota_atalho path /n1rota /n1rota/
 	redir @n1rota_atalho /produtos/n1rota/ permanent
-	root * /srv/nissitech-site
+	# deploy-site.sh troca o link current para a versão ativa (releases/<versão>).
+	root * /srv/nissitech-site/current
 	@assets path /_astro/*
 	header @assets Cache-Control "public, max-age=31536000, immutable"
 	file_server
@@ -54,5 +55,21 @@ n1rota.nissitec.com.br {
 		health_interval 30s
 	}
 }
+
+# Homologação do N1Rota (stack n1rota-homolog em /srv/n1rota-homolog). Fica comentado até:
+# 1) existir o registro DNS n1rota-homologacao.nissitec.com.br; 2) HOMOLOG_USER e
+# HOMOLOG_PASSWORD_HASH estarem no /srv/edge/.env. Nunca indexável e sempre com senha.
+#
+# n1rota-homologacao.nissitec.com.br {
+# 	import seguranca
+# 	header X-Robots-Tag "noindex, nofollow"
+# 	basic_auth {
+# 		{$HOMOLOG_USER} {$HOMOLOG_PASSWORD_HASH}
+# 	}
+# 	reverse_proxy n1rota-homolog-web-1:8080 {
+# 		health_uri /up
+# 		health_interval 30s
+# 	}
+# }
 
 # Novo produto: um bloco por subdomínio apontando para a stack dele na rede nissitech_edge.

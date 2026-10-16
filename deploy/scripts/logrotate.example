@@ -1,0 +1,10 @@
+# /etc/logrotate.d/nissitech — logs dos scripts agendados (os logs dos contêineres
+# já giram pelo driver json-file do Docker).
+/var/log/nissitech/*.log {
+    weekly
+    rotate 8
+    compress
+    missingok
+    notifempty
+    create 0640 root root
+}

@@ -1,4 +1,11 @@
-# crontab do host (crontab -e como usuário de operação)
+# crontab do host (sudo crontab -e, enquanto a operação for feita como root).
+# Variáveis opcionais: BACKUP_REMOTE (cópia externa via rclone) e ALERT_WEBHOOK_URL (avisos).
+# Pré-requisito: sudo mkdir -p /var/log/nissitech
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# BACKUP_REMOTE=remoto:nissitech-backups/n1rota
+# ALERT_WEBHOOK_URL=https://...
+
 0 3 * * *   /srv/n1rota/repo/deploy/scripts/backup-postgres.sh   >> /var/log/nissitech/backup.log 2>&1
 30 4 * * 0  /srv/n1rota/repo/deploy/scripts/restore-check.sh     >> /var/log/nissitech/restore-check.log 2>&1
 */5 * * * * /srv/n1rota/repo/deploy/scripts/healthcheck.sh       >> /var/log/nissitech/health.log 2>&1

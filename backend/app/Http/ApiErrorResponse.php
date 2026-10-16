@@ -65,7 +65,12 @@ final class ApiErrorResponse
 
     private static function fromHttpException(HttpExceptionInterface $exception): JsonResponse
     {
-        $response = self::fromStatus($exception->getStatusCode());
+        // Conflitos são lançados só pelo código do N1Rota, com mensagens escritas
+        // para o usuário ("o cancelamento já foi solicitado"); os demais status
+        // continuam com a mensagem genérica.
+        $response = $exception->getStatusCode() === 409 && $exception->getMessage() !== ''
+            ? self::make(409, self::HTTP_ERRORS[409][0], $exception->getMessage())
+            : self::fromStatus($exception->getStatusCode());
 
         foreach ($exception->getHeaders() as $name => $value) {
             $response->headers->set($name, $value);

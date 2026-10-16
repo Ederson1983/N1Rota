@@ -52,7 +52,8 @@ final class SubscriptionCancellationTest extends TestCase
             ->assertJsonPath('data.actions.can_cancel', false)
             ->assertJsonPath('data.actions.can_revoke_cancellation', true)
             ->assertJsonPath('data.history.2.reason', 'cancel_requested');
-        $this->cancel()->assertConflict();
+        // A mensagem do conflito chega ao assinante (não é trocada pela genérica).
+        $this->cancel()->assertConflict()->assertJsonPath('error.message', 'O cancelamento desta assinatura já foi solicitado.');
 
         // Até o fim do período pago o acesso continua completo.
         $this->billing()->assertJsonPath('data.access.level', 'full');

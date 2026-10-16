@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# Monitoramento básico (cron a cada 5 min): verifica os endpoints públicos e,
-# se ALERT_WEBHOOK_URL estiver definido, envia um aviso em JSON.
+# Monitoramento básico (cron a cada 5 min). Verifica:
+# - endpoints públicos (HEALTH_URLS para sobrescrever, separados por espaço);
+# - contêineres em estado "unhealthy" ou reiniciando;
+# - idade do backup mais recente (BACKUP_MAX_AGE_HOURS, padrão 26 h);
+# - uso de disco (DISK_MAX_PERCENT, padrão 85).
+# Sem ALERT_WEBHOOK_URL, só escreve no log do cron: ninguém é avisado.
 set -uo pipefail
 
-CHECKS=(
-  "https://nissitec.com.br/"
-  "https://n1rota.nissitec.com.br/up"
-)
+read -r -a CHECKS <<< "${HEALTH_URLS:-https://nissitec.com.br/ https://n1rota.nissitec.com.br/up}"
+BACKUP_DIR="${N1ROTA_BACKUP_DIR:-/var/backups/n1rota}"
+MAX_AGE_HOURS="${BACKUP_MAX_AGE_HOURS:-26}"
+DISK_MAX="${DISK_MAX_PERCENT:-85}"
 
 failed=()
 for url in "${CHECKS[@]}"; do
@@ -14,15 +18,27 @@ for url in "${CHECKS[@]}"; do
   [[ "$code" == "200" ]] || failed+=("$url → $code")
 done
 
+while read -r name status; do
+  [[ -n "$name" ]] && failed+=("contêiner $name: $status")
+done < <(docker ps --format '{{.Names}} {{.Status}}' | grep -E 'unhealthy|Restarting' || true)
+
+latest="$(ls -1t "$BACKUP_DIR"/n1rota-*.dump 2>/dev/null | head -1 || true)"
+if [[ -z "$latest" ]]; then
+  failed+=("nenhum backup em $BACKUP_DIR")
+elif [[ -n "$(find "$latest" -mmin +"$((MAX_AGE_HOURS * 60))")" ]]; then
+  failed+=("último backup com mais de ${MAX_AGE_HOURS} h")
+fi
+
 disk="$(df --output=pcent / | tail -1 | tr -dc '0-9')"
-(( disk < 85 )) || failed+=("disco em ${disk}%")
+(( disk < DISK_MAX )) || failed+=("disco em ${disk}%")
 
 if (( ${#failed[@]} > 0 )); then
   message="Nissitech: ${failed[*]}"
   echo "$(date -u +%FT%TZ) $message"
   if [[ -n "${ALERT_WEBHOOK_URL:-}" ]]; then
+    payload="$(printf '%s' "$message" | sed 's/\\/\\\\/g; s/"/\\"/g')"
     curl -s -X POST -H 'Content-Type: application/json' --max-time 10 \
-      -d "{\"text\": \"$message\"}" "$ALERT_WEBHOOK_URL" >/dev/null
+      -d "{\"text\": \"$payload\"}" "$ALERT_WEBHOOK_URL" >/dev/null
   fi
   exit 1
 fi

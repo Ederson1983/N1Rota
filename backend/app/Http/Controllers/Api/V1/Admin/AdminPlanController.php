@@ -6,6 +6,7 @@ use App\Domain\Admin\AdminAudit;
 use App\Domain\Admin\Enums\AdminPermission;
 use App\Domain\Billing\Enums\BillingInterval;
 use App\Domain\Billing\Enums\PlanStatus;
+use App\Domain\Billing\Gateway\GatewayRegistry;
 use App\Domain\Billing\Models\Plan;
 use App\Http\Controllers\Api\V1\Admin\Concerns\AdminRequests;
 use App\Http\Controllers\Controller;
@@ -99,7 +100,7 @@ final class AdminPlanController extends Controller
     }
 
     /** Publicar exige digitar o preço exibido: nada vai ao ar por engano. */
-    public function updateStatus(Request $request, Plan $plan, AdminAudit $audit): JsonResponse
+    public function updateStatus(Request $request, Plan $plan, AdminAudit $audit, GatewayRegistry $gateways): JsonResponse
     {
         $admin = $this->requirePermission($request, AdminPermission::ManagePlans);
         $data = $request->validate([
@@ -111,6 +112,11 @@ final class AdminPlanController extends Controller
         if ($status === PlanStatus::Active) {
             if ($plan->is_test && ! $this->testPlansAllowed()) {
                 throw new ConflictHttpException('Planos de teste não podem ser publicados em produção.');
+            }
+            // Fora de desenvolvimento, plano pago só vai ao ar com provedor real configurado.
+            $gateway = $gateways->current();
+            if (! $this->testPlansAllowed() && ($gateway === null || $gateway->isSimulated())) {
+                throw new ConflictHttpException('Publicação bloqueada: o pagamento online real ainda não está configurado neste ambiente.');
             }
             if (str_replace(',', '.', (string) ($data['confirm_price'] ?? '')) !== $plan->price_amount) {
                 throw ValidationException::withMessages(['confirm_price' => 'Digite o preço exato do plano para confirmar a publicação.']);
@@ -128,7 +134,7 @@ final class AdminPlanController extends Controller
 
     private function testPlansAllowed(): bool
     {
-        return app()->environment(['local', 'testing']);
+        return (bool) config('n1rota.billing.development_catalog');
     }
 
     private function guarded(callable $statement): void
@@ -137,8 +143,10 @@ final class AdminPlanController extends Controller
             // Savepoint: a recusa do banco não invalida a transação externa.
             DB::transaction($statement);
         } catch (QueryException $exception) {
+            // Só as recusas das nossas regras (RAISE EXCEPTION, SQLSTATE P0001) viram mensagem;
+            // qualquer outro erro do banco segue como erro interno, sem expor detalhes.
             $message = $exception->getPrevious()?->getMessage() ?? $exception->getMessage();
-            if (preg_match('/ERROR:\s+(.+?)(?:\n|CONTEXT|$)/', $message, $match) === 1) {
+            if ($exception->getCode() === 'P0001' && preg_match('/ERROR:\s+(.+?)(?:\n|CONTEXT|$)/', $message, $match) === 1) {
                 throw new ConflictHttpException(trim($match[1]));
             }
 

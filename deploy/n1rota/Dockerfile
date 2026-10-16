@@ -35,8 +35,8 @@ USER www-data
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD php -r "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"
 EXPOSE 9000
 
-# 4. nginx com o SPA e o public/ do Laravel
-FROM nginx:1.27-alpine AS web
+# 4. nginx com o SPA e o public/ do Laravel (imagem sem root: usuário nginx, porta 8080)
+FROM nginxinc/nginx-unprivileged:1.27-alpine AS web
 COPY deploy/n1rota/nginx/n1rota.conf /etc/nginx/conf.d/default.conf
 COPY --from=spa /build/dist /var/www/spa
 COPY backend/public /var/www/n1rota/public

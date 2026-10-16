@@ -224,6 +224,17 @@ final class CommercialPanelTest extends TestCase
         $this->assertSame(3, DB::table('core.admin_audit_log')->where('action', 'like', 'admin.plan_%')->count());
     }
 
+    public function test_outside_development_paid_plans_stay_unpublished_without_a_real_provider(): void
+    {
+        $planId = $this->asAdmin($this->owner)->postJson('/api/v1/admin/plans', $this->newPlan())->assertCreated()->json('data.id');
+        // Catálogo de produção (fora de local/testing) sem provedor real configurado.
+        config(['n1rota.billing.development_catalog' => false, 'n1rota.billing.gateway' => null]);
+        $this->asAdmin($this->owner)->putJson("/api/v1/admin/plans/{$planId}/status", ['status' => 'active', 'confirm_price' => '40.00'])
+            ->assertConflict()
+            ->assertJsonPath('error.message', 'Publicação bloqueada: o pagamento online real ainda não está configurado neste ambiente.');
+        $this->assertSame('draft', DB::table('billing.plans')->where('id', $planId)->value('status'));
+    }
+
     public function test_plan_with_subscriptions_never_changes_price_even_in_draft(): void
     {
         $this->activeSubscription();

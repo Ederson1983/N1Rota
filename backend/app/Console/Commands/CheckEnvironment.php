@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Domain\Tenancy\Database\RlsAudit;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -39,6 +40,8 @@ final class CheckEnvironment extends Command
             'Remetente de e-mail definido' => filled(config('mail.from.address')),
             'Confirmação de e-mail obrigatória' => (bool) config('n1rota.auth.require_verified_email'),
             'Provedor de pagamento simulado desligado' => config('n1rota.billing.gateway') !== 'simulated',
+            // Exigir assinatura sem provedor real bloquearia todos os motoristas.
+            'Cobrança só exigida com provedor de pagamento configurado' => ! config('n1rota.billing.enforce') || filled(config('n1rota.billing.gateway')),
         ];
 
         try {
@@ -48,6 +51,7 @@ final class CheckEnvironment extends Command
         }
 
         $failures = array_keys(array_filter($checks, fn (bool $ok) => ! $ok));
+        $this->pendingForSales();
 
         $this->table(['Verificação', 'Situação'], array_map(
             fn (string $name, bool $ok) => [$name, $ok ? 'ok' : ($strict ? 'FALHA' : 'atenção (local)')],
@@ -70,5 +74,31 @@ final class CheckEnvironment extends Command
         $this->error(count($failures).' verificação(ões) falharam.');
 
         return self::FAILURE;
+    }
+
+    /**
+     * Pendências que não impedem subir o sistema, mas impedem vender: são
+     * informadas (nunca falham o deploy) para não serem tratadas como concluídas.
+     */
+    private function pendingForSales(): void
+    {
+        try {
+            $published = DB::table('legal.documents')->where('status', 'published')->pluck('type')->all();
+        } catch (Throwable) {
+            $published = null;
+        }
+
+        $items = [
+            'Provedor de pagamento real configurado (N1ROTA_BILLING_GATEWAY)' => filled(config('n1rota.billing.gateway')) && config('n1rota.billing.gateway') !== 'simulated',
+            'Termos de Uso publicados no painel' => $published !== null && in_array('terms_of_use', $published, true),
+            'Política de Privacidade publicada no painel' => $published !== null && in_array('privacy_policy', $published, true),
+            'Prazo de apagamento após exclusão definido (N1ROTA_DELETION_ERASE_AFTER_DAYS)' => config('n1rota.privacy.erase_after_days') !== null,
+        ];
+
+        $this->table(['Pendência para vender', 'Situação'], array_map(
+            fn (string $name, bool $ok) => [$name, $ok ? 'ok' : 'pendente'],
+            array_keys($items),
+            $items,
+        ));
     }
 }

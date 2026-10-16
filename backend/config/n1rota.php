@@ -30,6 +30,8 @@ return [
      * (padrão, até o lançamento comercial) todo tenant tem acesso completo.
      */
     'billing' => [
+        // Planos de teste (e publicação sem provedor real) só em desenvolvimento e testes.
+        'development_catalog' => in_array(env('APP_ENV', 'production'), ['local', 'testing'], true),
         'enforce' => (bool) env('N1ROTA_BILLING_ENFORCE', false),
         'gateway' => env('N1ROTA_BILLING_GATEWAY'),
         'simulated_webhook_secret' => (string) env('N1ROTA_BILLING_SIMULATED_WEBHOOK_SECRET', ''),
