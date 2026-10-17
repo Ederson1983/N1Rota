@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSession } from '../../features/session/SessionContext'
 import { Link, NavLink } from 'react-router'
 import { useHistoryOverlay } from '../../lib/hooks/useHistoryOverlay'
 import { useModalDialog } from '../../lib/hooks/useModalDialog'
@@ -20,6 +21,7 @@ interface MobileNavProps {
  * a gaveta/folha; tocar fora também fecha.
  */
 export function MobileNav({ sections, footer }: MobileNavProps) {
+  const { signOut } = useSession()
   const [menuOpen, setMenuOpen] = useState(false)
   const [registerOpen, setRegisterOpen] = useState(false)
   const closeMenu = useHistoryOverlay(menuOpen, () => setMenuOpen(false))
@@ -136,6 +138,17 @@ export function MobileNav({ sections, footer }: MobileNavProps) {
           </button>
         </div>
         <SideNav sections={sections} replace onNavigate={() => closeMenu({ navigated: true })} />
+        <button
+          type="button"
+          className={styles.drawerSignOut}
+          onClick={() => {
+            closeMenu()
+            void signOut()
+          }}
+        >
+          <Icon name="logout" />
+          <span>Sair</span>
+        </button>
         <p className={styles.sidebarFooter}>{footer}</p>
       </dialog>
     </>

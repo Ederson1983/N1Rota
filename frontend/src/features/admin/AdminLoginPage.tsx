@@ -7,6 +7,7 @@ import { AuthLayout } from '../auth/AuthLayout'
 import styles from '../auth/auth.module.css'
 import { RememberLoginOption, useRememberedLogin } from '../auth/rememberedLogin'
 import { useAdminSession } from './AdminSessionContext'
+import { NissitechLockup } from './NissitechBrand'
 
 export function AdminLoginPage() {
   const { signIn } = useAdminSession()
@@ -33,6 +34,7 @@ export function AdminLoginPage() {
 
   return (
     <AuthLayout
+      brand={<NissitechLockup />}
       title="Painel Nissitech"
       subtitle="Acesso restrito à equipe Nissitech."
       footer={<>Contas de motoristas entram pela tela de login do N1Rota.</>}

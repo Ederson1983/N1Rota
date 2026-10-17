@@ -5,6 +5,8 @@ import styles from './AuthLayout.module.css'
 const COPYRIGHT_YEAR = new Date().getFullYear()
 
 interface AuthLayoutProps {
+  /** Marca do topo: por padrão a do produto N1Rota; o painel usa a da Nissitech. */
+  brand?: ReactNode
   title: string
   subtitle: string
   children: ReactNode
@@ -12,12 +14,10 @@ interface AuthLayoutProps {
 }
 
 /** Card central inspirado na tela de setup do Rota Livre. */
-export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProps) {
+export function AuthLayout({ title, subtitle, children, footer, brand }: AuthLayoutProps) {
   return (
     <main className={styles.page}>
-      <div className={styles.brand}>
-        <Brand size="lg" />
-      </div>
+      <div className={styles.brand}>{brand ?? <Brand size="lg" />}</div>
       <section className={styles.card} aria-labelledby="auth-title">
         <h1 id="auth-title" className={styles.title}>
           {title}

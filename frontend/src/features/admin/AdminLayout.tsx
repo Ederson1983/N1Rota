@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button'
 import { LoadingState } from '../../components/ui/StatusViews'
 import { AdminLoginPage } from './AdminLoginPage'
 import { useAdminSession } from './AdminSessionContext'
+import { NissitechSymbol } from './NissitechBrand'
 import styles from './AdminLayout.module.css'
 
 const LINKS = [
@@ -36,7 +37,10 @@ export function AdminLayout() {
       <header className={styles.header}>
         <div className={styles.brand}>
           <Brand />
-          <span className={styles.badge}>Painel Nissitech</span>
+          <span className={styles.badge}>
+            <NissitechSymbol />
+            Painel Nissitech
+          </span>
         </div>
         <nav aria-label="Painel" className={styles.nav}>
           {LINKS.map((link) => (

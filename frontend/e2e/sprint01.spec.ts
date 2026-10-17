@@ -118,11 +118,20 @@ test('motorista registra ganhos e outro motorista não acessa esses dados', asyn
   await dialog.getByRole('button', { name: 'Excluir' }).click()
   await expect(page.getByText('Nenhum ganho neste mês')).toBeVisible()
 
-  await page
-    .getByRole('button', { name: /Trocar perfil ou sair/ })
-    .filter({ visible: true })
-    .click()
-  await page.getByRole('button', { name: 'Sair', exact: true }).filter({ visible: true }).click()
+  if (isMobile()) {
+    // Celular: "Sair" fica ao final do menu (gaveta); o seletor do topo só troca perfil.
+    await page.getByRole('button', { name: 'Mais' }).click()
+    await page
+      .getByRole('dialog', { name: 'Menu de módulos' })
+      .getByRole('button', { name: 'Sair', exact: true })
+      .click()
+  } else {
+    await page
+      .getByRole('button', { name: /Trocar perfil ou sair/ })
+      .filter({ visible: true })
+      .click()
+    await page.getByRole('button', { name: 'Sair', exact: true }).filter({ visible: true }).click()
+  }
   await expect(page.getByRole('heading', { name: 'Entrar no N1Rota' })).toBeVisible()
 
   const afterLogout = await apiGet(page, '/api/v1/me')

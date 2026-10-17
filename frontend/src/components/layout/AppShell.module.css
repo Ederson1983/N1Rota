@@ -214,6 +214,30 @@
   font-weight: 600;
 }
 
+/* "Sair" ao final do menu do celular. */
+.drawerSignOut {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: calc(100% - 2 * var(--space-3));
+  min-height: var(--touch-target);
+  margin: var(--space-3) var(--space-3) 0;
+  padding: 0 var(--space-3);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text2);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.drawerSignOut:hover,
+.drawerSignOut:focus-visible {
+  color: var(--text);
+  background: var(--bg3);
+}
+
 .sidebarFooter {
   padding: var(--space-3) var(--space-5);
   border-top: 1px solid var(--border);

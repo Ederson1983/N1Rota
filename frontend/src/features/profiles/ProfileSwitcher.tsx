@@ -12,13 +12,15 @@ import styles from './ProfileSwitcher.module.css'
 interface ProfileSwitcherProps {
   /** Alinhamento do painel: 'end' quando o gatilho fica à direita da tela. */
   align?: 'start' | 'end'
+  /** No celular o "Sair" fica no menu (gaveta); o seletor do topo só troca perfil. */
+  showSignOut?: boolean
 }
 
 /**
  * Identificação do motorista e troca entre perfis owner/renter
  * (equivalente ao bloco "trocar perfil →" da sidebar original).
  */
-export function ProfileSwitcher({ align = 'start' }: ProfileSwitcherProps) {
+export function ProfileSwitcher({ align = 'start', showSignOut = true }: ProfileSwitcherProps) {
   const { user, profiles, activeProfile, selectProfile, addProfile, signOut } =
     useAuthenticatedSession()
   const { notify } = useToast()
@@ -70,7 +72,9 @@ export function ProfileSwitcher({ align = 'start' }: ProfileSwitcherProps) {
           <ProfileBadge type={activeProfile.profile_type} />
         </span>
         <Icon name="chevronDown" className={open ? styles.chevronOpen : styles.chevron} />
-        <span className="visually-hidden">Trocar perfil ou sair</span>
+        <span className="visually-hidden">
+          {showSignOut ? 'Trocar perfil ou sair' : 'Trocar perfil'}
+        </span>
       </button>
 
       {open && (
@@ -108,11 +112,15 @@ export function ProfileSwitcher({ align = 'start' }: ProfileSwitcherProps) {
             </button>
           ))}
 
-          <div className={styles.divider} />
-          <button type="button" className={styles.logout} onClick={() => void signOut()}>
-            <Icon name="logout" size={16} />
-            Sair
-          </button>
+          {showSignOut && (
+            <>
+              <div className={styles.divider} />
+              <button type="button" className={styles.logout} onClick={() => void signOut()}>
+                <Icon name="logout" size={16} />
+                Sair
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

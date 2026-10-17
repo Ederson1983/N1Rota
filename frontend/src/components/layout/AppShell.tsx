@@ -72,7 +72,7 @@ function ShellLayout() {
       <header className={styles.topbar}>
         <Brand />
         <div className={styles.topbarProfile}>
-          <ProfileSwitcher align="end" />
+          <ProfileSwitcher align="end" showSignOut={false} />
         </div>
       </header>
 

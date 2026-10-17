@@ -21,6 +21,9 @@
 }
 
 .badge {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
   padding: 2px 10px;
   font-size: var(--text-xs);
   font-weight: 700;
