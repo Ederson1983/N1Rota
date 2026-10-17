@@ -15,6 +15,7 @@ use App\Domain\Sales\Enums\IntentStatus;
 use App\Domain\Sales\Models\CheckoutIntent;
 use App\Http\ApiProblem;
 use App\Http\Controllers\Controller;
+use App\Rules\AcceptsMail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -64,7 +65,7 @@ final class CheckoutIntentController extends Controller
         $validated = $request->validate([
             'plan_code' => ['nullable', 'string', 'max:40'],
             'name' => $user === null ? ['required', 'string', 'min:2', 'max:120'] : ['nullable'],
-            'email' => $user === null ? ['required', 'string', 'email', 'max:254'] : ['nullable'],
+            'email' => $user === null ? ['required', 'string', 'email', 'max:254', new AcceptsMail] : ['nullable'],
             'attribution' => ['nullable', 'array'],
             'consent' => ['nullable', 'array'],
             // Aceite dos documentos legais: explícito e separado do consentimento de marketing.

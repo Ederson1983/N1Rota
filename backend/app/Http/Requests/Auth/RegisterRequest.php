@@ -4,6 +4,7 @@ namespace App\Http\Requests\Auth;
 
 use App\Domain\Finance\Enums\ProfileType;
 use App\Domain\Identity\Models\User;
+use App\Rules\AcceptsMail;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -25,7 +26,7 @@ final class RegisterRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'min:2', 'max:120'],
-            'email' => ['required', 'string', 'email', 'max:254', Rule::unique(User::class, 'email')],
+            'email' => ['required', 'string', 'email', 'max:254', new AcceptsMail, Rule::unique(User::class, 'email')],
             'password' => ['required', 'string', 'confirmed', 'max:'.self::MAX_PASSWORD_LENGTH, Password::defaults()],
             'profile_type' => ['required', Rule::enum(ProfileType::class)],
         ];

@@ -25,6 +25,8 @@ export function backendEnv(): NodeJS.ProcessEnv {
     BCRYPT_ROUNDS: '4',
     // E-mails vão para a fila em produção (worker); no E2E não há worker: entrega imediata.
     QUEUE_CONNECTION: 'sync',
+    // Contas de teste usam domínios fictícios: sem checagem de MX no E2E.
+    N1ROTA_CHECK_EMAIL_DOMAIN: 'false',
     // Funil comercial (Sprint 06): provedor SIMULADO, sem dinheiro real.
     N1ROTA_BILLING_GATEWAY: 'simulated',
     N1ROTA_BILLING_SIMULATED_WEBHOOK_SECRET: 'segredo-do-e2e',

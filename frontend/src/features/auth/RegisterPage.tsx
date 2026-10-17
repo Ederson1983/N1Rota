@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { ChoiceCards, type Choice } from '../../components/ui/ChoiceCards'
-import { TextField } from '../../components/ui/Field'
+import { PasswordField, TextField } from '../../components/ui/Field'
 import { ApiError } from '../../lib/api/ApiError'
 import type { ProfileType } from '../../lib/api/contracts'
 import { PROFILE_DESCRIPTIONS, PROFILE_LABELS } from '../profiles/labels'
@@ -97,9 +97,8 @@ export function RegisterPage() {
           onChange={(event) => setEmail(event.target.value)}
           error={error?.fieldError('email')}
         />
-        <TextField
+        <PasswordField
           label="Senha"
-          type="password"
           autoComplete="new-password"
           hint="Mínimo de 8 caracteres, com letras e números."
           required
@@ -107,9 +106,8 @@ export function RegisterPage() {
           onChange={(event) => setPassword(event.target.value)}
           error={error?.fieldError('password')}
         />
-        <TextField
+        <PasswordField
           label="Confirme a senha"
-          type="password"
           autoComplete="new-password"
           required
           value={passwordConfirmation}

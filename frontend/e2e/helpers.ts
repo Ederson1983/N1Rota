@@ -48,7 +48,7 @@ export async function register(
   await page.getByLabel('Seu nome').fill(name)
   await page.getByLabel('E-mail').fill(email)
   await page.getByLabel('Senha', { exact: true }).fill(PASSWORD)
-  await page.getByLabel('Confirme a senha').fill(PASSWORD)
+  await page.getByLabel('Confirme a senha', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Começar →' }).click()
   await confirmEmail(page, email)
 }

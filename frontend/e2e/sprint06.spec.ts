@@ -95,8 +95,8 @@ test('anúncio → contratação → pagamento aprovado → ativação → perfi
 
   await page.goto(await linkFromLatestEmail(email, 'Ative sua conta do N1Rota'))
   await expect(page.getByRole('heading', { name: 'Crie sua senha, Rafa' })).toBeVisible()
-  await page.getByLabel('Nova senha').fill(PASSWORD)
-  await page.getByLabel('Confirme a senha').fill(PASSWORD)
+  await page.getByLabel('Nova senha', { exact: true }).fill(PASSWORD)
+  await page.getByLabel('Confirme a senha', { exact: true }).fill(PASSWORD)
   await expectNoHorizontalScroll(page)
   await evidence(page, '33-ativacao')
   await page.getByRole('button', { name: 'Ativar e entrar' }).click()
@@ -154,7 +154,7 @@ test('quem já tem conta entra antes e a assinatura vai para a própria conta', 
   await page.getByRole('button', { name: 'Entrar para continuar' }).click()
 
   await page.getByLabel('E-mail').fill(email)
-  await page.getByLabel('Senha').fill(PASSWORD)
+  await page.getByLabel('Senha', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Entrar' }).click()
 
   await expect(page).toHaveURL(/\/contratar\?utm_source=instagram/)

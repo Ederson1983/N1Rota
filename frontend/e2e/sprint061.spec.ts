@@ -36,7 +36,7 @@ async function loginAsNewAdmin(page: Page, role: 'owner' | 'manager' | 'viewer')
 
   await page.goto('/admin')
   await page.getByLabel('E-mail').fill(email)
-  await page.getByLabel('Senha').fill(password)
+  await page.getByLabel('Senha', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Entrar no painel' }).click()
   await expect(page.getByRole('heading', { name: 'Visão geral' })).toBeVisible()
 }

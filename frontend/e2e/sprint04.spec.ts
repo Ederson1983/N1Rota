@@ -31,7 +31,7 @@ test('redefinição de senha pelo e-mail encerra a sessão e troca a senha', asy
 
   await page.goto(await linkFromLatestEmail(email, 'Redefinição de senha do N1Rota'))
   await page.getByLabel('Nova senha', { exact: true }).fill(NEW_PASSWORD)
-  await page.getByLabel('Confirme a nova senha').fill(NEW_PASSWORD)
+  await page.getByLabel('Confirme a nova senha', { exact: true }).fill(NEW_PASSWORD)
   await evidence(page, '22-nova-senha')
   await page.getByRole('button', { name: 'Salvar nova senha' }).click()
   await expect(page.getByText('Senha redefinida. Entre com a nova senha.')).toBeVisible()

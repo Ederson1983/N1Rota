@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
-import { TextField } from '../../components/ui/Field'
+import { PasswordField, TextField } from '../../components/ui/Field'
 import { ApiError } from '../../lib/api/ApiError'
 import { AuthLayout } from '../auth/AuthLayout'
 import styles from '../auth/auth.module.css'
@@ -44,9 +44,8 @@ export function AdminLoginPage() {
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />
-        <TextField
+        <PasswordField
           label="Senha"
-          type="password"
           autoComplete="current-password"
           required
           value={password}

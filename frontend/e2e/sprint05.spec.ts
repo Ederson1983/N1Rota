@@ -36,7 +36,7 @@ test('motorista baixa a cópia dos dados e exclui a conta com confirmação por 
   expect((await readFile(await copy.path())).subarray(0, 5).toString()).toBe('%PDF-')
 
   await privacy.getByRole('button', { name: 'Excluir minha conta' }).click()
-  await privacy.getByLabel('Confirme com a sua senha').fill(PASSWORD)
+  await privacy.getByLabel('Confirme com a sua senha', { exact: true }).fill(PASSWORD)
   await expectNoHorizontalScroll(page)
   await evidence(page, '24-privacidade')
   await privacy.getByRole('button', { name: 'Enviar link de confirmação' }).click()
@@ -74,7 +74,7 @@ test('equipe Nissitech consulta contas no painel e a consulta é auditada', asyn
   await page.goto('/admin')
   await expect(page.getByRole('heading', { name: 'Painel Nissitech' })).toBeVisible()
   await page.getByLabel('E-mail').fill(adminEmail)
-  await page.getByLabel('Senha').fill(adminPassword)
+  await page.getByLabel('Senha', { exact: true }).fill(adminPassword)
   await page.getByRole('button', { name: 'Entrar no painel' }).click()
   await expect(page.getByRole('heading', { name: 'Visão geral' })).toBeVisible()
 

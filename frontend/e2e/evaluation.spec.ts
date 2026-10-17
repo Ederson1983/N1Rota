@@ -37,7 +37,7 @@ test('equipe concede 15 dias de avaliação e lê a avaliação do participante'
   const password = /Senha \(exibida uma única vez\): (\S+)/.exec(output)?.[1] ?? ''
   await admin.goto('/admin')
   await admin.getByLabel('E-mail').fill(adminEmail)
-  await admin.getByLabel('Senha').fill(password)
+  await admin.getByLabel('Senha', { exact: true }).fill(password)
   await admin.getByRole('button', { name: 'Entrar no painel' }).click()
   await expect(admin.getByRole('heading', { name: 'Visão geral' })).toBeVisible()
   await admin.goto('/admin/avaliacao')

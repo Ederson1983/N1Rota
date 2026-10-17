@@ -1,10 +1,12 @@
 import {
   useId,
+  useState,
   type InputHTMLAttributes,
   type ReactNode,
   type Ref,
   type SelectHTMLAttributes,
 } from 'react'
+import { Icon } from '../icons/Icon'
 import styles from './Field.module.css'
 
 interface FieldShellProps {
@@ -79,6 +81,51 @@ export function TextField({
           aria-describedby={describedBy(id, hint, error)}
           {...inputProps}
         />
+      </div>
+    </FieldShell>
+  )
+}
+
+type PasswordFieldProps = Omit<TextFieldProps, 'type' | 'prefix'>
+
+/**
+ * Campo de senha com botão "mostrar/ocultar". Começa oculta; o botão só troca
+ * o type do próprio campo (nada é enviado, registrado ou guardado). name e
+ * autocomplete continuam os mesmos: o preenchimento automático não muda.
+ */
+export function PasswordField({
+  label,
+  hint,
+  error,
+  className,
+  ref,
+  ...inputProps
+}: PasswordFieldProps) {
+  const id = useId()
+  const [visible, setVisible] = useState(false)
+
+  return (
+    <FieldShell id={id} label={label} hint={hint} error={error}>
+      <div className={[styles.control, styles.withToggle].join(' ')}>
+        <input
+          ref={ref}
+          id={id}
+          className={[styles.input, className].filter(Boolean).join(' ')}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(id, hint, error)}
+          {...inputProps}
+          type={visible ? 'text' : 'password'}
+        />
+        <button
+          type="button"
+          className={styles.toggle}
+          aria-label={visible ? `Ocultar ${label.toLowerCase()}` : `Mostrar ${label.toLowerCase()}`}
+          aria-pressed={visible}
+          aria-controls={id}
+          onClick={() => setVisible((current) => !current)}
+        >
+          <Icon name={visible ? 'eyeOff' : 'eye'} size={18} />
+        </button>
       </div>
     </FieldShell>
   )

@@ -28,6 +28,9 @@ x-laravel: &laravel
   # internal: banco e nginx. egress: saída para SMTP (Brevo), provedores de
   # pagamento e APIs de anúncio — a rede internal não tem rota para fora.
   networks: [internal, egress]
+  # Consultas DNS curtas (o padrão do Alpine é 5 s x 2 tentativas): validação de
+  # e-mail e SMTP não ficam presos se o DNS estiver lento.
+  dns_opt: ["timeout:2", "attempts:1"]
 
 services:
   app:

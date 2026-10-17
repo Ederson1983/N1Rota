@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
-import { TextField } from '../../components/ui/Field'
+import { PasswordField } from '../../components/ui/Field'
 import { LoadingState } from '../../components/ui/StatusViews'
 import { ApiError } from '../../lib/api/ApiError'
 import { useSession } from '../session/SessionContext'
@@ -102,9 +102,8 @@ export function ActivationPage() {
               Conta: <strong>{account.email}</strong>. Use uma senha que só você saiba.
             </p>
             {error && !error.isValidation && <Alert tone="danger">{error.message}</Alert>}
-            <TextField
+            <PasswordField
               label="Nova senha"
-              type="password"
               autoComplete="new-password"
               required
               value={password}
@@ -112,9 +111,8 @@ export function ActivationPage() {
               error={error?.fieldError('password')}
               hint="Mínimo de 8 caracteres."
             />
-            <TextField
+            <PasswordField
               label="Confirme a senha"
-              type="password"
               autoComplete="new-password"
               required
               value={confirmation}

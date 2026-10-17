@@ -20,6 +20,10 @@ return [
         'login_attempts_per_minute' => (int) env('N1ROTA_LOGIN_ATTEMPTS_PER_MINUTE', 5),
         'registrations_per_hour' => (int) env('N1ROTA_REGISTRATIONS_PER_HOUR', 10),
         'password_min_length' => (int) env('N1ROTA_PASSWORD_MIN_LENGTH', 8),
+        // Recusa e-mails cujo domínio não recebe mensagens (sem MX/A). Desligado nos testes (sem DNS real).
+        'check_email_domain' => (bool) env('N1ROTA_CHECK_EMAIL_DOMAIN', true),
+        // Consulta que falha depois disto (ms) = DNS lento/fora: o cadastro é aceito.
+        'email_dns_slow_ms' => (int) env('N1ROTA_EMAIL_DNS_SLOW_MS', 1000),
         // Inatividade que encerra a autenticação (decisão do proprietário: 30 minutos, sempre).
         'idle_minutes' => (int) env('N1ROTA_IDLE_MINUTES', 30),
         // Dados financeiros só depois de confirmar a posse do e-mail.

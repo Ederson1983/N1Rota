@@ -2,7 +2,7 @@ import { useCallback, useState, type FormEvent } from 'react'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
-import { TextField } from '../../components/ui/Field'
+import { PasswordField } from '../../components/ui/Field'
 import { useToast } from '../../components/ui/toast/ToastContext'
 import { ApiError } from '../../lib/api/ApiError'
 import { useApiResource } from '../../lib/hooks/useApiResource'
@@ -152,9 +152,8 @@ export function PrivacyCard() {
                 <li>Se quiser guardar seus dados, baixe a cópia antes.</li>
               </ul>
             </Alert>
-            <TextField
+            <PasswordField
               label="Confirme com a sua senha"
-              type="password"
               autoComplete="current-password"
               required
               value={password}

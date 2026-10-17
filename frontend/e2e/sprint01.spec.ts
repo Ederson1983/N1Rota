@@ -130,7 +130,7 @@ test('motorista registra ganhos e outro motorista não acessa esses dados', asyn
 
   // 8. Novo login com a mesma conta.
   await page.getByLabel('E-mail').fill(aliceEmail)
-  await page.getByLabel('Senha').fill(PASSWORD)
+  await page.getByLabel('Senha', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Entrar' }).click()
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
 })
@@ -138,7 +138,7 @@ test('motorista registra ganhos e outro motorista não acessa esses dados', asyn
 test('credenciais inválidas exibem mensagem genérica', async ({ page }) => {
   await page.goto('/entrar')
   await page.getByLabel('E-mail').fill(uniqueEmail('inexistente'))
-  await page.getByLabel('Senha').fill('qualquer123')
+  await page.getByLabel('Senha', { exact: true }).fill('qualquer123')
   await page.getByRole('button', { name: 'Entrar' }).click()
   await expect(page.getByRole('alert')).toHaveText('E-mail ou senha incorretos.')
 })

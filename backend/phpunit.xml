@@ -36,5 +36,7 @@
         <!-- Valores locais da .env que não podem vazar para os testes. -->
         <env name="N1ROTA_SALES_DEFAULT_PLAN" value="" force="true"/>
         <env name="N1ROTA_DEV_MAILBOX_URL" value="" force="true"/>
+        <!-- Sem DNS real nos testes; o teste da regra usa uma resolução simulada. -->
+        <env name="N1ROTA_CHECK_EMAIL_DOMAIN" value="false" force="true"/>
     </php>
 </phpunit>

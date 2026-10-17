@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
-import { TextField } from '../../components/ui/Field'
+import { PasswordField, TextField } from '../../components/ui/Field'
 import { ApiError } from '../../lib/api/ApiError'
 import { useSession } from '../session/SessionContext'
 import { resetPassword } from './authApi'
@@ -63,9 +63,8 @@ export function ResetPasswordPage() {
           {linkError && <Alert tone="danger">{linkError}</Alert>}
           {error && !error.isValidation && <Alert tone="danger">{error.message}</Alert>}
           <TextField label="E-mail" type="email" value={email} readOnly autoComplete="username" />
-          <TextField
+          <PasswordField
             label="Nova senha"
-            type="password"
             autoComplete="new-password"
             required
             hint="Mínimo de 8 caracteres, com letras e números."
@@ -73,9 +72,8 @@ export function ResetPasswordPage() {
             error={error?.fieldError('password')}
             onChange={(event) => setPassword(event.target.value)}
           />
-          <TextField
+          <PasswordField
             label="Confirme a nova senha"
-            type="password"
             autoComplete="new-password"
             required
             value={confirmation}
