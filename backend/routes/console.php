@@ -18,3 +18,6 @@ Schedule::command('n1rota:billing:maintain')->hourly()->withoutOverlapping();
 
 // Conciliação diária do billing real: divergências ficam no log do scheduler (a rotina não corrige nada).
 Schedule::command('n1rota:billing:reconcile')->dailyAt('05:00')->withoutOverlapping();
+
+// Cache em banco: remove entradas vencidas (chaves dos limitadores por cliente não ficam guardadas).
+Schedule::command('n1rota:cache:prune-expired')->hourly()->withoutOverlapping();

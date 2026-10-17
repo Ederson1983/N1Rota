@@ -35,6 +35,25 @@ Status: aceita (Sprint 06). **Gateway real, Meta e Google ainda não ativos.**
 - **Provedor simulado:** `openCheckout` aponta para `/pagamento-simulado/{ref}` no SPA. O resultado vira
   webhook assinado (HMAC) pelo mesmo caminho dos reais (`ProcessWebhook`). Existe somente em local/testing.
 
+## Dados do beacon e dos logs (o que chega, para quê, quem acessa)
+
+| Componente | Recebe | Guarda | Para quê | Acesso |
+| --- | --- | --- | --- | --- |
+| Site (navegador) | escolha de cookies | `localStorage` do visitante | lembrar a escolha | só o navegador |
+| Botão "Assinar" (site → `/contratar`) | `plano` sempre; UTMs e `lp` só com medição; `gclid`/`gbraid`/`wbraid`/`fbclid` só com publicidade | — | atribuição da campanha | — |
+| `POST /api/v1/sales/beacon` | evento, página, UTMs (só com medição) | `sales.funnel_events`: evento, página, UTMs saneadas (sem IP, navegador ou identificador) | contagem de visitas da página de vendas | painel (Funil), sem dado individual |
+| Limitador do beacon e do funil | IP da requisição | cache em banco: **HMAC** do IP com `APP_KEY`, vence com a janela (1 min a 1 h) e é removido pelo `n1rota:cache:prune-expired` (de hora em hora) | conter abuso | aplicação |
+| Caddy (borda) | IP, navegador, URL | log JSON no Docker (10 MB × 5): IP truncado (/24, /48), sem navegador, `Referer` nem query; `Cookie`/`Authorization` omitidos pelo Caddy | diagnóstico e abuso por rede | root da VPS |
+| nginx do N1Rota | requisição vinda do Caddy | log mínimo: hora, método, caminho sem query, status, bytes, duração | diagnóstico | root da VPS |
+| PHP-FPM | requisição vinda do nginx | formato padrão: IP **interno** do nginx, método, caminho sem query, status | diagnóstico | root da VPS |
+| Laravel | — | `stderr`, nível `warning`; não registra corpo de requisição | erros | root da VPS |
+
+Fora do beacon, guardam IP por decisão de segurança: a auditoria do painel (`core.admin_audit_log`) e os
+pedidos de privacidade (evidência do pedido). O aceite de termos guarda só o HMAC do IP.
+
+Não verificável pelo repositório: o comportamento efetivo na VPS (logs do Docker, rotação, quem tem
+acesso root) e os logs de provedores externos (Hostinger, Google, Meta).
+
 ## Para um gateway real
 
 Implementar `PaymentGateway::openCheckout` e `parseWebhook` (com `checkoutReference` no primeiro pagamento)

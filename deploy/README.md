@@ -121,8 +121,10 @@ docker compose --project-directory /srv/n1rota -f /srv/n1rota/repo/deploy/n1rota
 | Camada | O que existe | Situação |
 | --- | --- | --- |
 | Backup local | `backup-postgres.sh`: `pg_dump -Fc` diário, gravado pelo host (600), validado com `pg_restore --list`, SHA-256, retenção 14 dias mantendo sempre os 7 mais recentes | pronto |
-| Backup externo | o mesmo script copia via `rclone` se `BACKUP_REMOTE` estiver definido | **pendente: contratar armazenamento e configurar o rclone** |
+| Backup externo (Nissitech Backups) | `backup-remote.sh` (chamado pelo backup): só aceita remoto rclone **crypt** sobre Google Drive com `scope = drive.file`; criptografa conteúdo e nomes antes do envio e confere com `rclone cryptcheck` | código e testes prontos (`deploy/tests`); **pendente na VPS: instalar rclone, criar os remotos, autorizar o OAuth e guardar a chave fora da VPS** |
+| Retenção remota | `backup-remote.sh prune`: apaga cópias com mais de `BACKUP_REMOTE_KEEP_DAYS`, preservando `BACKUP_REMOTE_KEEP_MIN` | **desligada** até a empresa aprovar o prazo (exige também `BACKUP_REMOTE_PRUNE=true`) |
 | Teste de restauração | `restore-check.sh` (semanal): checksum, restauração num banco temporário, tabelas essenciais e nº de migrations | pronto |
+| Restauração da cópia externa | `restore-from-remote.sh`: baixa, descriptografa, confere o checksum e roda o `restore-check.sh` na cópia | código e testes prontos; ensaio real com o Drive pendente |
 | Recuperação completa | procedimento abaixo | manual; ensaiar antes de vender |
 
 Sem cópia externa, perder a VPS significa perder os dados. O volume `pgdata` sobrevive
@@ -140,6 +142,50 @@ C=(docker compose --project-directory /srv/n1rota -f /srv/n1rota/repo/deploy/n1r
 ```
 
 Dados gravados entre o backup e a recuperação são perdidos; avalie antes.
+
+### 5.1 Nissitech Backups (rclone crypt + Google Drive)
+
+O dump nunca sai da VPS em texto puro: `BACKUP_REMOTE` precisa apontar para um remoto
+**crypt**, e o `backup-remote.sh` recusa qualquer outro tipo (teste "remoto sem criptografia
+interrompe o backup"). Na VPS, como root (nada disso vai para o repositório):
+
+```bash
+apt install rclone                       # ou o pacote oficial de rclone.org
+install -d -m 700 /root/.config/rclone
+rclone config                            # cria os dois remotos abaixo
+chmod 600 /root/.config/rclone/rclone.conf
+```
+
+- `nissitech-drive` (tipo `drive`): **scope = drive.file** e um *client ID* OAuth próprio da
+  Nissitech (Google Cloud). A autorização é feita uma vez com `rclone authorize` num computador
+  com navegador; o token fica só no `rclone.conf` da VPS. Nunca copie o token para chats,
+  tickets ou repositórios.
+- `nissitech-crypt` (tipo `crypt`): `remote = nissitech-drive:nissitech-backups`,
+  `filename_encryption = standard`, senha e *salt* (`password2`) longos e aleatórios.
+- No crontab: `BACKUP_REMOTE=nissitech-crypt:n1rota`.
+
+**Guarde as duas senhas do crypt fora da VPS** (gerenciador de senhas da empresa). Elas ficam no
+`rclone.conf` apenas ofuscadas, não cifradas: quem lê o arquivo lê a chave, por isso o
+`backup-remote.sh` exige permissão 600 no arquivo e 700 no diretório. Se a VPS for perdida sem
+essa cópia das senhas, os backups do Drive não podem ser lidos.
+
+**Escopo solicitado × concedido.** O `backup-remote.sh` confere o escopo que o rclone
+**solicita** (`scope = drive.file` no `rclone.conf`). O escopo **concedido** depende da tela de
+consentimento OAuth e do que foi aprovado no login: confira em *Conta Google → Segurança →
+Conexões com apps e serviços de terceiros* que o app aparece com acesso apenas "aos arquivos
+criados por ele". Se aparecer acesso total ao Drive, revogue e autorize de novo com `drive.file`.
+Esse ponto não é verificável pelo repositório.
+
+Verificação, teste e restauração:
+
+```bash
+BACKUP_REMOTE=nissitech-crypt:n1rota /srv/n1rota/repo/deploy/scripts/backup-remote.sh preflight
+BACKUP_REMOTE=nissitech-crypt:n1rota /srv/n1rota/repo/deploy/scripts/restore-from-remote.sh   # banco temporário
+```
+
+Testes sem credenciais nem Drive (remoto local + crypt com chaves aleatórias, contêiner descartável):
+`deploy/tests/run-backup-tests.sh`. Ensaio de ponta a ponta com PostgreSQL real no ambiente local
+(banco de teste → criptografia → recuperação → restauração isolada): `deploy/tests/restore-drill.local.sh`.
 
 ## 6. E-mail e cobrança
 

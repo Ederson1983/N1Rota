@@ -15,9 +15,21 @@
 		-Server
 	}
 	encode zstd gzip
+	# Log de acesso minimizado: IP truncado (/24 e /48, suficiente para abuso por
+	# rede), sem navegador, origem nem query (UTMs e gclid/fbclid ficam fora).
+	# Cookie e Authorization já são omitidos pelo Caddy.
 	log {
 		output stdout
-		format json
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip ip_mask 24 48
+				request>client_ip ip_mask 24 48
+				request>headers>User-Agent delete
+				request>headers>Referer delete
+				request>uri regexp \?.*$ ""
+			}
+		}
 	}
 }
 

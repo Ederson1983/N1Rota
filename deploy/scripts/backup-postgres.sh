@@ -4,11 +4,17 @@
 # - dump validado com pg_restore --list antes de ser aceito;
 # - retenção local: apaga os mais antigos que BACKUP_KEEP_DAYS, mas mantém sempre
 #   os BACKUP_KEEP_MIN mais recentes (backup parado não zera o histórico);
-# - cópia externa opcional via rclone (BACKUP_REMOTE, ex.: "b2:nissitech-backups/n1rota").
-#   Sem BACKUP_REMOTE, o backup fica SÓ nesta VPS — não protege contra perda do servidor.
+# - cópia externa opcional (Nissitech Backups, backup-remote.sh): BACKUP_REMOTE deve
+#   ser um remoto rclone do tipo crypt (ex.: "nissitech-crypt:n1rota"); o arquivo é
+#   criptografado antes de sair da VPS e conferido depois do envio. Sem BACKUP_REMOTE,
+#   o backup fica SÓ nesta VPS — não protege contra perda do servidor.
+# Qualquer falha (dump, validação, criptografia, autenticação, envio, conferência)
+# encerra com código diferente de zero e sem a linha final "Backup concluído".
 # Agendado pelo cron do host (deploy/scripts/crontab.example).
 set -euo pipefail
 umask 077
+# shellcheck source=deploy/scripts/backup-remote.sh
+source "$(dirname "${BASH_SOURCE[0]}")/backup-remote.sh"
 
 BASE="${N1ROTA_BASE:-/srv/n1rota}"
 ENV_COMPOSE="$BASE/.env.compose"
@@ -35,9 +41,8 @@ mv "$DIR/$FILE.partial" "$DIR/$FILE"
 (cd "$DIR" && sha256sum "$FILE" > "$FILE.sha256")
 
 if [[ -n "${BACKUP_REMOTE:-}" ]]; then
-  rclone copy "$DIR/$FILE" "$BACKUP_REMOTE"
-  rclone copy "$DIR/$FILE.sha256" "$BACKUP_REMOTE"
-  echo "Cópia externa: $BACKUP_REMOTE/$FILE"
+  remote_upload "$DIR/$FILE"
+  remote_prune
 else
   echo "AVISO: BACKUP_REMOTE não definido — sem cópia fora da VPS."
 fi
@@ -51,4 +56,4 @@ for old in "${dumps[@]:$KEEP_MIN}"; do
 done
 rm -f "$DIR"/*.partial 2>/dev/null || true
 
-echo "Backup: $DIR/$FILE ($(du -h "$DIR/$FILE" | cut -f1))"
+echo "Backup concluído: $DIR/$FILE ($(du -h "$DIR/$FILE" | cut -f1))"

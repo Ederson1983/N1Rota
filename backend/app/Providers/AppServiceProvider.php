@@ -78,17 +78,27 @@ class AppServiceProvider extends ServiceProvider
         });
     }
 
+    /**
+     * Chave do limitador por cliente: HMAC do IP com a chave da aplicação. O
+     * cache guarda só esse valor (nunca o IP, nem um md5 do IP, que seria
+     * reversível por força bruta) e ele vence com a janela do limite.
+     */
+    public static function clientKey(Request $request): string
+    {
+        return substr(hash_hmac('sha256', (string) $request->ip(), (string) config('app.key')), 0, 32);
+    }
+
     private function configureRateLimiting(): void
     {
         RateLimiter::for('login', function (Request $request) {
             $email = mb_strtolower((string) $request->input('email'));
 
-            return Limit::perMinute(config('n1rota.auth.login_attempts_per_minute'))->by($email.'|'.$request->ip());
+            return Limit::perMinute(config('n1rota.auth.login_attempts_per_minute'))->by($email.'|'.self::clientKey($request));
         });
 
         RateLimiter::for(
             'register',
-            fn (Request $request) => Limit::perHour(config('n1rota.auth.registrations_per_hour'))->by($request->ip()),
+            fn (Request $request) => Limit::perHour(config('n1rota.auth.registrations_per_hour'))->by(self::clientKey($request)),
         );
 
         // Por e-mail e por IP: impede tanto o bombardeio de uma caixa quanto a varredura de endereços.
@@ -98,13 +108,13 @@ class AppServiceProvider extends ServiceProvider
 
             return [
                 Limit::perMinutes(15, $perWindow)->by('email|'.$email),
-                Limit::perMinutes(15, $perWindow * 4)->by('ip|'.$request->ip()),
+                Limit::perMinutes(15, $perWindow * 4)->by('ip|'.self::clientKey($request)),
             ];
         });
 
         RateLimiter::for(
             'password-reset',
-            fn (Request $request) => Limit::perMinutes(15, config('n1rota.auth.password_reset_attempts_per_15_minutes'))->by($request->ip()),
+            fn (Request $request) => Limit::perMinutes(15, config('n1rota.auth.password_reset_attempts_per_15_minutes'))->by(self::clientKey($request)),
         );
 
         RateLimiter::for(
@@ -112,12 +122,12 @@ class AppServiceProvider extends ServiceProvider
             fn (Request $request) => Limit::perMinutes(10, config('n1rota.auth.verification_resends_per_10_minutes'))->by((string) $request->user()?->getAuthIdentifier()),
         );
 
-        RateLimiter::for('verification-link', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
+        RateLimiter::for('verification-link', fn (Request $request) => Limit::perMinute(10)->by(self::clientKey($request)));
 
         RateLimiter::for('admin-login', function (Request $request) {
             $email = mb_strtolower((string) $request->input('email'));
 
-            return [Limit::perMinute(5)->by('admin|'.$email.'|'.$request->ip()), Limit::perHour(30)->by('admin-ip|'.$request->ip())];
+            return [Limit::perMinute(5)->by('admin|'.$email.'|'.self::clientKey($request)), Limit::perHour(30)->by('admin-ip|'.self::clientKey($request))];
         });
 
         RateLimiter::for('data-export', fn (Request $request) => Limit::perHour(config('n1rota.privacy.exports_per_hour'))->by((string) $request->user()?->getAuthIdentifier()));
@@ -127,7 +137,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('billing-action', fn (Request $request) => Limit::perMinute(6)->by((string) $request->user()?->getAuthIdentifier()));
         RateLimiter::for('report-pdf', fn (Request $request) => Limit::perMinute(10)->by((string) $request->user()?->getAuthIdentifier()));
 
-        RateLimiter::for('billing-webhook', fn (Request $request) => Limit::perMinute(300)->by($request->ip()));
+        RateLimiter::for('billing-webhook', fn (Request $request) => Limit::perMinute(300)->by(self::clientKey($request)));
 
         // Funil comercial: identificação limitada por IP e por e-mail; consultas e beacon por IP.
         RateLimiter::for('sales-intent', function (Request $request) {
@@ -137,13 +147,13 @@ class AppServiceProvider extends ServiceProvider
             $identity = $email !== '' ? 'email|'.$email : ($request->user() ? 'user|'.$request->user()->getAuthIdentifier() : null);
 
             return array_values(array_filter([
-                Limit::perHour(config('n1rota.sales.intents_per_hour_per_ip'))->by('sales-ip|'.$request->ip()),
+                Limit::perHour(config('n1rota.sales.intents_per_hour_per_ip'))->by('sales-ip|'.self::clientKey($request)),
                 $identity === null ? null : Limit::perHour(5)->by('sales-'.$identity),
             ]));
         });
-        RateLimiter::for('sales-checkout', fn (Request $request) => Limit::perMinute(config('n1rota.sales.checkouts_per_minute_per_ip'))->by('sales-checkout|'.$request->ip()));
-        RateLimiter::for('sales-public', fn (Request $request) => Limit::perMinute(60)->by('sales-public|'.$request->ip()));
-        RateLimiter::for('sales-beacon', fn (Request $request) => Limit::perMinute(30)->by('sales-beacon|'.$request->ip()));
-        RateLimiter::for('verification-resend-public', fn (Request $request) => Limit::perMinutes(10, 3)->by('activation-resend|'.$request->ip()));
+        RateLimiter::for('sales-checkout', fn (Request $request) => Limit::perMinute(config('n1rota.sales.checkouts_per_minute_per_ip'))->by('sales-checkout|'.self::clientKey($request)));
+        RateLimiter::for('sales-public', fn (Request $request) => Limit::perMinute(60)->by('sales-public|'.self::clientKey($request)));
+        RateLimiter::for('sales-beacon', fn (Request $request) => Limit::perMinute(30)->by('sales-beacon|'.self::clientKey($request)));
+        RateLimiter::for('verification-resend-public', fn (Request $request) => Limit::perMinutes(10, 3)->by('activation-resend|'.self::clientKey($request)));
     }
 }

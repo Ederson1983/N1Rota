@@ -43,6 +43,38 @@ final class DeployConsistencyTest extends TestCase
     }
 
     #[Test]
+    public function remote_backups_only_leave_through_the_encrypted_path(): void
+    {
+        // Só backup-remote.sh fala com o rclone para enviar; ele exige remoto crypt.
+        foreach (['backup-postgres.sh', 'restore-from-remote.sh', 'restore-check.sh', 'healthcheck.sh', 'deploy-n1rota.sh'] as $script) {
+            $this->assertDoesNotMatchRegularExpression('/^\s*rclone\s+(copy|sync|move)/m', self::file("deploy/scripts/{$script}"), $script);
+        }
+        $remote = self::file('deploy/scripts/backup-remote.sh');
+        $this->assertStringContainsString('exige-se \"crypt\"', $remote);
+        $this->assertStringContainsString('scope = drive.file', $remote);
+        $this->assertStringContainsString('rclone cryptcheck', $remote);
+        // Retenção remota desligada por padrão (prazo ainda não aprovado).
+        $this->assertStringContainsString('"${BACKUP_REMOTE_PRUNE:-false}" != "true"', $remote);
+        $this->assertStringContainsString('remote_upload "$DIR/$FILE"', self::file('deploy/scripts/backup-postgres.sh'));
+    }
+
+    #[Test]
+    public function access_logs_are_minimized(): void
+    {
+        $caddy = self::file('deploy/vps/Caddyfile');
+        $this->assertStringContainsString('request>remote_ip ip_mask 24 48', $caddy);
+        $this->assertStringContainsString('request>headers>User-Agent delete', $caddy);
+        $this->assertStringContainsString('request>uri regexp \?.*$ ""', $caddy);
+
+        $nginx = self::file('deploy/n1rota/nginx/n1rota.conf');
+        $this->assertStringContainsString('access_log /dev/stdout n1rota_min;', $nginx);
+        $format = (string) preg_replace('/^.*log_format n1rota_min[^\']*\'([^\']*)\'.*$/s', '$1', $nginx);
+        foreach (['$remote_addr', '$http_user_agent', '$http_referer', '$request_uri', '$args', '$request'] as $variable) {
+            $this->assertStringNotContainsString($variable.'"', $format, $variable);
+        }
+    }
+
+    #[Test]
     public function only_the_edge_proxy_publishes_ports(): void
     {
         $this->assertDoesNotMatchRegularExpression('/^\s+ports:/m', self::file('deploy/n1rota/compose.yml'));
