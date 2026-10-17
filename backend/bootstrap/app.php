@@ -31,6 +31,11 @@ return Application::configure(basePath: dirname(__DIR__))
             $middleware->trustProxies(at: array_map('trim', explode(',', (string) env('TRUSTED_PROXIES'))));
         }
 
+        // Visitante sem sessão: na API, 401 em JSON (nunca redireciona); fora dela,
+        // a tela de login do SPA. Sem isto o Laravel procura a rota "login", que
+        // não existe aqui, e responde 500 a quem não envia Accept: application/json.
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/entrar');
+
         $middleware->alias(['tenant' => ResolveTenantContext::class]);
 
         // O tenant precisa estar resolvido antes do route model binding.
