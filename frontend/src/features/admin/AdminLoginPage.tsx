@@ -5,11 +5,13 @@ import { PasswordField, TextField } from '../../components/ui/Field'
 import { ApiError } from '../../lib/api/ApiError'
 import { AuthLayout } from '../auth/AuthLayout'
 import styles from '../auth/auth.module.css'
+import { RememberLoginOption, useRememberedLogin } from '../auth/rememberedLogin'
 import { useAdminSession } from './AdminSessionContext'
 
 export function AdminLoginPage() {
   const { signIn } = useAdminSession()
-  const [email, setEmail] = useState('')
+  const remembered = useRememberedLogin('admin')
+  const [email, setEmail] = useState(remembered.initialEmail)
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
@@ -20,6 +22,7 @@ export function AdminLoginPage() {
     setError(null)
     try {
       await signIn(email, password)
+      remembered.onSignedIn(email)
     } catch (caught) {
       setError(caught instanceof ApiError ? caught : ApiError.network())
       setSubmitting(false)
@@ -39,6 +42,7 @@ export function AdminLoginPage() {
         <TextField
           label="E-mail"
           type="email"
+          name="email"
           autoComplete="username"
           required
           value={email}
@@ -46,11 +50,13 @@ export function AdminLoginPage() {
         />
         <PasswordField
           label="Senha"
+          name="password"
           autoComplete="current-password"
           required
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
+        <RememberLoginOption checked={remembered.remember} onChange={remembered.setRemember} />
         <Button type="submit" fullWidth loading={submitting} className={styles.submit}>
           Entrar no painel
         </Button>

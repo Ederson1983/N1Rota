@@ -74,7 +74,11 @@ describe('fluxos de autenticação', () => {
     expect(email).toHaveAttribute('autocomplete', 'username')
     expect(email).toHaveAttribute('name', 'email')
     expect(screen.getByLabelText('Senha')).toHaveAttribute('autocomplete', 'current-password')
-    expect(screen.queryByRole('checkbox')).toBeNull()
+    // Só a opção de lembrar o e-mail; nunca "manter conectado" (sessão de 30 min).
+    expect(
+      screen.getByRole('checkbox', { name: /Lembrar meus dados neste dispositivo/ }),
+    ).not.toBeChecked()
+    expect(screen.queryByRole('checkbox', { name: /Manter conectado/ })).toBeNull()
     expect(screen.getByText(/a sessão encerra após 30 minutos sem uso/)).toBeVisible()
 
     await user.type(email, 'ana@example.com')

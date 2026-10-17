@@ -6,13 +6,15 @@ import { PasswordField, TextField } from '../../components/ui/Field'
 import { ApiError } from '../../lib/api/ApiError'
 import { useSession } from '../session/SessionContext'
 import { AuthLayout } from './AuthLayout'
+import { RememberLoginOption, useRememberedLogin } from './rememberedLogin'
 import styles from './auth.module.css'
 
 export function LoginPage() {
   const { signIn, notice: sessionNotice } = useSession()
   const location = useLocation()
   const notice = (location.state as { notice?: string } | null)?.notice ?? sessionNotice
-  const [email, setEmail] = useState('')
+  const remembered = useRememberedLogin('driver')
+  const [email, setEmail] = useState(remembered.initialEmail)
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
@@ -24,6 +26,7 @@ export function LoginPage() {
 
     try {
       await signIn({ email, password })
+      remembered.onSignedIn(email)
     } catch (caught) {
       setError(caught instanceof ApiError ? caught : ApiError.network())
       setSubmitting(false)
@@ -67,6 +70,7 @@ export function LoginPage() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
+        <RememberLoginOption checked={remembered.remember} onChange={remembered.setRemember} />
         <Link className={`${styles.link} ${styles.forgot}`} to="/esqueci-senha">
           Esqueci minha senha
         </Link>
