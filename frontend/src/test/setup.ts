@@ -8,3 +8,14 @@ configure({ asyncUtilTimeout: 5000 })
 afterEach(() => {
   cleanup()
 })
+
+// O jsdom não implementa <dialog> modal: o suficiente para abrir e fechar nos testes.
+if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute('open')
+    this.dispatchEvent(new Event('close'))
+  }
+}

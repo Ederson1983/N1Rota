@@ -3,7 +3,10 @@
 namespace App\Domain\Billing\Notifications;
 
 use App\Domain\Identity\Models\User;
+use App\Notifications\Concerns\DeliveredByQueue;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -12,8 +15,10 @@ use Illuminate\Notifications\Notification;
  * financeiros do motorista; só a situação da assinatura e datas.
  * Cobranças do provedor simulado são identificadas como simulação.
  */
-final class SubscriptionUpdateNotification extends Notification
+final class SubscriptionUpdateNotification extends Notification implements ShouldBeEncrypted, ShouldQueue
 {
+    use DeliveredByQueue;
+
     public const CANCELLATION_SCHEDULED = 'cancellation_scheduled';
 
     public const CANCELLATION_REVOKED = 'cancellation_revoked';

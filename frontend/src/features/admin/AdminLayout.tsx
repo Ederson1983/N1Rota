@@ -10,6 +10,7 @@ const LINKS = [
   { to: '/admin', label: 'Visão geral', end: true },
   { to: '/admin/clientes', label: 'Clientes' },
   { to: '/admin/assinaturas', label: 'Assinaturas' },
+  { to: '/admin/avaliacao', label: 'Programa de Avaliação' },
   { to: '/admin/financeiro', label: 'Financeiro' },
   { to: '/admin/aquisicao', label: 'Aquisição' },
   { to: '/admin/planos', label: 'Planos' },

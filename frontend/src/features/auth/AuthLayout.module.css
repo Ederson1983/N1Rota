@@ -41,6 +41,11 @@
 }
 
 .company {
+  max-width: 36rem;
+  margin-inline: auto;
+  padding-inline: var(--space-4, 16px);
   font-size: var(--text-xs);
+  line-height: 1.5;
   color: var(--text2);
+  text-align: center;
 }

@@ -3,11 +3,16 @@
 namespace App\Domain\Privacy\Notifications;
 
 use App\Domain\Identity\Models\User;
+use App\Notifications\Concerns\DeliveredByQueue;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-final class ConfirmAccountDeletionNotification extends Notification
+final class ConfirmAccountDeletionNotification extends Notification implements ShouldBeEncrypted, ShouldQueue
 {
+    use DeliveredByQueue;
+
     public function __construct(private readonly string $token) {}
 
     /** @return list<string> */

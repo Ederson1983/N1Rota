@@ -17,10 +17,12 @@ import { AdminPlansPage } from '../features/admin/AdminPlansPage'
 import { AdminSettingsPage } from '../features/admin/AdminSettingsPage'
 import { AdminSubscriptionDetailPage } from '../features/admin/AdminSubscriptionDetailPage'
 import { AdminSubscriptionsPage } from '../features/admin/AdminSubscriptionsPage'
+import { AdminEvaluationPage } from '../features/admin/AdminEvaluationPage'
 import { AdminFunnelPage } from '../features/admin/AdminFunnelPage'
 import { AdminLayout } from '../features/admin/AdminLayout'
 import { AdminSessionProvider } from '../features/admin/AdminSession'
 import { SubscriptionPage } from '../features/billing/SubscriptionPage'
+import { EvaluationPage } from '../features/evaluation/EvaluationPage'
 import { CostsPage } from '../features/costs/CostsPage'
 import { DailyTargetPage } from '../features/dailyTarget/DailyTargetPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
@@ -140,6 +142,7 @@ export function AppRoutes() {
         <Route path="mei" element={<MeiPage />} />
         <Route path="relatorios" element={<ReportsPage />} />
         <Route path="assinatura" element={<SubscriptionPage />} />
+        <Route path="avaliar" element={<EvaluationPage />} />
       </Route>
       <Route
         path="/admin"
@@ -153,6 +156,7 @@ export function AppRoutes() {
         <Route path="clientes" element={<AdminAccountsPage />} />
         <Route path="clientes/:id" element={<AdminAccountDetailPage />} />
         <Route path="assinaturas" element={<AdminSubscriptionsPage />} />
+        <Route path="avaliacao" element={<AdminEvaluationPage />} />
         <Route path="assinaturas/:id" element={<AdminSubscriptionDetailPage />} />
         <Route path="financeiro" element={<AdminFinancePage />} />
         <Route path="aquisicao" element={<AdminFunnelPage />} />

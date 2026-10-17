@@ -37,6 +37,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'admin.legal_draft_updated': 'Rascunho de documento legal editado',
   'admin.legal_approved': 'Documento legal aprovado',
   'admin.legal_published': 'Documento legal publicado',
+  'admin.evaluation_granted': 'Acesso de avaliação concedido',
+  'admin.evaluation_revoked': 'Acesso de avaliação revogado',
 }
 
 export const TRANSACTION_LABELS: Record<string, string> = {

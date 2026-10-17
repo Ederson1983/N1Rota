@@ -32,7 +32,9 @@ return [
     |
     */
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 120),
+    // Teto da sessão (minutos). A regra de inatividade efetiva é n1rota.auth.idle_minutes
+    // (EnforceIdleTimeout), que ignora requisições automáticas do SPA.
+    'lifetime' => (int) env('SESSION_LIFETIME', 30),
 
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 

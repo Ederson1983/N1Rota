@@ -6,7 +6,8 @@ namespace App\Domain\Admin\Enums;
  * Papéis da equipe Nissitech (menor privilégio):
  * - viewer: consulta clientes, assinaturas, financeiro, indicadores e auditoria;
  * - manager: além disso, suspende contas, registra observações, cancela
- *   assinaturas e atende pedidos de privacidade;
+ *   assinaturas, atende pedidos de privacidade e concede/revoga acessos do
+ *   Programa de Avaliação;
  * - owner: além disso, gerencia planos e documentos legais.
  * Nenhum papel acessa registros financeiros particulares dos motoristas.
  */
@@ -29,6 +30,7 @@ enum AdminRole: string
             AdminPermission::WriteNotes,
             AdminPermission::ManageSubscriptions,
             AdminPermission::HandlePrivacyRequests,
+            AdminPermission::ManageEvaluations,
         ];
 
         return match ($this) {

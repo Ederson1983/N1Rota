@@ -20,6 +20,8 @@ return [
         'login_attempts_per_minute' => (int) env('N1ROTA_LOGIN_ATTEMPTS_PER_MINUTE', 5),
         'registrations_per_hour' => (int) env('N1ROTA_REGISTRATIONS_PER_HOUR', 10),
         'password_min_length' => (int) env('N1ROTA_PASSWORD_MIN_LENGTH', 8),
+        // Inatividade que encerra a autenticação (decisão do proprietário: 30 minutos, sempre).
+        'idle_minutes' => (int) env('N1ROTA_IDLE_MINUTES', 30),
         // Dados financeiros só depois de confirmar a posse do e-mail.
         'require_verified_email' => (bool) env('N1ROTA_REQUIRE_VERIFIED_EMAIL', true),
         'verification_link_minutes' => (int) env('N1ROTA_VERIFICATION_LINK_MINUTES', 60),
@@ -65,6 +67,18 @@ return [
         // Registros de cobrança podem ter retenção fiscal: preservados até decisão jurídica.
         'retain_billing_records' => true,
         'exports_per_hour' => (int) env('N1ROTA_EXPORTS_PER_HOUR', 5),
+    ],
+
+    /*
+     * Programa de Avaliação: acesso experimental concedido pela equipe (15 ou
+     * 30 dias, sem cobrança, sem renovação). O limite de vagas simultâneas é
+     * aplicado no banco (admin.grant_evaluation) com este valor.
+     */
+    'evaluation' => [
+        'max_active' => (int) env('N1ROTA_EVALUATION_MAX_ACTIVE', 5),
+        // Após o fim do período, prazo para enviar a avaliação final (sem reativar o acesso).
+        'feedback_grace_days' => (int) env('N1ROTA_EVALUATION_FEEDBACK_GRACE_DAYS', 7),
+        'feedback_per_hour' => (int) env('N1ROTA_EVALUATION_FEEDBACK_PER_HOUR', 10),
     ],
 
     /*
@@ -127,7 +141,7 @@ return [
         // Comandos executados com a identidade dona do schema.
         'schema_commands' => ['migrate', 'migrate:fresh', 'migrate:install', 'migrate:refresh', 'migrate:reset', 'migrate:rollback', 'migrate:status', 'db:seed', 'db:wipe', 'schema:dump', 'n1rota:billing:plan'],
         // Schemas em que toda tabela com tenant_id precisa de RLS forçado.
-        'rls_schemas' => ['finance', 'vehicle', 'billing'],
+        'rls_schemas' => ['finance', 'vehicle', 'billing', 'evaluation'],
         // Banco acessível só pela rede interna da stack (deploy/n1rota/compose.yml).
         'private_network' => (bool) env('N1ROTA_DB_PRIVATE_NETWORK', false),
     ],

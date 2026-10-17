@@ -52,7 +52,8 @@ export function LoginPage() {
         <TextField
           label="E-mail"
           type="email"
-          autoComplete="email"
+          name="email"
+          autoComplete="username"
           inputMode="email"
           required
           value={email}
@@ -61,6 +62,7 @@ export function LoginPage() {
         <TextField
           label="Senha"
           type="password"
+          name="password"
           autoComplete="current-password"
           required
           value={password}
@@ -69,6 +71,10 @@ export function LoginPage() {
         <Link className={`${styles.link} ${styles.forgot}`} to="/esqueci-senha">
           Esqueci minha senha
         </Link>
+        <p className={styles.hint}>
+          Por segurança, a sessão encerra após 30 minutos sem uso. O navegador pode guardar e
+          preencher seu e-mail e senha.
+        </p>
         <Button type="submit" fullWidth loading={submitting} className={styles.submit}>
           Entrar
         </Button>

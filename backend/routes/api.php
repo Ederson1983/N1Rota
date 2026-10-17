@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AccountController;
 use App\Http\Controllers\Api\V1\Admin\AdminAccountController;
 use App\Http\Controllers\Api\V1\Admin\AdminAuditController;
+use App\Http\Controllers\Api\V1\Admin\AdminEvaluationController;
 use App\Http\Controllers\Api\V1\Admin\AdminFinanceController;
 use App\Http\Controllers\Api\V1\Admin\AdminFunnelController;
 use App\Http\Controllers\Api\V1\Admin\AdminLegalDocumentController;
@@ -23,6 +24,7 @@ use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\DebtController;
 use App\Http\Controllers\Api\V1\DriverProfileController;
 use App\Http\Controllers\Api\V1\EarningController;
+use App\Http\Controllers\Api\V1\EvaluationController;
 use App\Http\Controllers\Api\V1\FinancialGoalsController;
 use App\Http\Controllers\Api\V1\FinancialSettingsController;
 use App\Http\Controllers\Api\V1\LegalController;
@@ -41,6 +43,7 @@ use App\Http\Controllers\Api\V1\Sales\MarketingConfigController;
 use App\Http\Controllers\Api\V1\Sales\SimulatedCheckoutController;
 use App\Http\Controllers\Api\V1\TenantContextController;
 use App\Http\Controllers\Api\V1\VehicleController;
+use App\Http\Middleware\EnforceIdleTimeout;
 use App\Http\Middleware\EnsureActiveAdmin;
 use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureGuest;
@@ -113,7 +116,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     Route::prefix('admin')->name('admin.')->middleware(RequireStatefulSession::class)->group(function (): void {
         Route::post('auth/login', [AdminSessionController::class, 'store'])->middleware('throttle:admin-login')->name('login');
 
-        Route::middleware(['auth:admin', EnsureActiveAdmin::class])->group(function (): void {
+        Route::middleware(['auth:admin', EnsureActiveAdmin::class, EnforceIdleTimeout::class.':admin'])->group(function (): void {
             Route::post('auth/logout', [AdminSessionController::class, 'destroy'])->name('logout');
             Route::get('me', [AdminSessionController::class, 'show'])->name('me');
             Route::get('accounts', [AdminAccountController::class, 'index'])->name('accounts.index');
@@ -145,11 +148,17 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('legal-documents/{document}/publish', [AdminLegalDocumentController::class, 'publish'])->whereUuid('document')->name('legal.publish');
             });
             Route::get('funnel', AdminFunnelController::class)->name('funnel');
+            Route::get('evaluation', [AdminEvaluationController::class, 'index'])->name('evaluation.index');
+            Route::get('evaluation/lookup', [AdminEvaluationController::class, 'lookup'])->name('evaluation.lookup');
+            Route::middleware('throttle:admin-action')->group(function (): void {
+                Route::post('evaluation/grants', [AdminEvaluationController::class, 'grant'])->name('evaluation.grant');
+                Route::post('evaluation/grants/{grant}/revoke', [AdminEvaluationController::class, 'revoke'])->whereUuid('grant')->name('evaluation.revoke');
+            });
             Route::get('audit', AdminAuditController::class)->name('audit');
         });
     });
 
-    Route::middleware(['auth:sanctum', EnsureActiveUser::class])->group(function (): void {
+    Route::middleware(['auth:sanctum', EnsureActiveUser::class, EnforceIdleTimeout::class.':web'])->group(function (): void {
         Route::post('auth/logout', [SessionController::class, 'destroy'])
             ->middleware(RequireStatefulSession::class)
             ->name('auth.logout');
@@ -166,6 +175,10 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::post('billing/subscription/withdrawal', [BillingController::class, 'withdraw'])->middleware('throttle:billing-action')->name('billing.subscription.withdraw');
 
             Route::get('tenant-context', TenantContextController::class)->name('tenant-context');
+
+            // Programa de Avaliação (a avaliação final é aceita após o fim do acesso, por prazo curto).
+            Route::get('evaluation', [EvaluationController::class, 'show'])->name('evaluation.show');
+            Route::post('evaluation/feedback', [EvaluationController::class, 'storeFeedback'])->middleware('throttle:evaluation-feedback')->name('evaluation.feedback');
 
             Route::put('account', [AccountController::class, 'update'])->name('account.update');
             Route::get('account/export', [PrivacyController::class, 'export'])->middleware('throttle:data-export')->name('account.export');

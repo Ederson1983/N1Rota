@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Domain\Identity\Models\User;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnforceIdleTimeout;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Resources\UserResource;
 use Illuminate\Http\JsonResponse;
@@ -34,6 +35,7 @@ final class SessionController extends Controller
         }
 
         $request->session()->regenerate();
+        EnforceIdleTimeout::touch($request);
 
         return UserResource::make($request->user())
             ->response()

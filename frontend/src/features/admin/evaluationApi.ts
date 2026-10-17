@@ -1,0 +1,80 @@
+import { apiRequest } from '../../lib/api/http'
+
+/** Programa de Avaliação no painel (backend: AdminEvaluationController). */
+export type EvaluationStatus = 'pending' | 'active' | 'expired' | 'revoked'
+
+export interface EvaluationGrantRow {
+  id: string
+  user_id: string
+  user_name: string
+  user_email: string
+  days: number
+  status: EvaluationStatus
+  starts_at: string
+  ends_at: string
+  granted_by: string
+  revoked_at: string | null
+  revoked_by: string | null
+  revoke_reason: string | null
+  created_at: string
+  feedback_versions: number
+}
+
+export interface EvaluationFeedbackRow {
+  id: string
+  grant_id: string
+  user_name: string
+  user_email: string
+  version: number
+  overall: number
+  ease: number
+  features: 'yes' | 'partial' | 'no'
+  difficulties: string | null
+  suggestions: string | null
+  comment: string | null
+  created_at: string
+}
+
+export interface EvaluationOverview {
+  slots: { max: number; active: number; available: number }
+  /** Cobrança habilitada: só então a concessão altera o acesso das contas. */
+  access_enforced: boolean
+  grants: EvaluationGrantRow[]
+  feedback: EvaluationFeedbackRow[]
+}
+
+export interface EvaluationCandidate {
+  user_id: string
+  name: string
+  email: string
+  user_status: string
+  email_verified: boolean
+  created_at: string
+  subscription_status: string
+  has_paid_access: boolean
+  current_grant: { id: string; status: EvaluationStatus; ends_at: string } | null
+  grants_count: number
+}
+
+export async function fetchEvaluationOverview(signal?: AbortSignal): Promise<EvaluationOverview> {
+  return (await apiRequest<{ data: EvaluationOverview }>('/admin/evaluation', { signal })).data
+}
+
+export async function findEvaluationCandidate(email: string): Promise<EvaluationCandidate> {
+  return (
+    await apiRequest<{ data: EvaluationCandidate }>('/admin/evaluation/lookup', {
+      query: { email },
+    })
+  ).data
+}
+
+export async function grantEvaluation(userId: string, days: 15 | 30): Promise<void> {
+  await apiRequest('/admin/evaluation/grants', { method: 'POST', body: { user_id: userId, days } })
+}
+
+export async function revokeEvaluation(grantId: string, reason: string): Promise<void> {
+  await apiRequest(`/admin/evaluation/grants/${grantId}/revoke`, {
+    method: 'POST',
+    body: { reason },
+  })
+}

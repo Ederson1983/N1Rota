@@ -20,7 +20,10 @@ export function VerifyEmailNotice() {
     setFeedback(null)
     try {
       await resendEmailVerification()
-      setFeedback({ tone: 'success', text: 'Enviamos um novo link. Confira também o spam.' })
+      setFeedback({
+        tone: 'success',
+        text: 'Novo envio solicitado. O link costuma chegar em poucos minutos; confira também o spam.',
+      })
     } catch (caught) {
       const error = caught instanceof ApiError ? caught : ApiError.network()
       setFeedback({ tone: 'danger', text: error.message })
@@ -32,7 +35,7 @@ export function VerifyEmailNotice() {
   return (
     <AuthLayout
       title="Confirme seu e-mail"
-      subtitle={`Enviamos um link de confirmação para ${user?.email ?? 'o seu e-mail'}. Abra-o para liberar seus ganhos, custos e metas.`}
+      subtitle={`Solicitamos o envio de um link de confirmação para ${user?.email ?? 'o seu e-mail'}. Ele costuma chegar em poucos minutos (confira também o spam). Abra-o para liberar seus ganhos, custos e metas.`}
       footer={
         <button type="button" className={styles.linkButton} onClick={() => void signOut()}>
           Sair

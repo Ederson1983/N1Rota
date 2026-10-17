@@ -47,6 +47,9 @@ final class ProcessAccountDeletion
                     }
                 });
 
+                // Avaliações do Programa de Avaliação (conteúdo pessoal); a concessão fica.
+                DB::scalar('select evaluation.erase_tenant_feedback(?)', [$request->tenant_id]);
+
                 DB::table('core.tenants')->where('id', $request->tenant_id)->update([
                     'display_name' => 'Conta excluída',
                     'status' => 'closed',
@@ -71,7 +74,7 @@ final class ProcessAccountDeletion
             $request->forceFill([
                 'status' => PrivacyRequest::COMPLETED,
                 'completed_at' => now(),
-                'note' => 'Dados financeiros e de veículo apagados; registros de cobrança preservados.',
+                'note' => 'Dados financeiros, de veículo e avaliações apagados; registros de cobrança preservados.',
             ])->save();
         });
     }

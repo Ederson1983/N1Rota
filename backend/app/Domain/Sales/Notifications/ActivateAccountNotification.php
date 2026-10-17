@@ -3,6 +3,9 @@
 namespace App\Domain\Sales\Notifications;
 
 use App\Domain\Identity\Models\User;
+use App\Notifications\Concerns\DeliveredByQueue;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -11,8 +14,10 @@ use Illuminate\Notifications\Notification;
  * Nenhuma senha é enviada por e-mail; o token só existe nesta mensagem
  * (no banco fica o hash SHA-256).
  */
-final class ActivateAccountNotification extends Notification
+final class ActivateAccountNotification extends Notification implements ShouldBeEncrypted, ShouldQueue
 {
+    use DeliveredByQueue;
+
     public function __construct(
         private readonly string $token,
         private readonly string $intentPublicId,

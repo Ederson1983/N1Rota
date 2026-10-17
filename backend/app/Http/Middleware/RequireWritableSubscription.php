@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Domain\Billing\Enums\AccessLevel;
 use App\Domain\Billing\SubscriptionAccess;
+use App\Domain\Evaluation\Models\EvaluationGrant;
 use App\Http\ApiProblem;
 use Closure;
 use Illuminate\Http\Request;
@@ -18,7 +19,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class RequireWritableSubscription
 {
-    private const ALWAYS_ALLOWED_ROUTES = ['api.v1.account.update', 'api.v1.account.deletion-request', 'api.v1.billing.*'];
+    // A avaliação final do Programa de Avaliação pode ser enviada após o fim do acesso (janela curta).
+    private const ALWAYS_ALLOWED_ROUTES = ['api.v1.account.update', 'api.v1.account.deletion-request', 'api.v1.billing.*', 'api.v1.evaluation.*'];
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -26,7 +28,7 @@ final class RequireWritableSubscription
             return $next($request);
         }
 
-        $access = SubscriptionAccess::evaluate(SubscriptionAccess::currentSubscription(), now()->toImmutable());
+        $access = SubscriptionAccess::evaluate(SubscriptionAccess::currentSubscription(), now()->toImmutable(), EvaluationGrant::current());
 
         if ($access->level !== AccessLevel::Full) {
             throw ApiProblem::subscriptionInactive();

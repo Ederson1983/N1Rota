@@ -14,8 +14,8 @@ export interface RegisterInput {
   profile_type: ProfileType
 }
 
-export async function fetchCurrentUser(): Promise<User> {
-  const response = await apiRequest<Resource<User>>('/me')
+export async function fetchCurrentUser(options: { passive?: boolean } = {}): Promise<User> {
+  const response = await apiRequest<Resource<User>>('/me', { passive: options.passive })
   return response.data
 }
 

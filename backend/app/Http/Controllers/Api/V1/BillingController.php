@@ -14,6 +14,7 @@ use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Simulation\SimulatedProviderEvents;
 use App\Domain\Billing\SubscriptionAccess;
+use App\Domain\Evaluation\Models\EvaluationGrant;
 use App\Domain\Legal\ContractingDocuments;
 use App\Domain\Legal\LegalAcceptances;
 use App\Domain\Legal\Models\LegalDocument;
@@ -37,7 +38,7 @@ final class BillingController extends Controller
     public function show(GatewayRegistry $gateways): JsonResponse
     {
         $subscription = SubscriptionAccess::currentSubscription();
-        $access = SubscriptionAccess::evaluate($subscription, now()->toImmutable());
+        $access = SubscriptionAccess::evaluate($subscription, now()->toImmutable(), EvaluationGrant::current());
         $gateway = $gateways->current();
 
         return response()->json(['data' => [

@@ -7,6 +7,7 @@ use App\Domain\Admin\Models\AdminUser;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 
 /**
  * Cria um membro da equipe Nissitech para o painel. Não existe senha fixa:
@@ -47,7 +48,8 @@ final class CreateAdmin extends Command
         AdminUser::create([...$data, 'password' => $password]);
 
         $this->info("Administrador criado: {$data['email']} ({$data['role']}).");
-        $this->warn("Senha (exibida uma única vez): {$password}");
+        // Escapada: "\<" na senha seria lido como escape de formatação do console e sumiria da tela.
+        $this->warn('Senha (exibida uma única vez): '.OutputFormatter::escape($password));
 
         return self::SUCCESS;
     }

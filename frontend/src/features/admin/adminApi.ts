@@ -19,6 +19,7 @@ export type AdminPermission =
   | 'handle_privacy_requests'
   | 'manage_plans'
   | 'manage_legal_documents'
+  | 'manage_evaluations'
 
 export type AccountStatus = 'active' | 'suspended' | 'deletion_requested' | 'deleted'
 export type SubscriptionFilter =

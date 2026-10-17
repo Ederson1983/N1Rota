@@ -54,6 +54,42 @@ afterEach(() => {
 })
 
 describe('fluxos de autenticação', () => {
+  it('login informa a política de 30 minutos, envia só e-mail e senha e mostra o rodapé legal', async () => {
+    const calls = mockApi((method, url) =>
+      method === 'POST' && url.endsWith('/auth/login')
+        ? json(422, {
+            error: {
+              code: 'validation_failed',
+              message: 'Dados inválidos.',
+              correlation_id: 'c',
+              fields: { email: ['E-mail ou senha incorretos.'] },
+            },
+          })
+        : undefined,
+    )
+    renderAt('/entrar')
+    const user = userEvent.setup()
+
+    const email = await screen.findByLabelText('E-mail')
+    expect(email).toHaveAttribute('autocomplete', 'username')
+    expect(email).toHaveAttribute('name', 'email')
+    expect(screen.getByLabelText('Senha')).toHaveAttribute('autocomplete', 'current-password')
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.getByText(/a sessão encerra após 30 minutos sem uso/)).toBeVisible()
+
+    await user.type(email, 'ana@example.com')
+    await user.type(screen.getByLabelText('Senha'), 'abcdef12')
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+
+    expect(await screen.findByText('E-mail ou senha incorretos.')).toBeVisible()
+    const login = calls.find((call) => call.url.endsWith('/auth/login'))
+    expect(login?.body).toEqual({ email: 'ana@example.com', password: 'abcdef12' })
+    expect(
+      screen.getByText(/© \d{4} Nissitech Soluções em Software\. Todos os direitos reservados\./),
+    ).toBeVisible()
+    expect(screen.queryByText('®')).toBeNull()
+  })
+
   it('conta sem e-mail confirmado vê a tela de confirmação e reenvia o link', async () => {
     const calls = mockApi((method, url) => {
       if (url === '/api/v1/me') return json(200, { data: USER })
@@ -74,8 +110,63 @@ describe('fluxos de autenticação', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Reenviar e-mail' }))
 
-    expect(await screen.findByText(/Enviamos um novo link/)).toBeVisible()
+    expect(await screen.findByText(/Novo envio solicitado/)).toBeVisible()
     expect(calls.some((call) => call.url.endsWith('/verification-notification'))).toBe(true)
+  })
+
+  it('saída em outra aba encerra a sessão aqui sem chamar a API', async () => {
+    const calls = mockApi((_method, url) => {
+      if (url === '/api/v1/me') return json(200, { data: USER })
+      if (url === '/api/v1/tenant-context') {
+        return json(403, {
+          error: { code: 'email_not_verified', message: 'Confirme.', correlation_id: 'c' },
+        })
+      }
+    })
+    renderAt('/')
+    expect(await screen.findByRole('heading', { name: 'Confirme seu e-mail' })).toBeVisible()
+    const before = calls.length
+
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: 'n1rota:auth-event',
+        newValue: JSON.stringify({ type: 'ended', at: Date.now() }),
+      }),
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Entrar no N1Rota' })).toBeVisible()
+    expect(screen.getByText('Sua sessão terminou. Entre novamente para continuar.')).toBeVisible()
+    expect(calls.length).toBe(before)
+  })
+
+  it('expiração por inatividade volta ao login com o aviso do servidor', async () => {
+    let expired = false
+    mockApi((_method, url) => {
+      if (url === '/api/v1/me' && !expired) return json(200, { data: USER })
+      if (url === '/api/v1/tenant-context') {
+        return json(403, {
+          error: { code: 'email_not_verified', message: 'Confirme.', correlation_id: 'c' },
+        })
+      }
+      if (url === '/api/v1/me') {
+        return json(401, {
+          error: {
+            code: 'session_expired',
+            message: 'Sua sessão terminou após 30 minutos sem uso. Entre novamente.',
+            correlation_id: 'c',
+          },
+        })
+      }
+    })
+    renderAt('/')
+    expect(await screen.findByRole('heading', { name: 'Confirme seu e-mail' })).toBeVisible()
+
+    expired = true
+    await userEvent.click(screen.getByRole('button', { name: 'Já confirmei' }))
+
+    expect(
+      await screen.findByText('Sua sessão terminou após 30 minutos sem uso. Entre novamente.'),
+    ).toBeVisible()
   })
 
   it('recuperação de senha mostra a resposta genérica do servidor', async () => {

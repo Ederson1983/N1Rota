@@ -3,12 +3,17 @@
 namespace App\Domain\Sales\Notifications;
 
 use App\Domain\Identity\Models\User;
+use App\Notifications\Concerns\DeliveredByQueue;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /** Pagamento confirmado para uma conta que já existia: basta entrar. */
-final class SubscriptionConfirmedNotification extends Notification
+final class SubscriptionConfirmedNotification extends Notification implements ShouldBeEncrypted, ShouldQueue
 {
+    use DeliveredByQueue;
+
     public function __construct(private readonly string $planName) {}
 
     /** @return list<string> */

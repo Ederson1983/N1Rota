@@ -75,6 +75,23 @@ final class DeployConsistencyTest extends TestCase
     }
 
     #[Test]
+    public function laravel_services_reach_the_internet_while_postgres_stays_isolated(): void
+    {
+        $compose = self::file('deploy/n1rota/compose.yml');
+
+        // app, worker e scheduler herdam a âncora x-laravel.
+        $this->assertMatchesRegularExpression('/x-laravel:[\s\S]*?networks: \[internal, egress\]/', $compose);
+        foreach (['app', 'worker', 'scheduler'] as $service) {
+            $this->assertMatchesRegularExpression("/^  {$service}:\n    <<: \*laravel/m", $compose, $service);
+        }
+        // PostgreSQL só na rede sem saída; nginx na interna e na de borda.
+        $this->assertMatchesRegularExpression('/^  postgres:[\s\S]*?^    networks: \[internal\]$/m', $compose);
+        $this->assertMatchesRegularExpression('/^  web:[\s\S]*?^    networks: \[internal, edge\]$/m', $compose);
+        $this->assertMatchesRegularExpression('/^  internal:\n    internal: true$/m', $compose);
+        $this->assertMatchesRegularExpression('/^  egress: \{\}$/m', $compose);
+    }
+
+    #[Test]
     public function only_the_edge_proxy_publishes_ports(): void
     {
         $this->assertDoesNotMatchRegularExpression('/^\s+ports:/m', self::file('deploy/n1rota/compose.yml'));

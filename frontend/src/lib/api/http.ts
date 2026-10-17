@@ -17,7 +17,7 @@ const UNAUTHENTICATED_STATUS = 401
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-type UnauthenticatedListener = () => void
+type UnauthenticatedListener = (error: ApiError) => void
 
 const unauthenticatedListeners = new Set<UnauthenticatedListener>()
 
@@ -32,6 +32,8 @@ export interface RequestOptions {
   body?: unknown
   query?: Record<string, string | undefined>
   signal?: AbortSignal
+  /** Requisição automática (não iniciada pela pessoa): não renova o prazo de inatividade. */
+  passive?: boolean
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -57,10 +59,11 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const payload: unknown = await response.json().catch(() => null)
 
   if (!response.ok) {
+    const error = ApiError.fromResponse(response.status, payload)
     if (response.status === UNAUTHENTICATED_STATUS) {
-      unauthenticatedListeners.forEach((listener) => listener())
+      unauthenticatedListeners.forEach((listener) => listener(error))
     }
-    throw ApiError.fromResponse(response.status, payload)
+    throw error
   }
 
   return payload as T
@@ -79,6 +82,10 @@ async function send(path: string, method: HttpMethod, options: RequestOptions): 
 
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json'
+  }
+
+  if (options.passive) {
+    headers['X-N1Rota-Passive'] = '1'
   }
 
   try {

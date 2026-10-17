@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Privacy;
 
+use App\Domain\Admin\Enums\AdminRole;
+use App\Domain\Admin\Models\AdminUser;
 use App\Domain\Billing\Enums\ProviderEventType;
 use App\Domain\Billing\Gateway\SimulatedGateway;
 use App\Domain\Billing\Models\Subscription;
@@ -197,12 +199,28 @@ final class PrivacyTest extends TestCase
         $this->assertDatabaseHas('core.privacy_requests', ['user_id' => $this->driver->id, 'type' => 'deletion', 'status' => 'completed']);
     }
 
+    public function test_account_deletion_erases_evaluation_feedback_and_keeps_the_grant_record(): void
+    {
+        config(['n1rota.privacy.erase_after_days' => 0, 'n1rota.privacy.auto_erase' => true]);
+        $admin = AdminUser::create(['name' => 'Olga', 'email' => 'olga@nissitech.test', 'password' => 'senhaDoPainel2026!', 'role' => AdminRole::Owner]);
+        DB::scalar('select admin.grant_evaluation(?, 30, ?, 5, ?)', [$this->driver->id, $admin->id, now()]);
+        $this->actingAsDriver($this->driver)->postJson('/api/v1/evaluation/feedback', ['overall' => 4, 'ease' => 4, 'features' => 'yes', 'comment' => 'Opinião pessoal'])->assertCreated();
+        $this->assertSame(1, $this->tenantRows($this->driver, 'evaluation.feedback'));
+
+        $this->confirmDeletion();
+        $this->artisan('n1rota:privacy:process-deletions')->expectsOutputToContain('1 exclusão(ões) processada(s)')->assertSuccessful();
+
+        $this->assertSame(0, $this->tenantRows($this->driver, 'evaluation.feedback'));
+        $this->assertSame(1, $this->tenantRows($this->driver, 'evaluation.grants'), 'registro da concessão preservado');
+        $this->assertStringEndsWith('@anonimizado.invalid', $this->driver->fresh()->email);
+    }
+
     public function test_erasure_covers_every_finance_and_vehicle_tenant_table(): void
     {
         $listed = (new ReflectionClassConstant(ProcessAccountDeletion::class, 'TENANT_TABLES'))->getValue();
         $tenantTables = array_values(array_filter(
             array_column(app(RlsAudit::class)->run()['tables'], 'table'),
-            fn (string $table) => ! str_starts_with($table, 'billing.'),
+            fn (string $table) => ! str_starts_with($table, 'billing.') && ! str_starts_with($table, 'evaluation.'),
         ));
 
         sort($listed);

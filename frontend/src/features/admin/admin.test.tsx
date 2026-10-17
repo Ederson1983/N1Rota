@@ -251,4 +251,109 @@ describe('painel Nissitech', () => {
     expect(screen.queryByRole('button', { name: 'Suspender conta' })).toBeNull()
     expect(screen.getByText('Nenhum evento de assinatura ou pagamento.')).toBeVisible()
   })
+
+  it('programa de avaliação: localiza a conta, bloqueia e-mail não confirmado e concede 30 dias', async () => {
+    const posts: { url: string; body: unknown }[] = []
+    const overview = {
+      slots: { max: 5, active: 1, available: 4 },
+      access_enforced: false,
+      grants: [
+        {
+          id: 'g1',
+          user_id: 'u9',
+          user_name: 'Bia',
+          user_email: 'bia@example.com',
+          days: 15,
+          status: 'active',
+          starts_at: '2026-10-20T12:00:00+00:00',
+          ends_at: '2026-11-04T12:00:00+00:00',
+          granted_by: 'Mário',
+          revoked_at: null,
+          revoked_by: null,
+          revoke_reason: null,
+          created_at: '2026-10-20T12:00:00+00:00',
+          feedback_versions: 1,
+        },
+      ],
+      feedback: [
+        {
+          id: 'f1',
+          grant_id: 'g1',
+          user_name: 'Bia',
+          user_email: 'bia@example.com',
+          version: 1,
+          overall: 4,
+          ease: 5,
+          features: 'partial',
+          difficulties: '<script>alert(1)</script>',
+          suggestions: null,
+          comment: null,
+          created_at: '2026-10-21T12:00:00+00:00',
+        },
+      ],
+    }
+    const candidate = (verified: boolean) => ({
+      user_id: verified ? 'u2' : 'u3',
+      name: verified ? 'Ana' : 'Caio',
+      email: verified ? 'ana@example.com' : 'caio@example.com',
+      user_status: 'active',
+      email_verified: verified,
+      created_at: '2026-10-19T12:00:00+00:00',
+      subscription_status: 'none',
+      has_paid_access: false,
+      current_grant: null,
+      grants_count: 0,
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (url.startsWith('/sanctum/csrf-cookie')) return Promise.resolve(new Response(null))
+        if (method === 'POST') posts.push({ url, body: JSON.parse(String(init?.body)) })
+        if (url === '/api/v1/admin/me') {
+          return Promise.resolve(
+            json(200, {
+              data: { ...MANAGER, permissions: [...MANAGER.permissions, 'manage_evaluations'] },
+            }),
+          )
+        }
+        if (url === '/api/v1/admin/evaluation')
+          return Promise.resolve(json(200, { data: overview }))
+        if (url.includes('/admin/evaluation/lookup')) {
+          return Promise.resolve(json(200, { data: candidate(url.includes('ana%40example.com')) }))
+        }
+        if (method === 'POST' && url === '/api/v1/admin/evaluation/grants') {
+          return Promise.resolve(json(201, { data: { id: 'g2' } }))
+        }
+        return Promise.resolve(unauthenticated())
+      }),
+    )
+    const user = userEvent.setup()
+    renderAt('/admin/avaliacao')
+
+    expect(await screen.findByRole('heading', { name: 'Programa de Avaliação' })).toBeVisible()
+    expect(await screen.findByText('1 de 5')).toBeVisible()
+    expect(screen.getByText(/Cobrança desativada: o período registra a participação/)).toBeVisible()
+    // Avaliação exibida como texto (escapada), nunca executada.
+    expect(screen.getByText('<script>alert(1)</script>', { exact: false })).toBeVisible()
+
+    await user.type(screen.getByLabelText('E-mail usado no cadastro'), 'caio@example.com')
+    await user.click(screen.getByRole('button', { name: 'Localizar' }))
+    expect(await screen.findByText(/ainda não confirmou o e-mail/)).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Conceder acesso de avaliação' })).toBeNull()
+
+    await user.clear(screen.getByLabelText('E-mail usado no cadastro'))
+    await user.type(screen.getByLabelText('E-mail usado no cadastro'), 'ana@example.com')
+    await user.click(screen.getByRole('button', { name: 'Localizar' }))
+    await user.click(await screen.findByRole('button', { name: 'Conceder acesso de avaliação' }))
+    await user.click(await screen.findByRole('button', { name: 'Conceder' }))
+
+    await vi.waitFor(() =>
+      expect(posts).toContainEqual({
+        url: '/api/v1/admin/evaluation/grants',
+        body: { user_id: 'u2', days: 30 },
+      }),
+    )
+  })
 })

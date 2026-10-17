@@ -25,7 +25,9 @@ x-laravel: &laravel
   cap_drop: [ALL]
   depends_on:
     postgres: { condition: service_healthy }
-  networks: [internal]
+  # internal: banco e nginx. egress: saída para SMTP (Brevo), provedores de
+  # pagamento e APIs de anúncio — a rede internal não tem rota para fora.
+  networks: [internal, egress]
 
 services:
   app:
@@ -93,8 +95,11 @@ services:
     shm_size: 128m
 
 networks:
+  # Sem rota para fora: o PostgreSQL fica só aqui.
   internal:
     internal: true
+  # Só saída (nenhuma porta publicada): usada pelos serviços Laravel.
+  egress: {}
   # Rede compartilhada com o proxy de borda (deploy/vps), criada uma vez na VPS.
   edge:
     external: true

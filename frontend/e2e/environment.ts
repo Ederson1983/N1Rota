@@ -23,6 +23,8 @@ export function backendEnv(): NodeJS.ProcessEnv {
     N1ROTA_REGISTRATIONS_PER_HOUR: '1000',
     // Como no PHPUnit: hash barato no banco descartável do E2E (cadastro e login sob carga).
     BCRYPT_ROUNDS: '4',
+    // E-mails vão para a fila em produção (worker); no E2E não há worker: entrega imediata.
+    QUEUE_CONNECTION: 'sync',
     // Funil comercial (Sprint 06): provedor SIMULADO, sem dinheiro real.
     N1ROTA_BILLING_GATEWAY: 'simulated',
     N1ROTA_BILLING_SIMULATED_WEBHOOK_SECRET: 'segredo-do-e2e',

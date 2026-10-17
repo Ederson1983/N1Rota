@@ -33,6 +33,17 @@ const LOADING_STATE: SessionState = { ...GUEST_STATE, status: 'loading' }
 
 const EMAIL_NOT_VERIFIED = 'email_not_verified'
 const SESSION_ENDED_NOTICE = 'Sua sessão terminou. Entre novamente para continuar.'
+const SESSION_EXPIRED = 'session_expired'
+/** Marcador entre abas do mesmo navegador (início/fim de sessão); não guarda credenciais. */
+const AUTH_EVENT_KEY = 'n1rota:auth-event'
+
+function broadcastAuthEvent(type: 'started' | 'ended'): void {
+  try {
+    localStorage.setItem(AUTH_EVENT_KEY, JSON.stringify({ type, at: Date.now() }))
+  } catch {
+    // Sem armazenamento: as outras abas descobrem na próxima requisição.
+  }
+}
 
 /**
  * Estado de autenticação do SPA. O tenant e os perfis são sempre obtidos do
@@ -73,19 +84,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const apiError = toApiError(error)
     setState(
       apiError.isUnauthenticated
-        ? GUEST_STATE
+        ? {
+            ...GUEST_STATE,
+            // Expiração por inatividade descoberta numa recarga: avisa o motivo.
+            notice: apiError.code === SESSION_EXPIRED ? apiError.message : null,
+          }
         : { ...GUEST_STATE, status: 'unavailable', loadError: apiError },
     )
   }, [])
 
   /** Restaura a sessão a partir do cookie existente. */
-  const restore = useCallback(() => {
-    const loadGeneration = nextGeneration()
-    return authApi.fetchCurrentUser().then(
-      (user) => loadAuthenticated(user, loadGeneration),
-      (error: unknown) => handleRestoreFailure(error, loadGeneration),
-    )
-  }, [loadAuthenticated, handleRestoreFailure, nextGeneration])
+  const restore = useCallback(
+    (options: { passive?: boolean } = {}) => {
+      const loadGeneration = nextGeneration()
+      return authApi.fetchCurrentUser(options).then(
+        (user) => loadAuthenticated(user, loadGeneration),
+        (error: unknown) => handleRestoreFailure(error, loadGeneration),
+      )
+    },
+    [loadAuthenticated, handleRestoreFailure, nextGeneration],
+  )
 
   const reload = useCallback(async () => {
     setState(LOADING_STATE)
@@ -106,19 +124,43 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(
     () =>
-      onUnauthenticated(() => {
+      onUnauthenticated((error) => {
         if (!hasOpenSession.current) return
         hasOpenSession.current = false
         generation.current += 1
-        setState({ ...GUEST_STATE, notice: SESSION_ENDED_NOTICE })
+        broadcastAuthEvent('ended')
+        setState({
+          ...GUEST_STATE,
+          notice: error.code === SESSION_EXPIRED ? error.message : SESSION_ENDED_NOTICE,
+        })
       }),
     [],
   )
+
+  // Outras abas: saída ou expiração encerram aqui também (sem chamar a API);
+  // um login em outra aba é conferido por uma consulta automática.
+  useEffect(() => {
+    function onStorage(event: StorageEvent) {
+      if (event.key !== AUTH_EVENT_KEY || event.newValue === null) return
+      const { type } = JSON.parse(event.newValue) as { type: 'started' | 'ended' }
+      if (type === 'ended' && hasOpenSession.current) {
+        hasOpenSession.current = false
+        generation.current += 1
+        forgetActiveProfile()
+        setState({ ...GUEST_STATE, notice: SESSION_ENDED_NOTICE })
+      } else if (type === 'started' && !hasOpenSession.current) {
+        void restore({ passive: true })
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [restore])
 
   const signIn = useCallback(
     async (input: authApi.LoginInput) => {
       const loadGeneration = nextGeneration()
       const user = await authApi.login(input)
+      broadcastAuthEvent('started')
       await loadAuthenticated(user, loadGeneration)
     },
     [loadAuthenticated, nextGeneration],
@@ -128,6 +170,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     async (input: authApi.RegisterInput) => {
       const loadGeneration = nextGeneration()
       const user = await authApi.register(input)
+      broadcastAuthEvent('started')
       await loadAuthenticated(user, loadGeneration)
     },
     [loadAuthenticated, nextGeneration],
@@ -140,6 +183,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await authApi.logout()
     } finally {
       forgetActiveProfile()
+      broadcastAuthEvent('ended')
       setState(GUEST_STATE)
     }
   }, [nextGeneration])

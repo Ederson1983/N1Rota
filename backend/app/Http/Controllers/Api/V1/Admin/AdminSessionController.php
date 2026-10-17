@@ -6,6 +6,7 @@ use App\Domain\Admin\AdminAudit;
 use App\Domain\Admin\Models\AdminUser;
 use App\Domain\Billing\Gateway\GatewayRegistry;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnforceIdleTimeout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -35,6 +36,7 @@ final class AdminSessionController extends Controller
         }
 
         $request->session()->regenerate();
+        EnforceIdleTimeout::touch($request, 'admin');
         /** @var AdminUser $admin */
         $admin = Auth::guard('admin')->user();
         $admin->forceFill(['last_login_at' => now()])->save();

@@ -11,4 +11,5 @@ enum AdminPermission: string
     case HandlePrivacyRequests = 'handle_privacy_requests';
     case ManagePlans = 'manage_plans';
     case ManageLegalDocuments = 'manage_legal_documents';
+    case ManageEvaluations = 'manage_evaluations';
 }

@@ -5,6 +5,7 @@ namespace App\Domain\Billing;
 use App\Domain\Billing\Enums\AccessLevel;
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Evaluation\Models\EvaluationGrant;
 use Carbon\CarbonImmutable;
 
 /**
@@ -15,6 +16,10 @@ use Carbon\CarbonImmutable;
  * disso o acesso é de leitura: o titular segue consultando, exportando,
  * corrigindo e excluindo os próprios dados. Enquanto a cobrança não estiver
  * habilitada (n1rota.billing.enforce), todos têm acesso completo.
+ *
+ * Programa de Avaliação: concessão em vigor (pela data, sem depender do
+ * scheduler) dá acesso completo sem cobrança. Não altera nem substitui a
+ * assinatura; se houver assinatura ativa, ela prevalece.
  */
 final class SubscriptionAccess
 {
@@ -24,7 +29,7 @@ final class SubscriptionAccess
         public readonly bool $enforced,
     ) {}
 
-    public static function evaluate(?Subscription $subscription, CarbonImmutable $now): self
+    public static function evaluate(?Subscription $subscription, CarbonImmutable $now, ?EvaluationGrant $evaluation = null): self
     {
         $enforced = (bool) config('n1rota.billing.enforce');
 
@@ -32,6 +37,17 @@ final class SubscriptionAccess
             return new self(AccessLevel::Full, 'billing_not_enforced', false);
         }
 
+        $bySubscription = self::bySubscription($subscription, $now);
+
+        if ($bySubscription->level !== AccessLevel::Full && $evaluation?->isActive($now)) {
+            return new self(AccessLevel::Full, 'evaluation_active', true);
+        }
+
+        return $bySubscription;
+    }
+
+    private static function bySubscription(?Subscription $subscription, CarbonImmutable $now): self
+    {
         if ($subscription === null) {
             return new self(AccessLevel::ReadOnly, 'no_subscription', true);
         }

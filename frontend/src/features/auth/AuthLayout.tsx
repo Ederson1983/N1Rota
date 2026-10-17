@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { Brand } from '../../components/brand/Brand'
 import styles from './AuthLayout.module.css'
 
+const COPYRIGHT_YEAR = new Date().getFullYear()
+
 interface AuthLayoutProps {
   title: string
   subtitle: string
@@ -24,7 +26,9 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
         {children}
       </section>
       <div className={styles.footer}>{footer}</div>
-      <p className={styles.company}>Nissitech</p>
+      <p className={styles.company}>
+        © {COPYRIGHT_YEAR} Nissitech Soluções em Software. Todos os direitos reservados.
+      </p>
     </main>
   )
 }

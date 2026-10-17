@@ -21,6 +21,7 @@ const PERMISSION_LABELS: Record<string, string> = {
   handle_privacy_requests: 'Atender pedidos de privacidade',
   manage_plans: 'Criar e publicar planos',
   manage_legal_documents: 'Aprovar e publicar contratos e termos',
+  manage_evaluations: 'Conceder e revogar acessos do Programa de Avaliação',
 }
 
 const yesNo = (value: boolean) => (value ? 'Ligado' : 'Desligado')

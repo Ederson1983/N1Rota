@@ -74,9 +74,23 @@ export const NAV_SECTIONS: NavSection[] = [
   },
 ]
 
-export function sectionsForProfile(profileType: ProfileType): NavSection[] {
+/** Área do Programa de Avaliação: só aparece para quem participa ou participou. */
+const EVALUATION_ITEM: NavItem = {
+  id: 'evaluation',
+  label: 'Avaliar o N1Rota',
+  icon: 'handshake',
+  to: '/avaliar',
+}
+
+export function sectionsForProfile(
+  profileType: ProfileType,
+  options: { evaluation?: boolean } = {},
+): NavSection[] {
   return NAV_SECTIONS.map((section) => ({
     ...section,
-    items: section.items.filter((item) => !item.onlyFor || item.onlyFor === profileType),
+    items: [
+      ...section.items.filter((item) => !item.onlyFor || item.onlyFor === profileType),
+      ...(section.title === 'Conta' && options.evaluation ? [EVALUATION_ITEM] : []),
+    ],
   })).filter((section) => section.items.length > 0)
 }

@@ -3,14 +3,19 @@
 namespace App\Domain\Identity\Notifications;
 
 use App\Domain\Identity\Models\User;
+use App\Notifications\Concerns\DeliveredByQueue;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
  * O token só existe neste e-mail; no banco fica apenas o hash (password broker).
  */
-final class ResetPasswordNotification extends Notification
+final class ResetPasswordNotification extends Notification implements ShouldBeEncrypted, ShouldQueue
 {
+    use DeliveredByQueue;
+
     public function __construct(private readonly string $token) {}
 
     /** @return list<string> */

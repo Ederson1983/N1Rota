@@ -39,6 +39,9 @@ abstract class TestCase extends BaseTestCase
      */
     protected function actingAsDriver(User $user): static
     {
+        // "Autenticado agora": reinicia o relógio de inatividade (testes que viajam no tempo).
+        $this->app['session']->driver()->forget('n1rota.last_activity.web');
+
         if ($this->currentDriverId !== null && $this->currentDriverId !== $user->id) {
             $this->app['session']->driver()->flush();
             $this->app['auth']->forgetGuards();
