@@ -48,6 +48,7 @@
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
 }
@@ -72,4 +73,10 @@
   .actions > * {
     flex: 0 0 auto;
   }
+}
+
+/* Observação curta abaixo de um grupo de campos. */
+.note {
+  font-size: var(--text-xs);
+  color: var(--text2);
 }

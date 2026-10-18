@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domain\Finance\Mei\MeiYearAlert;
 use App\Domain\Finance\Models\DriverProfile;
 use App\Domain\Finance\Models\Earning;
 use App\Domain\Finance\Queries\MonthlyEarningsSummary;
@@ -23,6 +24,7 @@ final class DashboardController extends Controller
         MonthlyEarningsSummary $earnings,
         MonthlyResultsSummary $results,
         TenantContext $context,
+        MeiYearAlert $meiAlert,
     ): JsonResponse {
         $this->authorize('viewAny', [Earning::class, $profile]);
 
@@ -32,6 +34,8 @@ final class DashboardController extends Controller
             'data' => [
                 ...$earnings->forProfile($profile, $period),
                 ...$results->forProfile($profile, $period, $context->tenant()->today()),
+                // Limite do MEI (por CNPJ) no ano corrente: aviso só a partir de 75%.
+                'mei_alert' => $meiAlert->forYear($context->tenant()->today()->year),
             ],
         ]);
     }

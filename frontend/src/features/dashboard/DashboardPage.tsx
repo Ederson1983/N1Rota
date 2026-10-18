@@ -7,7 +7,7 @@ import { Kpi } from '../../components/ui/Kpi'
 import { MonthNavigator } from '../../components/ui/MonthNavigator'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StatusViews'
 import { ApiError } from '../../lib/api/ApiError'
-import type { MonthlySummary } from '../../lib/api/contracts'
+import type { MeiDashboardAlert, MonthlySummary } from '../../lib/api/contracts'
 import { formatCurrency, formatDistance, formatDuration, formatInteger } from '../../lib/format'
 import { useApiResource, type ApiResource } from '../../lib/hooks/useApiResource'
 import { fetchMonthlySummary } from '../earnings/earningsApi'
@@ -51,7 +51,7 @@ function DashboardContent({
   children,
 }: {
   resource: ApiResource<MonthlySummary>
-  /** Conteúdo inserido após os indicadores principais (Régua do Dia). */
+  /** Conteúdo inserido após os indicadores principais (Meta do Dia). */
   children?: ReactNode
 }) {
   if (resource.isLoading) {
@@ -130,9 +130,11 @@ function DashboardContent({
         <Alert tone="warning">
           {formatCurrency(results.unconverted_gross_amount)} foram lançados como valor bruto e não
           entram no recebido até você informar a taxa da plataforma na{' '}
-          <Link to="/regua">Régua do Dia</Link>.
+          <Link to="/regua">Meta do Dia</Link>.
         </Alert>
       )}
+
+      {resource.data.mei_alert && <MeiLimitNotice alert={resource.data.mei_alert} />}
 
       {children}
 
@@ -204,5 +206,33 @@ function PlatformBreakdown({ rows }: { rows: MonthlySummary['by_platform'] }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+const MEI_NOTICE: Record<
+  MeiDashboardAlert['status'],
+  { tone: 'warning' | 'danger'; text: string }
+> = {
+  attention: {
+    tone: 'warning',
+    text: 'já passou de 75% do limite que você informou.',
+  },
+  critical: {
+    tone: 'warning',
+    text: 'já passou de 90% do limite que você informou.',
+  },
+  reached: { tone: 'danger', text: 'chegou ao limite que você informou.' },
+  exceeded: { tone: 'danger', text: 'passou do limite que você informou.' },
+}
+
+/** Aviso resumido do limite do MEI: não bloqueia nada e leva ao módulo. */
+function MeiLimitNotice({ alert }: { alert: MeiDashboardAlert }) {
+  const notice = MEI_NOTICE[alert.status]
+
+  return (
+    <Alert tone={notice.tone}>
+      O faturamento do MEI em {alert.year} {notice.text}{' '}
+      <Link to="/mei">Ver MEI &amp; impostos</Link>
+    </Alert>
   )
 }

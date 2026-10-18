@@ -28,7 +28,7 @@ interface SettingsFormProps {
   onCancel?: () => void
 }
 
-/** Parâmetros da Régua do Dia, gravados para a competência exibida. */
+/** Parâmetros da Meta do Dia, gravados para a competência exibida. */
 export function SettingsForm({
   initialValues,
   month,
@@ -76,7 +76,7 @@ export function SettingsForm({
       className={styles.form}
       onSubmit={handleSubmit}
       noValidate
-      aria-label="Configurar Régua do Dia"
+      aria-label="Configurar Meta do Dia"
     >
       {formError && <Alert tone="danger">{formError}</Alert>}
       {errors.month && <Alert tone="danger">{errors.month}</Alert>}

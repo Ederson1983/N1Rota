@@ -43,6 +43,33 @@ export function attributionFromUrl(search: string, referrer = document.referrer)
   return result
 }
 
+const SIGNUP_KEYS = [
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_content',
+  'utm_term',
+  'landing_path',
+] as const
+
+/** Origem de campanha do cadastro gratuito: só UTMs e página de origem. */
+export type SignupAttribution = Partial<Record<(typeof SIGNUP_KEYS)[number], string>>
+
+/**
+ * UTMs da URL de chegada ao cadastro (o site só as repassa com consentimento de
+ * medição). Sem identificadores de clique nem referrer; nada é guardado no
+ * navegador. O servidor saneia de novo e grava só um evento agregado.
+ */
+export function signupAttributionFromUrl(search: string): SignupAttribution {
+  const all = attributionFromUrl(search, '')
+  const campaign: SignupAttribution = {}
+  for (const key of SIGNUP_KEYS) {
+    const value = all[key]
+    if (value !== undefined) campaign[key] = value
+  }
+  return campaign
+}
+
 /** Mantém as UTMs nos links internos do funil (troca de página sem perder a origem). */
 export function campaignQuery(search: string): string {
   const params = new URLSearchParams(search)

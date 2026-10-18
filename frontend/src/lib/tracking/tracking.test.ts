@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { attributionFromUrl, campaignQuery } from './attribution'
+import { attributionFromUrl, campaignQuery, signupAttributionFromUrl } from './attribution'
 import { readConsent, saveConsent } from './consent'
 import { TRACK_EVENT, track, trackPurchaseOnce, type TrackedEvent } from './tracker'
 
@@ -110,5 +110,24 @@ describe('atribuição de campanha', () => {
       '?utm_source=meta&plano=teste',
     )
     expect(campaignQuery('')).toBe('')
+  })
+})
+
+describe('origem do cadastro gratuito', () => {
+  it('leva só UTMs e a página de origem; nunca identificadores de clique ou referrer', () => {
+    expect(
+      signupAttributionFromUrl(
+        '?utm_source=instagram&utm_medium=reels&utm_campaign=lancamento&gclid=abc&fbclid=def&lp=/produtos/n1rota/&email=x@y.com',
+      ),
+    ).toEqual({
+      utm_source: 'instagram',
+      utm_medium: 'reels',
+      utm_campaign: 'lancamento',
+      landing_path: '/produtos/n1rota/',
+    })
+  })
+
+  it('sem UTMs devolve objeto vazio (o cadastro segue normalmente)', () => {
+    expect(signupAttributionFromUrl('')).toEqual({})
   })
 })

@@ -20,6 +20,10 @@ final class OperatingExpenseResource extends JsonResource
             'description' => $this->description,
             'amount' => $this->amount,
             'fuel_liters' => $this->fuel_liters,
+            'insurance_period' => $this->insurance_period?->value,
+            'installment_number' => $this->installment_number,
+            'installments_count' => $this->installments_count,
+            'insurance' => $this->insuranceReference(),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

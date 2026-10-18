@@ -58,7 +58,7 @@ export function MobileNav({ sections, footer }: MobileNavProps) {
         </button>
         <NavLink to="/regua" className={tabClass}>
           <Icon name="dailyTarget" />
-          <span>Régua</span>
+          <span>Meta do Dia</span>
         </NavLink>
         <button
           type="button"

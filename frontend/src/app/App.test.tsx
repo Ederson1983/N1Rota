@@ -162,7 +162,7 @@ describe('App', () => {
 
     expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
     expect(await screen.findByText('Nenhum lançamento neste mês')).toBeInTheDocument()
-    expect(await screen.findByText(/Configure a Régua/)).toBeInTheDocument()
+    expect(await screen.findByText(/Configure sua Meta do Dia/)).toBeInTheDocument()
 
     const loginCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/auth/login'))
     const headers = loginCall?.[1]?.headers as Record<string, string>
@@ -188,7 +188,7 @@ describe('App', () => {
     expect(nav).not.toHaveTextContent('Em breve')
     // Módulos entregues na Sprint 02 são links navegáveis.
     for (const name of [
-      'Régua do Dia',
+      'Meta do Dia',
       'Metas',
       'Custos operacionais',
       'Despesas pessoais',

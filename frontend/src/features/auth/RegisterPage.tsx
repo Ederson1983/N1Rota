@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { ChoiceCards, type Choice } from '../../components/ui/ChoiceCards'
 import { PasswordField, TextField } from '../../components/ui/Field'
 import { ApiError } from '../../lib/api/ApiError'
 import type { ProfileType } from '../../lib/api/contracts'
+import { campaignQuery, signupAttributionFromUrl } from '../../lib/tracking/attribution'
 import { PROFILE_DESCRIPTIONS, PROFILE_LABELS } from '../profiles/labels'
 import { useSession } from '../session/SessionContext'
 import { AuthLayout } from './AuthLayout'
@@ -28,6 +29,7 @@ const PROFILE_CHOICES: Choice<ProfileType>[] = [
 
 export function RegisterPage() {
   const { signUp } = useSession()
+  const location = useLocation()
   const [profileType, setProfileType] = useState<ProfileType>('owner')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -48,6 +50,7 @@ export function RegisterPage() {
         password,
         password_confirmation: passwordConfirmation,
         profile_type: profileType,
+        attribution: signupAttributionFromUrl(location.search),
       })
     } catch (caught) {
       setError(caught instanceof ApiError ? caught : ApiError.network())
@@ -62,7 +65,7 @@ export function RegisterPage() {
       footer={
         <>
           Já tem conta?{' '}
-          <Link className={styles.link} to="/entrar">
+          <Link className={styles.link} to={`/entrar${campaignQuery(location.search)}`}>
             Entrar
           </Link>
         </>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domain\Billing\Exceptions\IgnorableWebhook;
 use App\Domain\Billing\Exceptions\InvalidWebhookSignature;
 use App\Domain\Billing\Gateway\GatewayRegistry;
 use App\Domain\Billing\ProcessWebhook;
@@ -31,6 +32,9 @@ final class BillingWebhookController extends Controller
             $event = $gateway->parseWebhook($request);
         } catch (InvalidWebhookSignature) {
             throw ApiProblem::invalidWebhookSignature();
+        } catch (IgnorableWebhook) {
+            // Autêntico, mas sem efeito aqui: 200 para o provedor não reenviar.
+            return response()->json(['data' => ['status' => 'ignored']]);
         } catch (InvalidArgumentException) {
             throw new UnprocessableEntityHttpException;
         }

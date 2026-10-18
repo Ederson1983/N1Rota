@@ -79,9 +79,11 @@ test('carro próprio: despesas, dívidas, veículo, manutenção, MEI e relatór
   await field(page, 'Valor do DAS').fill('80,90')
   await page.getByRole('button', { name: 'Salvar lançamento' }).click()
   await expect(page.getByText('Lançamento salvo!')).toBeVisible()
-  await field(page, 'Limite anual vigente').fill('9000')
+  // Limite por ano de referência (rótulo traz o ano corrente).
+  await page.getByRole('textbox', { name: /^Limite anual de \d{4}$/ }).fill('9000')
   await page.getByRole('button', { name: 'Salvar limite' }).click()
-  await expect(page.getByText('Você já usou mais de 75% do limite anual.')).toBeVisible()
+  // 7.000 de 9.000 = 77,78%: faixa de atenção (≥ 75% e < 90%).
+  await expect(page.getByText(/já passou de 75% do limite anual que você informou/)).toBeVisible()
   await expectNoHorizontalScroll(page)
   await evidence(page, '16-mei')
 
@@ -95,7 +97,7 @@ test('carro próprio: despesas, dívidas, veículo, manutenção, MEI e relatór
   await evidence(page, '17-relatorio')
 
   // Régua: veículo, despesas, parcelas e DAS agora vêm dos módulos.
-  await openModule(page, 'Régua do Dia')
+  await openModule(page, 'Meta do Dia', 'Minha Meta de Hoje')
   await field(page, 'Renda desejada').fill('3000')
   await field(page, 'Reserva de emergência (%)').fill('0')
   await field(page, 'Taxa da plataforma (%)').fill('22')

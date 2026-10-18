@@ -1,4 +1,5 @@
 .kpi {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -17,8 +18,13 @@
   color: var(--text2);
 }
 
+/*
+ * Valor sempre inteiro ("R$ 1.739,90" não quebra no meio): a fonte acompanha a
+ * largura do cartão (container query); a quebra forçada fica só como último recurso.
+ */
 .value {
   font-size: var(--text-lg);
+  font-size: clamp(0.875rem, 13cqi, var(--text-lg));
   font-weight: 700;
   overflow-wrap: anywhere;
 }
@@ -26,6 +32,7 @@
 @media (min-width: 768px) {
   .value {
     font-size: var(--text-xl);
+    font-size: clamp(0.875rem, 13cqi, var(--text-xl));
   }
 }
 

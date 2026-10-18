@@ -153,7 +153,7 @@ function Estimate({ overview }: { overview: RentalOverview }) {
     return (
       <Alert tone="info">
         Configure o aluguel para calcular o custo mensal. Ele substitui a estimativa digitada na
-        Régua do Dia.
+        Meta do Dia.
       </Alert>
     )
   }
@@ -168,7 +168,7 @@ function Estimate({ overview }: { overview: RentalOverview }) {
       <Kpi
         label="Custo mensal estimado"
         value={formatCurrency(overview.estimate.total)}
-        detail="usado pela Régua do Dia"
+        detail="usado pela Meta do Dia"
         tone="red"
       />
       <Kpi label="Aluguel/mês (×4,33)" value={formatCurrency(overview.estimate.rent_monthly)} />

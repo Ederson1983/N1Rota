@@ -18,7 +18,7 @@ interface DailyTargetViewProps {
   sources?: DailyTarget['sources']
 }
 
-/** Apresentação da Régua; todos os valores vêm calculados do servidor. */
+/** Apresentação da Meta do Dia; todos os valores vêm calculados do servidor. */
 export function DailyTargetView({ result, settings, sources = null }: DailyTargetViewProps) {
   return (
     <div className={styles.view}>
@@ -57,16 +57,16 @@ function TodayCard({ result }: { result: DailyTargetResult }) {
             percent={result.today_progress_percent ?? 0}
             tone={status.tone}
             size="lg"
-            label="Progresso da meta de hoje"
+            label="Quanto da meta de hoje você já recebeu"
           />
           <dl className={styles.todayStats}>
             <Stat
-              label="Recebido hoje"
+              label="Você já recebeu"
               value={formatCurrency(result.received_today)}
               tone="green"
             />
             <Stat
-              label="Falta hoje"
+              label="Ainda falta"
               value={formatCurrency(result.remaining_today ?? '0')}
               tone="amber"
             />
@@ -196,7 +196,7 @@ function MonthCard({ result }: { result: DailyTargetResult }) {
 function HowItWorks({ result, settings }: DailyTargetViewProps) {
   return (
     <details className={styles.how}>
-      <summary className={styles.howSummary}>Como a Régua é calculada</summary>
+      <summary className={styles.howSummary}>Como a Meta do Dia é calculada</summary>
       <ol className={styles.howList}>
         <li>
           Somamos o que você precisa no mês: renda desejada, contas, parcelas, custos do veículo,

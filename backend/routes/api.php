@@ -169,6 +169,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
 
         Route::middleware([RequireVerifiedEmail::class, 'tenant', RequireWritableSubscription::class])->group(function (): void {
             Route::get('billing/subscription', [BillingController::class, 'show'])->name('billing.subscription.show');
+            Route::get('billing/subscription/pix', [BillingController::class, 'pixCode'])->middleware('throttle:billing-action')->name('billing.subscription.pix');
             Route::post('billing/subscription', [BillingController::class, 'subscribe'])->name('billing.subscription.store');
             Route::post('billing/subscription/cancellation', [BillingController::class, 'cancel'])->middleware('throttle:billing-action')->name('billing.subscription.cancel');
             Route::delete('billing/subscription/cancellation', [BillingController::class, 'revokeCancellation'])->middleware('throttle:billing-action')->name('billing.subscription.revoke-cancellation');

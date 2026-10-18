@@ -111,10 +111,22 @@ export async function goHome(page: Page) {
 }
 
 export async function signOut(page: Page) {
-  await page
-    .getByRole('button', { name: /Trocar perfil ou sair/ })
-    .filter({ visible: true })
-    .click()
-  await page.getByRole('button', { name: 'Sair', exact: true }).filter({ visible: true }).click()
+  if (isMobile()) {
+    // Celular: "Sair" fica ao final do menu "Mais"; o seletor do topo só troca perfil.
+    await page
+      .getByRole('navigation', { name: 'Atalhos' })
+      .getByRole('button', { name: 'Mais' })
+      .click()
+    await page
+      .getByRole('dialog', { name: 'Menu de módulos' })
+      .getByRole('button', { name: 'Sair', exact: true })
+      .click()
+  } else {
+    await page
+      .getByRole('button', { name: /Trocar perfil ou sair/ })
+      .filter({ visible: true })
+      .click()
+    await page.getByRole('button', { name: 'Sair', exact: true }).filter({ visible: true }).click()
+  }
   await expect(page.getByRole('heading', { name: 'Entrar no N1Rota' })).toBeVisible()
 }

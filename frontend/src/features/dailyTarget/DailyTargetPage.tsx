@@ -18,7 +18,7 @@ import styles from '../../components/layout/PageActions.module.css'
 
 const MONTH_LENGTH = 7
 
-/** Régua do Dia (M03): quanto receber hoje para fechar o mês. */
+/** Meta do Dia (M03; identificador interno "daily target", rota /regua): quanto receber hoje para fechar o mês. */
 export function DailyTargetPage() {
   const { tenant, activeProfile } = useAuthenticatedSession()
   const { notify } = useToast()
@@ -35,7 +35,7 @@ export function DailyTargetPage() {
 
   async function handleSave(input: FinancialSettingsInput) {
     await saveFinancialSettings(activeProfile.id, input)
-    notify('Régua configurada!')
+    notify('Meta do Dia configurada!')
     setEditing(false)
     setRefreshToken((token) => token + 1)
   }
@@ -43,8 +43,8 @@ export function DailyTargetPage() {
   return (
     <>
       <PageHeader
-        title="Régua do Dia"
-        subtitle={`Quanto você precisa receber hoje para fechar o mês no verde · ${PROFILE_LABELS[activeProfile.profile_type]}`}
+        title="Minha Meta de Hoje"
+        subtitle={`Quanto você precisa receber hoje para fechar o mês no azul · ${PROFILE_LABELS[activeProfile.profile_type]}`}
         actions={
           <MonthNavigator
             month={month}
@@ -57,19 +57,19 @@ export function DailyTargetPage() {
         }
       />
       {target.isLoading ? (
-        <LoadingState label="Calculando a Régua…" />
+        <LoadingState label="Calculando sua meta…" />
       ) : target.error || target.data === null ? (
         <ErrorState error={target.error ?? ApiError.network()} onRetry={target.reload} />
       ) : target.data.settings === null || target.data.result === null || editing ? (
         <Card
-          title={target.data.configured ? 'Configurar Régua' : 'Configure sua Régua do Dia'}
+          title={target.data.configured ? 'Ajustar a Meta do Dia' : 'Configure sua Meta do Dia'}
           titleId="settings-title"
         >
           {!target.data.configured && (
             <EmptyState
               icon="dailyTarget"
               title="Ainda não há parâmetros para este perfil"
-              description="Informe quanto você precisa no mês e quantos dias pretende trabalhar. A meta de cada dia é calculada a partir disso."
+              description="Informe quanto você precisa no mês e quantos dias pretende trabalhar. Com isso, o N1Rota calcula quanto você precisa receber em cada dia."
             />
           )}
           <SettingsForm
@@ -92,7 +92,7 @@ export function DailyTargetPage() {
           />
           <div className={styles.actions}>
             <Button variant="ghost" icon="edit" onClick={() => setEditing(true)}>
-              Ajustar parâmetros
+              Ajustar minha meta
             </Button>
           </div>
         </>

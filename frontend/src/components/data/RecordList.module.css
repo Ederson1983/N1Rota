@@ -21,7 +21,11 @@
 
 .date {
   font-weight: 600;
-  text-transform: capitalize;
+}
+
+/* Só a primeira letra: "Troca de óleo", não "Troca De Óleo". */
+.date::first-letter {
+  text-transform: uppercase;
 }
 
 .meta {
@@ -79,11 +83,22 @@
   font-weight: 500;
 }
 
+/*
+ * Ações do item (pagar, editar, excluir). Quebram linha em vez de vazar do
+ * cartão; no celular cada botão ocupa a largura disponível da sua linha.
+ */
 .actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-1);
   margin-top: var(--space-2);
   border-top: 1px solid var(--border);
   padding-top: var(--space-2);
+}
+
+@media (max-width: 480px) {
+  .actions > * {
+    flex: 1 1 auto;
+  }
 }

@@ -43,6 +43,12 @@ final class ApiProblem extends RuntimeException
         return new self(503, 'provider_unavailable', 'O provedor de pagamento desta assinatura não está disponível neste ambiente. Nada foi alterado; fale com o suporte.');
     }
 
+    /** Erro do provedor de pagamento (sem detalhes internos ao usuário; o log técnico fica no servidor). */
+    public static function providerError(): self
+    {
+        return new self(502, 'provider_error', 'O provedor de pagamento não concluiu a operação. Nada foi cobrado; tente novamente em instantes.');
+    }
+
     public static function invalidWebhookSignature(): self
     {
         return new self(401, 'invalid_signature', 'Assinatura do webhook inválida.');

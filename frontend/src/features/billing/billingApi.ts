@@ -1,5 +1,10 @@
 import { apiRequest } from '../../lib/api/http'
-import type { BillingOverview, BillingSubscription } from '../../lib/api/contracts'
+import type {
+  BillingOverview,
+  BillingPaymentMethod,
+  BillingPixCode,
+  BillingSubscription,
+} from '../../lib/api/contracts'
 
 export async function fetchBilling(signal?: AbortSignal): Promise<BillingOverview> {
   const response = await apiRequest<{ data: BillingOverview }>('/billing/subscription', { signal })
@@ -10,13 +15,20 @@ export async function fetchBilling(signal?: AbortSignal): Promise<BillingOvervie
 export async function subscribe(
   planCode: string,
   acceptTerms: boolean,
+  extra: { payment_method?: BillingPaymentMethod; document?: string } = {},
 ): Promise<BillingSubscription & { checkout_url: string | null }> {
   const response = await apiRequest<{
     data: BillingSubscription & { checkout_url: string | null }
   }>('/billing/subscription', {
     method: 'POST',
-    body: { plan_code: planCode, accept_terms: acceptTerms },
+    body: { plan_code: planCode, accept_terms: acceptTerms, ...extra },
   })
+  return response.data
+}
+
+/** Código Pix da cobrança pendente (provedor real, Pix mensal). */
+export async function fetchPixCode(): Promise<BillingPixCode> {
+  const response = await apiRequest<{ data: BillingPixCode }>('/billing/subscription/pix')
   return response.data
 }
 

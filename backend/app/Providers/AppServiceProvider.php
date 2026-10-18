@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Domain\Billing\Gateway\Asaas\AsaasClient;
+use App\Domain\Billing\Gateway\Asaas\AsaasGateway;
 use App\Domain\Billing\Gateway\SimulatedGateway;
 use App\Domain\Tenancy\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -30,6 +32,16 @@ class AppServiceProvider extends ServiceProvider
         // Provedor de simulação (local/testing): segredo do webhook vem do ambiente.
         $this->app->bind(SimulatedGateway::class, fn () => new SimulatedGateway(
             (string) config('n1rota.billing.simulated_webhook_secret'),
+            (string) $this->app->environment(),
+        ));
+
+        // Asaas SANDBOX (local/testing): chave da API e token do webhook só pelo ambiente.
+        $this->app->bind(AsaasGateway::class, fn () => new AsaasGateway(
+            new AsaasClient(
+                (string) config('n1rota.billing.asaas.api_key'),
+                (string) config('n1rota.billing.asaas.base_url'),
+            ),
+            (string) config('n1rota.billing.asaas.webhook_token'),
             (string) $this->app->environment(),
         ));
     }

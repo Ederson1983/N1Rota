@@ -18,6 +18,8 @@ enum FunnelEvent: string
     case AccountActivated = 'account_activated';
     case SubscriptionRenewed = 'subscription_renewed';
     case DuplicatePayment = 'duplicate_payment';
+    /** Cadastro gratuito no app (agregado por campanha; nunca enviado a plataformas). */
+    case SignUp = 'sign_up';
 
     /** Nome padrão da Meta (Pixel/Conversions API); null quando não é enviado. */
     public function metaName(): ?string

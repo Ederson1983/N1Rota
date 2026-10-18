@@ -4,6 +4,7 @@ namespace App\Domain\Billing\Models;
 
 use App\Domain\Billing\BillingCycle;
 use App\Domain\Billing\Enums\EventSource;
+use App\Domain\Billing\Enums\PaymentMethod;
 use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Domain\Billing\Exceptions\InvalidSubscriptionTransition;
 use App\Domain\Tenancy\Concerns\BelongsToTenant;
@@ -38,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $billing_anchor_day dia do mês das renovações (BillingCycle)
  * @property string|null $contract_document_id versão do Contrato de Assinatura aceita
  * @property string|null $contract_body_hash SHA-256 do texto aceito
+ * @property PaymentMethod|null $payment_method forma de pagamento (provedores reais)
  */
 class Subscription extends Model
 {
@@ -45,7 +47,7 @@ class Subscription extends Model
 
     protected $table = 'billing.subscriptions';
 
-    protected $fillable = ['plan_id', 'provider', 'is_simulated', 'provider_subscription_ref'];
+    protected $fillable = ['plan_id', 'provider', 'is_simulated', 'provider_subscription_ref', 'payment_method'];
 
     protected $attributes = [
         'status' => 'pending',
@@ -63,6 +65,7 @@ class Subscription extends Model
     {
         return [
             'status' => SubscriptionStatus::class,
+            'payment_method' => PaymentMethod::class,
             'is_simulated' => 'boolean',
             'current_period_start' => 'immutable_datetime',
             'current_period_end' => 'immutable_datetime',

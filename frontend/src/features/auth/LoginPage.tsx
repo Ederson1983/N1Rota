@@ -4,6 +4,7 @@ import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { PasswordField, TextField } from '../../components/ui/Field'
 import { ApiError } from '../../lib/api/ApiError'
+import { campaignQuery } from '../../lib/tracking/attribution'
 import { useSession } from '../session/SessionContext'
 import { AuthLayout } from './AuthLayout'
 import { RememberLoginOption, useRememberedLogin } from './rememberedLogin'
@@ -43,7 +44,8 @@ export function LoginPage() {
       footer={
         <>
           Ainda não tem conta?{' '}
-          <Link className={styles.link} to="/cadastro">
+          {/* A origem da campanha acompanha quem passa do login para o cadastro. */}
+          <Link className={styles.link} to={`/cadastro${campaignQuery(location.search)}`}>
             Criar conta
           </Link>
         </>

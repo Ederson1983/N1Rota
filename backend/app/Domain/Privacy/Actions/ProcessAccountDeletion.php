@@ -28,6 +28,7 @@ final class ProcessAccountDeletion
         'finance.financial_settings',
         'finance.financial_goals',
         'finance.mei_records',
+        'finance.mei_annual_limits',
         'vehicle.maintenance_records',
         'vehicle.vehicles',
         'vehicle.rental_payments',

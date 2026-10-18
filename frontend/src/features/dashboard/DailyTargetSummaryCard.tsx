@@ -15,7 +15,7 @@ interface DailyTargetSummaryCardProps {
   month: string
 }
 
-/** Resumo da Régua do Dia no Dashboard, com atalho para o detalhe. */
+/** Resumo da Meta do Dia no Dashboard, com atalho para o detalhe. */
 export function DailyTargetSummaryCard({ profileId, month }: DailyTargetSummaryCardProps) {
   const loader = useCallback(
     (signal: AbortSignal) => fetchDailyTarget(profileId, month, signal),
@@ -25,13 +25,13 @@ export function DailyTargetSummaryCard({ profileId, month }: DailyTargetSummaryC
 
   if (target.isLoading) {
     return (
-      <Card title="Régua do Dia" titleId="dashboard-regua-title">
-        <LoadingState label="Calculando a Régua…" />
+      <Card title="Meta do Dia" titleId="dashboard-regua-title">
+        <LoadingState label="Calculando sua meta…" />
       </Card>
     )
   }
 
-  // Falhas da Régua não bloqueiam o Dashboard; o detalhe mostra o erro.
+  // Falhas da Meta do Dia não bloqueiam o Dashboard; o detalhe mostra o erro.
   if (target.data === null) {
     return null
   }
@@ -40,7 +40,7 @@ export function DailyTargetSummaryCard({ profileId, month }: DailyTargetSummaryC
 
   return (
     <Card
-      title="Régua do Dia"
+      title="Meta do Dia"
       titleId="dashboard-regua-title"
       actions={
         <Link className={styles.cardLink} to="/regua">
@@ -50,7 +50,7 @@ export function DailyTargetSummaryCard({ profileId, month }: DailyTargetSummaryC
     >
       {result === null ? (
         <p className={styles.muted}>
-          Configure a Régua para saber quanto precisa receber por dia.{' '}
+          Configure sua Meta do Dia para saber quanto precisa receber em cada dia.{' '}
           <Link to="/regua">Configurar agora</Link>
         </p>
       ) : (

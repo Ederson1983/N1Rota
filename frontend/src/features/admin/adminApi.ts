@@ -176,6 +176,13 @@ export interface AdminFunnel {
     purchases: number
     revenue: string
   }[]
+  /** Cadastros gratuitos por campanha (evento agregado, sem vínculo com contas). */
+  signups_by_source: {
+    source: string
+    medium: string
+    campaign: string
+    signups: number
+  }[]
   recent_financial_events: {
     event: string
     value: string | null

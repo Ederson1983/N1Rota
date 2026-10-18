@@ -17,6 +17,7 @@ export async function deleteMeiRecord(month: string) {
   await apiRequest<undefined>(`/mei/${month}`, { method: 'DELETE' })
 }
 
-export async function saveMeiLimit(annualLimit: string | null) {
-  await apiRequest('/mei/limit', { method: 'PUT', body: { annual_limit: annualLimit } })
+/** Limite de UM ano de referência; os demais anos não mudam. */
+export async function saveMeiLimit(year: number, annualLimit: string | null) {
+  await apiRequest('/mei/limit', { method: 'PUT', body: { year, annual_limit: annualLimit } })
 }

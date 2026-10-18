@@ -7,9 +7,14 @@ use App\Domain\Billing\Actions\RevokeCancellation;
 use App\Domain\Billing\Actions\StartSubscription;
 use App\Domain\Billing\Actions\WithdrawSubscription;
 use App\Domain\Billing\Enums\EventSource;
+use App\Domain\Billing\Enums\PaymentMethod;
 use App\Domain\Billing\Enums\ProviderEventType;
 use App\Domain\Billing\Enums\SubscriptionStatus;
+use App\Domain\Billing\Gateway\Asaas\AsaasException;
+use App\Domain\Billing\Gateway\Asaas\AsaasGateway;
+use App\Domain\Billing\Gateway\BillingCustomer;
 use App\Domain\Billing\Gateway\GatewayRegistry;
+use App\Domain\Billing\Gateway\SimulatedGateway;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Simulation\SimulatedProviderEvents;
@@ -48,8 +53,17 @@ final class BillingController extends Controller
                 'enforced' => $access->enforced,
             ],
             'gateway' => $gateway === null
-                ? ['available' => false, 'simulated' => false]
-                : ['available' => true, 'simulated' => $gateway->isSimulated()],
+                ? ['available' => false, 'simulated' => false, 'provider' => null, 'requires_document' => false, 'payment_methods' => []]
+                : [
+                    'available' => true,
+                    'simulated' => $gateway->isSimulated(),
+                    'provider' => $gateway->name(),
+                    // Asaas: CPF/CNPJ do pagador e escolha entre cartão recorrente e Pix mensal.
+                    'requires_document' => $gateway->name() === AsaasGateway::NAME,
+                    'payment_methods' => $gateway->name() === AsaasGateway::NAME
+                        ? array_map(fn (PaymentMethod $method) => $method->value, PaymentMethod::cases())
+                        : [],
+                ],
             'subscription' => $subscription === null ? null : $this->subscriptionPayload($subscription),
             'plans' => Plan::query()->offered()->get()->map(fn (Plan $plan) => $this->planPayload($plan))->all(),
         ]]);
@@ -64,23 +78,70 @@ final class BillingController extends Controller
         $gateway = $gateways->current() ?? throw ApiProblem::billingUnavailable();
         $documents->ensureReadyFor($gateway);
 
+        // Provedor real (Asaas): forma de pagamento e CPF/CNPJ do pagador são obrigatórios.
+        // O documento vai direto ao provedor e não é gravado no N1Rota.
+        $real = $gateway->name() === AsaasGateway::NAME;
         $validated = $request->validate([
             'plan_code' => ['required', 'string', Rule::exists(Plan::class, 'code')->where('status', 'active')],
             // Aceite explícito, separado de qualquer consentimento opcional.
             'accept_terms' => ['required', 'accepted'],
+            'payment_method' => [Rule::requiredIf($real), 'nullable', Rule::enum(PaymentMethod::class)],
+            'document' => [Rule::requiredIf($real), 'nullable', 'string', 'regex:/^(\d{11}|\d{14})$/'],
         ], [
             'accept_terms.required' => 'Para assinar, aceite os Termos de Uso, a Política de Privacidade e o Contrato de Assinatura.',
             'accept_terms.accepted' => 'Para assinar, aceite os Termos de Uso, a Política de Privacidade e o Contrato de Assinatura.',
-        ], attributes: ['plan_code' => 'plano']);
+            'document.regex' => 'Informe o CPF (11 dígitos) ou CNPJ (14 dígitos), só números.',
+        ], attributes: ['plan_code' => 'plano', 'payment_method' => 'forma de pagamento', 'document' => 'CPF ou CNPJ']);
 
         $plan = Plan::query()->offered()->where('code', $validated['plan_code'])->sole();
-        [$subscription, $checkoutUrl] = $start->handle($plan, $gateway, $documents->contract());
+        $customer = new BillingCustomer($request->user()->name, $request->user()->email, $validated['document'] ?? null);
+        $method = isset($validated['payment_method']) ? PaymentMethod::from($validated['payment_method']) : null;
+
+        try {
+            [$subscription, $checkoutUrl] = $start->handle($plan, $gateway, $documents->contract(), $method, $customer);
+        } catch (AsaasException $exception) {
+            report($exception);
+            throw ApiProblem::providerError();
+        }
         $acceptances->record('in_app', $request->user()->id, null, $request);
 
         return response()->json(['data' => [
             ...$this->subscriptionPayload($subscription->load('plan')),
             'checkout_url' => $checkoutUrl,
         ]], 201);
+    }
+
+    /**
+     * Código Pix (QR Code e copia e cola) da cobrança PENDENTE mais recente da
+     * assinatura da própria conta. Gerar o código não é pagamento: a confirmação
+     * só chega pelo webhook do provedor.
+     */
+    public function pixCode(TenantContext $context, GatewayRegistry $gateways): JsonResponse
+    {
+        $subscription = $this->ownedOpenSubscription($context);
+        $gateway = $gateways->forProvider($subscription->provider);
+
+        if (! $gateway instanceof AsaasGateway || $subscription->payment_method !== PaymentMethod::Pix) {
+            throw new NotFoundHttpException;
+        }
+
+        $pending = $subscription->transactions()
+            ->where('status', 'pending')
+            ->latest('occurred_at')
+            ->first() ?? throw new NotFoundHttpException;
+
+        try {
+            $code = $gateway->pixCode($pending->provider_reference);
+        } catch (AsaasException $exception) {
+            report($exception);
+            throw ApiProblem::providerError();
+        }
+
+        return response()->json(['data' => [
+            'amount' => $pending->amount,
+            'currency' => $pending->currency,
+            ...$code,
+        ]]);
     }
 
     /** Cancelamento pedido pelo titular da conta (confirmação explícita na tela). */
@@ -105,7 +166,7 @@ final class BillingController extends Controller
 
         $reference = $withdraw->handle($subscription, EventSource::User);
         // Provedor simulado: confirma o estorno como faria um provedor real (webhook assinado).
-        if ($subscription->is_simulated && $simulated->available()) {
+        if ($subscription->provider === SimulatedGateway::NAME && $simulated->available()) {
             $simulated->emit($subscription, ProviderEventType::PaymentRefunded, ['payment_reference' => $reference]);
         }
 
@@ -139,6 +200,7 @@ final class BillingController extends Controller
             'status' => $subscription->status->value,
             'plan' => $this->planPayload($subscription->plan),
             'provider' => $subscription->provider,
+            'payment_method' => $subscription->payment_method?->value,
             'is_simulated' => $subscription->is_simulated,
             'current_period_start' => $subscription->current_period_start?->toIso8601String(),
             'current_period_end' => $subscription->current_period_end?->toIso8601String(),

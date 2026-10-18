@@ -146,7 +146,7 @@ export function DebtsPage() {
       <ConfirmDialog
         open={pendingDelete !== null}
         title="Excluir dívida?"
-        description="A dívida e todas as parcelas deixam de aparecer na Régua, no Dashboard e nos relatórios."
+        description="A dívida e todas as parcelas deixam de aparecer na Meta do Dia, no Dashboard e nos relatórios."
         confirmLabel="Excluir"
         onConfirm={() => void confirmDelete()}
         onCancel={() => setPendingDelete(null)}
@@ -234,7 +234,10 @@ function DebtCard({ debt, onToggle, onEdit, onDelete }: DebtCardProps) {
           )
         )}
         {debt.overdue_count > 0 && (
-          <StatusBadge status="overdue" label={`${debt.overdue_count} vencida(s)`} />
+          <StatusBadge
+            status="overdue"
+            label={debt.overdue_count === 1 ? '1 vencida' : `${debt.overdue_count} vencidas`}
+          />
         )}
         <span className={styles.spacer} />
         <Button

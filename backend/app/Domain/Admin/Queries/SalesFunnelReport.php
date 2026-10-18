@@ -20,6 +20,7 @@ final class SalesFunnelReport
             'events' => $this->eventTotals($since, $simulated),
             'cohort' => $this->cohort($since, $simulated),
             'by_source' => $this->bySource($since, $simulated),
+            'signups_by_source' => $this->signupsBySource($since),
             'recent_financial_events' => $this->recentFinancial($since, $simulated),
             'conversion_dispatches' => $this->dispatches($since),
         ];
@@ -31,7 +32,7 @@ final class SalesFunnelReport
         $rows = DB::select(
             "select event_name, count(*) as total, coalesce(sum(value), 0) as value_total
                from sales.funnel_events
-              where occurred_at >= ? and (event_name = 'landing_view' or is_simulated = ?)
+              where occurred_at >= ? and (event_name in ('landing_view', 'sign_up') or is_simulated = ?)
               group by event_name",
             [$since, $simulated],
         );
@@ -93,6 +94,33 @@ final class SalesFunnelReport
             'checkout_started' => (int) $row->checkout_started,
             'purchases' => (int) $row->purchases,
             'revenue' => $this->money($row->revenue),
+        ], $rows);
+    }
+
+    /**
+     * Cadastros gratuitos por origem/campanha (evento agregado "sign_up", sem
+     * vínculo com contas). Sem UTM, o cadastro conta como "(direto)".
+     */
+    private function signupsBySource(CarbonImmutable $since): array
+    {
+        $rows = DB::select(
+            "select coalesce(utm_source, '(direto)') as source,
+                    coalesce(utm_medium, '—') as medium,
+                    coalesce(utm_campaign, '—') as campaign,
+                    count(*) as signups
+               from sales.funnel_events
+              where event_name = 'sign_up' and occurred_at >= ?
+              group by 1, 2, 3
+              order by signups desc, source
+              limit 50",
+            [$since],
+        );
+
+        return array_map(fn (object $row) => [
+            'source' => $row->source,
+            'medium' => $row->medium,
+            'campaign' => $row->campaign,
+            'signups' => (int) $row->signups,
         ], $rows);
     }
 

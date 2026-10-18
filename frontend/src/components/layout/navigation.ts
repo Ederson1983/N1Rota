@@ -26,7 +26,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', to: '/' },
       { id: 'earnings', label: 'Ganhos', icon: 'earnings', to: '/ganhos' },
-      { id: 'daily-target', label: 'Régua do Dia', icon: 'dailyTarget', to: '/regua' },
+      { id: 'daily-target', label: 'Meta do Dia', icon: 'dailyTarget', to: '/regua' },
       { id: 'goals', label: 'Metas', icon: 'goals', to: '/metas' },
     ],
   },

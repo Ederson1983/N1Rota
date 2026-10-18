@@ -61,7 +61,16 @@ final class ApplyProviderEvent
             ->lockForUpdate()
             ->firstOrFail();
 
+        // Mesma cobrança confirmada de novo (ex.: Asaas envia CONFIRMED e, semanas depois,
+        // RECEIVED do cartão): registra, mas não reativa, não renova e não avisa outra vez.
+        $alreadySucceeded = $event->type === ProviderEventType::PaymentSucceeded
+            && $this->paymentAlreadySucceeded($gateway, $event);
+
         $this->recordPayment($gateway, $subscription, $event, $paymentEventId);
+
+        if ($alreadySucceeded) {
+            return $this->outcome(WebhookInbox::IGNORED, 'Cobrança já confirmada antes; sem nova ativação.', $subscription);
+        }
 
         if ($subscription->last_provider_event_at !== null && $event->occurredAt->lessThan($subscription->last_provider_event_at)) {
             return $this->outcome(WebhookInbox::IGNORED, 'Evento anterior ao último aplicado; estado mantido.', $subscription);
@@ -103,6 +112,15 @@ final class ApplyProviderEvent
         $this->notify($subscription, $previous, $event);
 
         return $this->outcome(WebhookInbox::PROCESSED, null, $subscription);
+    }
+
+    private function paymentAlreadySucceeded(PaymentGateway $gateway, WebhookEvent $event): bool
+    {
+        return $event->paymentReference !== null && PaymentTransaction::withoutGlobalScope(TenantScope::class)
+            ->where('provider', $gateway->name())
+            ->where('provider_reference', $event->paymentReference)
+            ->where('status', 'succeeded')
+            ->exists();
     }
 
     /** Uma transação por referência de pagamento do provedor; reentregas atualizam a mesma. */

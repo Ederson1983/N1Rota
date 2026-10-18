@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Billing\Gateway\Asaas\AsaasGateway;
 use App\Domain\Billing\Gateway\SimulatedGateway;
 
 /*
@@ -52,6 +53,18 @@ return [
                 'class' => SimulatedGateway::class,
                 'environments' => ['local', 'testing'],
             ],
+            // Asaas SANDBOX (nesta fase, nunca em produção: a classe também recusa).
+            'asaas' => [
+                'class' => AsaasGateway::class,
+                'environments' => ['local', 'testing'],
+            ],
+        ],
+        // Credenciais do SANDBOX do Asaas. Vazias = integração indisponível.
+        // A chave de produção NUNCA vai aqui nesta fase (o cliente só aceita o sandbox).
+        'asaas' => [
+            'api_key' => (string) env('N1ROTA_ASAAS_SANDBOX_API_KEY', ''),
+            'base_url' => (string) env('N1ROTA_ASAAS_SANDBOX_BASE_URL', 'https://api-sandbox.asaas.com'),
+            'webhook_token' => (string) env('N1ROTA_ASAAS_SANDBOX_WEBHOOK_TOKEN', ''),
         ],
     ],
 

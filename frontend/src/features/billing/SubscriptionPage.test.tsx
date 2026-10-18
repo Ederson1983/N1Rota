@@ -46,30 +46,70 @@ function renderWith(billing: BillingOverview) {
 }
 
 const NOT_ENFORCED = { level: 'full', reason: 'billing_not_enforced', enforced: false } as const
+const NO_GATEWAY = {
+  available: false,
+  simulated: false,
+  provider: null,
+  requires_document: false,
+  payment_methods: [],
+}
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
 describe('SubscriptionPage', () => {
-  it('sem planos publicados não mostra preço nem cobrança', async () => {
+  it('fase gratuita sem planos publicados: acesso gratuito, sem preço nem contratação', async () => {
     renderWith({
       access: NOT_ENFORCED,
-      gateway: { available: false, simulated: false },
+      gateway: NO_GATEWAY,
       subscription: null,
       plans: [],
     })
 
-    expect(await screen.findByText('Nenhum plano disponível')).toBeVisible()
+    expect(await screen.findByText('Acesso gratuito nesta fase de lançamento')).toBeVisible()
+    expect(screen.getByText(/Nenhuma cobrança está sendo realizada no momento/)).toBeVisible()
     expect(screen.getByText(/cobrança ainda não está habilitada/)).toBeVisible()
+    expect(screen.queryByText('Nenhum plano disponível')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Assinar/ })).toBeNull()
     expect(screen.queryByText(/R\$/)).toBeNull()
     expect(screen.queryByText('Ambiente de simulação')).toBeNull()
+  })
+
+  it('plano ativo sem provedor: preço só como valor previsto e nenhum botão de contratação', async () => {
+    renderWith({
+      access: NOT_ENFORCED,
+      gateway: NO_GATEWAY,
+      subscription: null,
+      plans: [
+        {
+          code: 'n1rota-mensal',
+          name: 'N1Rota mensal',
+          description: null,
+          price_amount: '29.90',
+          currency: 'BRL',
+          billing_interval: 'month',
+        },
+      ],
+    })
+
+    expect(await screen.findByText('Acesso gratuito nesta fase de lançamento')).toBeVisible()
+    expect(screen.getByText(/Valor previsto da assinatura mensal futura/)).toBeVisible()
+    expect(screen.getByText(/sujeito à confirmação comercial/)).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Assinar/ })).toBeNull()
+    expect(screen.queryByRole('checkbox')).toBeNull()
   })
 
   it('ambiente simulado é identificado e transações aparecem como simuladas', async () => {
     renderWith({
       access: { level: 'full', reason: 'subscription_active', enforced: true },
-      gateway: { available: true, simulated: true },
+      gateway: {
+        available: true,
+        simulated: true,
+        provider: 'simulated',
+        requires_document: false,
+        payment_methods: [],
+      },
       plans: [],
       subscription: {
         id: 's1',

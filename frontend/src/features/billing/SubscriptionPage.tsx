@@ -4,11 +4,14 @@ import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { TextField } from '../../components/ui/Field'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StatusViews'
 import { useToast } from '../../components/ui/toast/ToastContext'
 import { ApiError } from '../../lib/api/ApiError'
 import type {
   BillingOverview,
+  BillingPaymentMethod,
+  BillingPixCode,
   BillingPlan,
   BillingSubscription,
   BillingTransaction,
@@ -21,6 +24,7 @@ import { useAuthenticatedSession } from '../session/SessionContext'
 import {
   cancelSubscription,
   fetchBilling,
+  fetchPixCode,
   revokeCancellation,
   subscribe,
   withdrawSubscription,
@@ -77,7 +81,14 @@ export function SubscriptionPage() {
 
   return (
     <>
-      <PageHeader title="Assinatura" subtitle="Plano, pagamentos e cancelamento da sua conta" />
+      <PageHeader
+        title="Assinatura"
+        subtitle={
+          resource.data && isFreePhase(resource.data)
+            ? 'Situação do seu acesso ao N1Rota'
+            : 'Plano, pagamentos e cancelamento da sua conta'
+        }
+      />
       {resource.isLoading && <LoadingState />}
       {resource.error && <ErrorState error={resource.error} onRetry={resource.reload} />}
       {resource.data && (
@@ -102,12 +113,60 @@ function BillingView({ data, onChange }: { data: BillingOverview; onChange: () =
       {subscription ? (
         <>
           <ContractCard subscription={subscription} onChange={onChange} />
+          {subscription.payment_method === 'pix' &&
+            subscription.transactions.some((transaction) => transaction.status === 'pending') && (
+              <PixCodeCard />
+            )}
           <SubscriptionDetails subscription={subscription} />
         </>
+      ) : isFreePhase(data) ? (
+        <FreePhaseCard data={data} />
       ) : (
         <PlanChooser data={data} onSubscribed={onChange} />
       )}
     </div>
+  )
+}
+
+/** Código Pix da cobrança pendente. Gerar o código não confirma o pagamento. */
+function PixCodeCard() {
+  const [code, setCode] = useState<BillingPixCode | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  async function load() {
+    setLoading(true)
+    setError(null)
+    try {
+      setCode(await fetchPixCode())
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : 'Não foi possível obter o código Pix.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <Card title="Pagamento por Pix" titleId="billing-pix-title">
+      {code === null ? (
+        <Button variant="ghost" loading={loading} onClick={() => void load()}>
+          Ver código Pix da cobrança
+        </Button>
+      ) : (
+        <div className={styles.pix}>
+          <img src={`data:image/png;base64,${code.encoded_image}`} alt="QR Code Pix da cobrança" />
+          <p>
+            Valor: <strong>{formatCurrency(code.amount)}</strong>
+          </p>
+          <TextField label="Pix copia e cola" readOnly value={code.payload} />
+          <p className={styles.muted}>
+            O pagamento só é confirmado quando o provedor avisar o N1Rota. Isso pode levar alguns
+            minutos.
+          </p>
+        </div>
+      )}
+      {error && <Alert tone="danger">{error}</Alert>}
+    </Card>
   )
 }
 
@@ -359,10 +418,54 @@ function SubscriptionDetails({ subscription }: { subscription: BillingSubscripti
   )
 }
 
+/**
+ * Fase gratuita: sem provedor de pagamento habilitado ou sem plano comercial
+ * ativo. Nenhuma contratação é oferecida; o preço, se houver plano, é só previsto.
+ */
+const PAYMENT_METHOD_LABELS: Record<BillingPaymentMethod, string> = {
+  credit_card: 'Cartão de crédito (cobrança automática todo mês)',
+  pix: 'Pix (você paga a cobrança de cada mês)',
+}
+
+function isFreePhase(data: BillingOverview): boolean {
+  return data.subscription === null && (!data.gateway.available || data.plans.length === 0)
+}
+
+function FreePhaseCard({ data }: { data: BillingOverview }) {
+  const plan = data.plans[0]
+
+  return (
+    <Card title="Acesso gratuito nesta fase de lançamento" titleId="billing-free-title">
+      <p className={styles.freeText}>
+        O N1Rota está disponível gratuitamente durante esta fase de lançamento. Nenhuma cobrança
+        está sendo realizada no momento, e não pedimos dados de pagamento.
+      </p>
+      {plan && (
+        <p className={styles.muted}>
+          Valor previsto da assinatura mensal futura:{' '}
+          <strong>
+            {formatCurrency(plan.price_amount)} {INTERVAL_LABELS[plan.billing_interval]}
+          </strong>
+          , sujeito à confirmação comercial.
+        </p>
+      )}
+      <p className={styles.muted}>
+        A contratação de assinaturas será disponibilizada posteriormente e só acontecerá se você
+        decidir assinar.
+      </p>
+    </Card>
+  )
+}
+
 function PlanChooser({ data, onSubscribed }: { data: BillingOverview; onSubscribed: () => void }) {
   const { notify } = useToast()
   const [submitting, setSubmitting] = useState<string | null>(null)
   const [accepted, setAccepted] = useState(false)
+  const methods = data.gateway.payment_methods
+  const [method, setMethod] = useState<BillingPaymentMethod | null>(methods[0] ?? null)
+  const [document, setDocument] = useState('')
+  const documentDigits = document.replace(/\D/g, '')
+  const documentOk = !data.gateway.requires_document || /^(\d{11}|\d{14})$/.test(documentDigits)
 
   if (data.plans.length === 0) {
     return (
@@ -377,7 +480,13 @@ function PlanChooser({ data, onSubscribed }: { data: BillingOverview; onSubscrib
   async function choose(plan: BillingPlan) {
     setSubmitting(plan.code)
     try {
-      const created = await subscribe(plan.code, accepted)
+      const created = await subscribe(
+        plan.code,
+        accepted,
+        data.gateway.requires_document
+          ? { payment_method: method ?? undefined, document: documentDigits }
+          : {},
+      )
       if (created.checkout_url) {
         // Pagamento na página hospedada do provedor; a ativação chega por webhook.
         window.location.assign(created.checkout_url)
@@ -405,7 +514,7 @@ function PlanChooser({ data, onSubscribed }: { data: BillingOverview; onSubscrib
               </p>
             </div>
             <Button
-              disabled={!data.gateway.available || !accepted}
+              disabled={!data.gateway.available || !accepted || !documentOk}
               loading={submitting === plan.code}
               onClick={() => void choose(plan)}
             >
@@ -414,6 +523,33 @@ function PlanChooser({ data, onSubscribed }: { data: BillingOverview; onSubscrib
           </li>
         ))}
       </ul>
+      {methods.length > 0 && (
+        <fieldset className={styles.methods}>
+          <legend>Forma de pagamento</legend>
+          {methods.map((value) => (
+            <label key={value} className={styles.method}>
+              <input
+                type="radio"
+                name="billing-method"
+                value={value}
+                checked={method === value}
+                onChange={() => setMethod(value)}
+              />
+              {PAYMENT_METHOD_LABELS[value]}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {data.gateway.requires_document && (
+        <TextField
+          label="CPF ou CNPJ do pagador"
+          inputMode="numeric"
+          autoComplete="off"
+          hint="Exigido pelo provedor de pagamento. Vai direto para ele; o N1Rota não guarda."
+          value={document}
+          onChange={(event) => setDocument(event.target.value)}
+        />
+      )}
       <div className={styles.terms}>
         <input
           id="billing-accept-terms"

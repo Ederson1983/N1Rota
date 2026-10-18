@@ -237,6 +237,39 @@ function FunnelContent({ data }: { data: AdminFunnel }) {
         </Card>
       )}
 
+      <Card title="Cadastros gratuitos por campanha" titleId="signups-title">
+        {data.signups_by_source.length === 0 ? (
+          <p className={styles.muted}>Nenhum cadastro no período.</p>
+        ) : (
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th scope="col">Origem</th>
+                  <th scope="col">Meio</th>
+                  <th scope="col">Campanha</th>
+                  <th scope="col">Cadastros</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.signups_by_source.map((row) => (
+                  <tr key={`${row.source}-${row.medium}-${row.campaign}`}>
+                    <td>{row.source}</td>
+                    <td>{row.medium}</td>
+                    <td>{row.campaign}</td>
+                    <td className="tabular">{row.signups}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className={styles.muted}>
+          Contagem sem identificar pessoas. A origem só chega quando o visitante aceita a medição no
+          site ou entra por um link com UTM.
+        </p>
+      </Card>
+
       <Card title="Eventos financeiros recentes" titleId="financial-events-title">
         {data.recent_financial_events.length === 0 ? (
           <p className={styles.muted}>Nenhum evento financeiro no período.</p>

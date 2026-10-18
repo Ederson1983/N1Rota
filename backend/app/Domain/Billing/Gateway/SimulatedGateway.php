@@ -49,7 +49,7 @@ final class SimulatedGateway implements PaymentGateway
     }
 
     /** Sem página de pagamento: a confirmação vem do comando n1rota:billing:simulate. */
-    public function openSubscription(Subscription $subscription, Plan $plan): OpenedSubscription
+    public function openSubscription(Subscription $subscription, Plan $plan, ?BillingCustomer $customer = null): OpenedSubscription
     {
         return new OpenedSubscription('sim_sub_'.Str::lower((string) Str::ulid()));
     }

@@ -101,6 +101,17 @@
   gap: var(--space-2);
 }
 
+/* Celulares estreitos (320 px): três colunas partiriam os valores; o progresso desce. */
+@media (max-width: 359px) {
+  .todayStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .todayStats > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
 .closedText {
   color: var(--text2);
   line-height: 1.6;
@@ -173,6 +184,7 @@
 }
 
 .stat {
+  container-type: inline-size;
   padding: var(--space-3);
   background: var(--bg3);
   border-radius: var(--radius-sm);
@@ -185,8 +197,10 @@
   color: var(--text2);
 }
 
+/* Valor inteiro: a fonte acompanha a largura do bloco; quebra forçada só como último recurso. */
 .stat dd {
   font-size: var(--text-md);
+  font-size: clamp(0.8125rem, 15cqi, var(--text-md));
   font-weight: 600;
   overflow-wrap: anywhere;
 }

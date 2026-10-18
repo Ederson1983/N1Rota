@@ -1,13 +1,14 @@
-import lockup from '../../assets/brand/nissitech-lockup.webp'
+import logotype from '../../assets/brand/nissitech-logotype.webp'
 import symbol from '../../assets/brand/nissitech-symbol.webp'
 
 /*
  * Marca institucional da Nissitech (recortes do arquivo oficial, fundo
- * removido sem redesenho). Só nas áreas da empresa (painel); o app do
+ * removido sem redesenho). O símbolo N faz o papel da primeira letra
+ * ([N]ISSITECH). Só nas áreas da empresa (painel); o app do
  * motorista usa a marca do produto N1Rota.
  */
 export function NissitechLockup() {
-  return <img src={lockup} alt="NISSITECH — Soluções em Software" width={162} height={120} />
+  return <img src={logotype} alt="NISSITECH" width={177} height={28} />
 }
 
 export function NissitechSymbol() {

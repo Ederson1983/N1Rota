@@ -44,7 +44,11 @@ const MONEY_FIELDS: Array<{ field: Field; label: string; hint?: string }> = [
     hint: 'Quanto o carro vale ao fim da vida útil.',
   },
   { field: 'ipva_monthly', label: 'IPVA por mês' },
-  { field: 'insurance_monthly', label: 'Seguro por mês' },
+  {
+    field: 'insurance_monthly',
+    label: 'Seguro por mês',
+    hint: 'Estimativa para a Meta do Dia (seguro anual ÷ 12). Os pagamentos ficam em Custos operacionais → Seguro do Veículo.',
+  },
   {
     field: 'financing_monthly',
     label: 'Financiamento por mês',
@@ -95,7 +99,7 @@ export function VehiclePage() {
             ) : (
               <Alert tone="info">
                 Cadastre o veículo para calcular depreciação e custo por km. O custo mensal
-                substitui a estimativa da Régua do Dia.
+                substitui a estimativa da Meta do Dia.
               </Alert>
             )}
           </div>

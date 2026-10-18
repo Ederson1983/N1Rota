@@ -138,8 +138,8 @@ final class VehicleMeiReportsTest extends TestCase
         $this->api()->putJson('/api/v1/mei/limit', ['annual_limit' => '10000'])->assertOk();
         $this->api()->getJson('/api/v1/mei?year=2026')
             ->assertJsonPath('data.summary.gross_revenue_total', '8000.00')
-            ->assertJsonPath('data.summary.limit_used_percent', 80)
-            ->assertJsonPath('data.summary.alert', 'warning')
+            ->assertJsonPath('data.summary.limit_used_percent', '80.00')
+            ->assertJsonPath('data.summary.limit_status', 'attention')
             ->assertJsonPath('data.summary.das_pending_count', 1);
 
         $this->saveSettings($this->owner, operatingCosts: '0');

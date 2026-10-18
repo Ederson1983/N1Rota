@@ -1,5 +1,6 @@
 import { apiRequest } from '../../lib/api/http'
 import type { ProfileType, Resource, TenantContext, User } from '../../lib/api/contracts'
+import type { SignupAttribution } from '../../lib/tracking/attribution'
 
 export interface LoginInput {
   email: string
@@ -12,6 +13,8 @@ export interface RegisterInput {
   password: string
   password_confirmation: string
   profile_type: ProfileType
+  /** Origem da campanha (opcional; o cadastro funciona igual sem ela). */
+  attribution?: SignupAttribution
 }
 
 export async function fetchCurrentUser(options: { passive?: boolean } = {}): Promise<User> {

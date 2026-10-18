@@ -8,6 +8,7 @@ import styles from './BalanceCard.module.css'
 export function BalanceCard({ summary }: { summary: MonthlySummary }) {
   const { results } = summary
   const positive = Number(results.final_balance) >= 0
+  const overdue = summary.debts.overdue_count + summary.personal_expenses.overdue_count
   const outflows: Array<{ label: string; value: string; to: string }> = [
     { label: 'Custos operacionais', value: summary.costs.amount_total, to: '/custos' },
     { label: 'Manutenção', value: summary.vehicle.maintenance_total, to: '/manutencao' },
@@ -52,10 +53,11 @@ export function BalanceCard({ summary }: { summary: MonthlySummary }) {
           {formatCurrency(results.final_balance)}
         </strong>
       </div>
-      {summary.debts.overdue_count + summary.personal_expenses.overdue_count > 0 && (
+      {overdue > 0 && (
         <p className={styles.warning}>
-          Há {summary.debts.overdue_count + summary.personal_expenses.overdue_count} conta(s)
-          vencida(s) sem pagamento.
+          {overdue === 1
+            ? 'Há 1 conta vencida sem pagamento.'
+            : `Há ${overdue} contas vencidas sem pagamento.`}
         </p>
       )}
     </Card>

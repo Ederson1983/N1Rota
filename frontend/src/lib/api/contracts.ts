@@ -11,7 +11,11 @@ export type ProfileStatus = 'active' | 'archived'
 export type Platform = 'uber' | 'ninety_nine' | 'indrive' | 'private'
 export type Shift = 'morning' | 'afternoon' | 'night' | 'dawn' | 'full_day'
 export type AmountBasis = 'net' | 'gross'
-export type OperatingExpenseCategory = 'fuel' | 'car_wash' | 'toll' | 'parking' | 'fine' | 'other'
+export type OperatingExpenseCategory =
+  'fuel' | 'car_wash' | 'toll' | 'parking' | 'fine' | 'vehicle_insurance' | 'other'
+
+/** Periodicidade do seguro do veículo (define o equivalente mensal de referência). */
+export type InsurancePeriod = 'monthly' | 'annual'
 
 export interface Resource<T> {
   data: T
@@ -92,6 +96,8 @@ export type EarningsPage = MonthPage<Earning>
 /** Dashboard: ganhos + custos + resultado do mês (inclui os blocos de MonthlyFinancials). */
 export interface MonthlySummary extends MonthlyFinancials {
   period: { month: string; start: string; end: string }
+  /** Limite do MEI no ano corrente (só a partir de 75%); ausente em respostas antigas. */
+  mei_alert?: MeiDashboardAlert | null
   totals: {
     entries_count: number
     worked_days: number
@@ -139,6 +145,15 @@ export interface OperatingExpense {
   description: string | null
   amount: DecimalString
   fuel_liters: DecimalString | null
+  insurance_period: InsurancePeriod | null
+  installment_number: number | null
+  installments_count: number | null
+  /** Referência gerencial do seguro; o desembolso é sempre `amount`. */
+  insurance: {
+    cycle_total: DecimalString
+    monthly_equivalent: DecimalString
+    remaining_installments: number | null
+  } | null
   created_at: string | null
   updated_at: string | null
 }
@@ -149,11 +164,14 @@ export interface OperatingExpenseInput {
   description: string | null
   amount: DecimalString
   fuel_liters: DecimalString | null
+  insurance_period: InsurancePeriod | null
+  installment_number: number | null
+  installments_count: number | null
 }
 
 export type OperatingExpensesPage = MonthPage<OperatingExpense>
 
-/** Parâmetros da Régua do Dia vigentes a partir de effective_from (YYYY-MM). */
+/** Parâmetros da Meta do Dia (identificador interno: daily target) vigentes a partir de effective_from (YYYY-MM). */
 export interface FinancialSettings {
   effective_from: string
   desired_income: DecimalString
@@ -488,19 +506,37 @@ export interface MeiRecord extends MeiRecordInput {
   net: DecimalString
 }
 
+/** Situação do faturamento do ano frente ao limite INFORMADO (faixas em reais exatos). */
+export type MeiLimitStatus =
+  'not_configured' | 'normal' | 'attention' | 'critical' | 'reached' | 'exceeded'
+
 export interface MeiOverview {
   year: number
+  /** Limite do ano consultado; null quando não informado para esse ano. */
   annual_limit: DecimalString | null
+  /** "legacy" = copiado do antigo valor único; "user" = informado para o ano. */
+  annual_limit_source: 'legacy' | 'user' | null
   records: MeiRecord[]
   summary: {
     gross_revenue_total: DecimalString
     das_total: DecimalString
     withholding_total: DecimalString
     das_pending_count: number
-    limit_used_percent: number | null
+    limit_status: MeiLimitStatus
+    /** Só exibição (2 casas, truncado). As faixas usam limit_status. */
+    limit_used_percent: DecimalString | null
+    /** Nunca negativo: com excesso fica 0,00 e o excedente vem em limit_excess. */
     limit_remaining: DecimalString | null
-    alert: 'warning' | 'critical' | null
+    limit_excess: DecimalString | null
   }
+}
+
+/** Aviso resumido do limite do MEI no Dashboard (ano corrente, a partir de 75%). */
+export interface MeiDashboardAlert {
+  year: number
+  status: Exclude<MeiLimitStatus, 'not_configured' | 'normal'>
+  used_percent: DecimalString | null
+  excess: DecimalString | null
 }
 
 export interface MonthlyFinancials {
@@ -570,6 +606,8 @@ export interface BillingSubscription {
   status: SubscriptionStatus
   plan: BillingPlan
   provider: string
+  /** Forma de pagamento (provedores reais); null nas simuladas. */
+  payment_method?: BillingPaymentMethod | null
   is_simulated: boolean
   current_period_start: string | null
   current_period_end: string | null
@@ -611,9 +649,28 @@ export interface BillingSubscription {
   transactions: BillingTransaction[]
 }
 
+/** Cartão recorrente ou Pix mensal manual. */
+export type BillingPaymentMethod = 'credit_card' | 'pix'
+
+/** Código Pix da cobrança pendente: gerar o código não é pagamento. */
+export interface BillingPixCode {
+  amount: DecimalString
+  currency: string
+  payload: string
+  encoded_image: string
+  expiration_date: string | null
+}
+
 export interface BillingOverview {
   access: { level: 'full' | 'read_only'; reason: string; enforced: boolean }
-  gateway: { available: boolean; simulated: boolean }
+  gateway: {
+    available: boolean
+    simulated: boolean
+    provider: string | null
+    /** Provedor real (Asaas): exige CPF/CNPJ do pagador, repassado e não gravado. */
+    requires_document: boolean
+    payment_methods: BillingPaymentMethod[]
+  }
   subscription: BillingSubscription | null
   plans: BillingPlan[]
 }

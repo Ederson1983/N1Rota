@@ -21,11 +21,11 @@ async function openDailyTarget(page: Page) {
   if (isMobile()) {
     await page
       .getByRole('navigation', { name: 'Atalhos' })
-      .getByRole('link', { name: 'Régua' })
+      .getByRole('link', { name: 'Meta do Dia' })
       .click()
-    await expect(page.getByRole('heading', { name: 'Régua do Dia', level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Minha Meta de Hoje', level: 1 })).toBeVisible()
   } else {
-    await openModule(page, 'Régua do Dia')
+    await openModule(page, 'Meta do Dia', 'Minha Meta de Hoje')
   }
 }
 
@@ -41,10 +41,10 @@ async function configureDailyTarget(page: Page) {
   await field('Taxa da plataforma (%)').fill('22')
   await field('Dias de trabalho no mês').fill('22')
   await page.getByRole('button', { name: 'Salvar e calcular' }).click()
-  await expect(page.getByText('Régua configurada!')).toBeVisible()
+  await expect(page.getByText('Meta do Dia configurada!')).toBeVisible()
 }
 
-test('Régua do Dia, custos, metas e perfil com dados reais', async ({ page }) => {
+test('Meta do Dia, custos, metas e perfil com dados reais', async ({ page }) => {
   await register(page, 'Rita Motorista', uniqueEmail('rita'), 'Carro próprio')
 
   // 1. Régua: sem parâmetros, nada de valores fictícios.
@@ -68,7 +68,7 @@ test('Régua do Dia, custos, metas e perfil com dados reais', async ({ page }) =
 
   await openDailyTarget(page)
   await expect(today.getByText(/R\$\s200,00/)).toBeVisible()
-  await page.getByText('Como a Régua é calculada').click()
+  await page.getByText('Como a Meta do Dia é calculada').click()
   await expectNoHorizontalScroll(page)
   await evidence(page, '07-regua')
 
@@ -114,7 +114,7 @@ test('Régua do Dia, custos, metas e perfil com dados reais', async ({ page }) =
   await goHome(page)
   await expect(page.getByText(/R\$\s132,40/).first()).toBeVisible()
   await expect(page.getByText(/R\$\s67,60/).first()).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Régua do Dia' })).toContainText('Precisa acelerar')
+  await expect(page.getByRole('region', { name: 'Meta do Dia' })).toContainText('Precisa acelerar')
   await expectNoHorizontalScroll(page)
   await evidence(page, '10-dashboard-sprint02')
 
@@ -135,7 +135,7 @@ test('Régua do Dia, custos, metas e perfil com dados reais', async ({ page }) =
   await expect(page.getByText('Ainda não há parâmetros para este perfil')).toBeVisible()
 })
 
-test('outro motorista não acessa custos, Régua ou metas', async ({ page, browser }) => {
+test('outro motorista não acessa custos, Meta do Dia ou metas', async ({ page, browser }) => {
   await register(page, 'Paula Motorista', uniqueEmail('paula'), 'Carro próprio')
   const context = await apiGet(page, '/api/v1/tenant-context')
   const profileId = (await context.json()).data.profiles[0].id as string

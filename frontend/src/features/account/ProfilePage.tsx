@@ -104,7 +104,7 @@ function DriverDataCard() {
           options={TIMEZONE_OPTIONS}
           value={values.timezone}
           onChange={(timezone) => setValues({ ...values, timezone })}
-          hint="Define o que é “hoje” na Régua do Dia e nos lançamentos."
+          hint="Define o que é “hoje” na Meta do Dia e nos lançamentos."
           error={errors.timezone}
         />
         <div className={styles.actions}>
@@ -140,8 +140,8 @@ function VehicleProfilesCard() {
   return (
     <Card title="Perfis de veículo" titleId="vehicle-profiles-title">
       <p className={styles.note}>
-        Cada perfil tem ganhos, custos, metas e Régua do Dia separados — nada é misturado entre
-        carro próprio e alugado.
+        Cada perfil tem ganhos, custos, metas e Meta do Dia separados — nada é misturado entre carro
+        próprio e alugado.
       </p>
       <ul className={styles.profiles}>
         {PROFILE_TYPES.map((type) => {

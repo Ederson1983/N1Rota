@@ -54,12 +54,20 @@ test('do anúncio até o Dashboard do N1Rota, com pagamento simulado', async ({ 
 
   for (const module of [
     'Ganhos',
-    'Régua do Dia',
+    'Meta do Dia',
     'Custos operacionais',
     'Despesas pessoais',
     'Relatórios',
   ]) {
-    await openModule(page, module, module === 'Relatórios' ? 'Relatório mensal' : module)
+    await openModule(
+      page,
+      module,
+      module === 'Relatórios'
+        ? 'Relatório mensal'
+        : module === 'Meta do Dia'
+          ? 'Minha Meta de Hoje'
+          : module,
+    )
   }
   await openModule(page, 'Assinatura')
   await expect(page.getByText(/Plano de teste \(simulado\)/).first()).toBeVisible()

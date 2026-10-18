@@ -40,7 +40,7 @@ const METRICS: Record<GoalMetric, MetricPresentation> = {
 
 const UNAVAILABLE_MESSAGES = {
   platform_rate_not_configured:
-    'Configure a taxa da plataforma na Régua do Dia para medir o faturamento bruto.',
+    'Configure a taxa da plataforma na Meta do Dia para medir o faturamento bruto.',
   requires_personal_expenses_module:
     'A medição da economia depende do módulo de despesas pessoais (próxima fase).',
 } as const
@@ -56,7 +56,7 @@ export function GoalsView({ progress }: { progress: GoalProgress }) {
         <Alert tone="warning">
           {formatCurrency(progress.unconverted_gross_amount)} foram lançados como valor bruto e não
           entram no recebido até você informar a taxa da plataforma na{' '}
-          <Link to="/regua">Régua do Dia</Link>.
+          <Link to="/regua">Meta do Dia</Link>.
         </Alert>
       )}
 
