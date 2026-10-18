@@ -17,6 +17,7 @@ final class UserResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'email_verified' => $this->email_verified_at !== null,
+            'phone' => $this->phone,
         ];
     }
 }

@@ -23,6 +23,7 @@ final class RegisterController extends Controller
             email: $request->validated('email'),
             password: $request->validated('password'),
             profileType: $request->profileType(),
+            phone: $request->phone(),
         );
 
         Auth::guard('web')->login($user);

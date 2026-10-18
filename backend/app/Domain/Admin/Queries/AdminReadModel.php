@@ -37,6 +37,25 @@ final class AdminReadModel
         return DB::selectOne('select * from admin.list_customers(null, null, null, null, null, 1, 0, ?)', [$userId]);
     }
 
+    /** Telefone (E.164) e última atividade do titular; só na ficha da conta. */
+    public function contact(string $userId): ?object
+    {
+        return DB::selectOne('select * from admin.account_contact(?)', [$userId]);
+    }
+
+    /**
+     * Motoristas distintos com atividade autenticada: nos últimos 5 minutos
+     * ("agora", não é presença em tempo real) e desde 00h de Brasília ("hoje").
+     *
+     * @return array{active_now: int, active_today: int}
+     */
+    public function driverActivity(CarbonImmutable $now): array
+    {
+        $row = DB::selectOne('select * from admin.driver_activity(?::timestamptz)', [$now->format('Y-m-d H:i:s.uP')]);
+
+        return ['active_now' => (int) ($row->active_now ?? 0), 'active_today' => (int) ($row->active_today ?? 0)];
+    }
+
     /** @return list<object> pedidos de privacidade (sem token, IP ou conteúdo) */
     public function privacyRequests(string $userId): array
     {

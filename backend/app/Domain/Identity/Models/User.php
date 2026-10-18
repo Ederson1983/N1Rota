@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 
 /**
  * Identidade autenticável. Não é sinônimo de tenant (doc. mestre §5).
@@ -25,6 +26,8 @@ use Illuminate\Notifications\Notifiable;
  * @property string $name
  * @property string $email
  * @property UserStatus $status
+ * @property string|null $phone E.164 (+55...), opcional
+ * @property Carbon|null $last_seen_at
  */
 #[UseFactory(UserFactory::class)]
 #[Hidden(['password', 'remember_token'])]
@@ -42,6 +45,8 @@ class User extends Authenticatable implements MustVerifyEmail
         // Explícito para que a instância recém-criada tenha todos os atributos lidos pelos Resources.
         'email_verified_at' => null,
         'remember_token' => null,
+        'phone' => null,
+        'last_seen_at' => null,
     ];
 
     protected function casts(): array
@@ -50,6 +55,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'status' => UserStatus::class,
+            'last_seen_at' => 'datetime',
         ];
     }
 

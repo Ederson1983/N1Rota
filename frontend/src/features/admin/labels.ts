@@ -141,6 +141,17 @@ export function formatDateTime(iso: string): string {
   return dateTime.format(new Date(iso))
 }
 
+const brasiliaDateTime = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'America/Sao_Paulo',
+})
+
+/** Data e hora no horário de Brasília, qualquer que seja o fuso do navegador. */
+export function formatBrasiliaDateTime(iso: string): string {
+  return `${brasiliaDateTime.format(new Date(iso))} (Brasília)`
+}
+
 export function formatDate(iso: string | null): string {
   return iso ? date.format(new Date(iso)) : '—'
 }

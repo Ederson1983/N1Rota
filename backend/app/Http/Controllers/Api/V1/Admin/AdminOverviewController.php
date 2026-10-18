@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Domain\Admin\Queries\AdminReadModel;
 use App\Domain\Admin\Queries\CommercialReports;
 use App\Domain\Billing\Gateway\GatewayRegistry;
 use App\Http\Controllers\Api\V1\Admin\Concerns\AdminRequests;
@@ -18,7 +19,7 @@ final class AdminOverviewController extends Controller
 {
     use AdminRequests;
 
-    public function __invoke(Request $request, CommercialReports $reports, GatewayRegistry $gateways): JsonResponse
+    public function __invoke(Request $request, CommercialReports $reports, GatewayRegistry $gateways, AdminReadModel $readModel): JsonResponse
     {
         $filters = $this->periodFilters($request);
         $gateway = $gateways->current();
@@ -28,6 +29,8 @@ final class AdminOverviewController extends Controller
             'gateway' => $gateway === null ? null : ['name' => $gateway->name(), 'simulated' => $gateway->isSimulated()],
             'billing_enforced' => (bool) config('n1rota.billing.enforce'),
             ...$reports->overview($filters, now()->toImmutable()),
+            // Uso do app (agregado): só contagens, sem identificar quem.
+            'activity' => $readModel->driverActivity(now()->toImmutable()),
         ]]);
     }
 }

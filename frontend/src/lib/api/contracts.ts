@@ -26,6 +26,8 @@ export interface User {
   name: string
   email: string
   email_verified: boolean
+  /** Telefone/WhatsApp opcional em E.164 (+55...). */
+  phone?: string | null
 }
 
 export interface DriverProfile {
@@ -282,6 +284,8 @@ export interface GoalProgress {
 export interface AccountInput {
   name: string
   city: string | null
+  /** Vazio remove; ausente mantém o atual. */
+  phone?: string | null
   platforms: Platform[]
   timezone: string
 }

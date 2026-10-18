@@ -207,11 +207,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     )
   }, [])
 
-  const applyAccount = useCallback((context: TenantContext, userName: string) => {
+  const applyAccount = useCallback((context: TenantContext, user: Pick<User, 'name' | 'phone'>) => {
     setState((current) =>
-      current.user === null
-        ? current
-        : { ...current, context, user: { ...current.user, name: userName } },
+      current.user === null ? current : { ...current, context, user: { ...current.user, ...user } },
     )
   }, [])
 

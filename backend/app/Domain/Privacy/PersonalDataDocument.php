@@ -92,8 +92,10 @@ final class PersonalDataDocument
             'account' => [
                 ['Nome', (string) ($account['name'] ?? '')],
                 ['E-mail', (string) ($account['email'] ?? '')],
+                ['Telefone/WhatsApp', (string) ($account['phone'] ?? '') ?: 'Não informado'],
                 ['Conta criada em', $this->format('created_at', $account['created_at'] ?? null, $timezone)],
                 ['E-mail confirmado em', $this->format('email_verified_at', $account['email_verified_at'] ?? null, $timezone)],
+                ['Última atividade registrada', $this->format('last_seen_at', $account['last_seen_at'] ?? null, $timezone)],
                 ['Cidade', (string) (((array) ($export['tenant'] ?? []))['city'] ?? '') ?: '—'],
             ],
             'sections' => $sections,

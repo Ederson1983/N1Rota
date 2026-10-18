@@ -33,6 +33,7 @@ export function RegisterPage() {
   const [profileType, setProfileType] = useState<ProfileType>('owner')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
   const [passwordConfirmation, setPasswordConfirmation] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -50,6 +51,7 @@ export function RegisterPage() {
         password,
         password_confirmation: passwordConfirmation,
         profile_type: profileType,
+        ...(phone.trim() ? { phone: phone.trim() } : {}),
         attribution: signupAttributionFromUrl(location.search),
       })
     } catch (caught) {
@@ -99,6 +101,17 @@ export function RegisterPage() {
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           error={error?.fieldError('email')}
+        />
+        <TextField
+          label="Telefone/WhatsApp (opcional)"
+          type="tel"
+          autoComplete="tel-national"
+          inputMode="tel"
+          placeholder="(11) 91234-5678"
+          hint="Fixo ou celular com DDD. Usado só para contato sobre a sua conta."
+          value={phone}
+          onChange={(event) => setPhone(event.target.value)}
+          error={error?.fieldError('phone')}
         />
         <PasswordField
           label="Senha"

@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Account;
 
 use App\Domain\Finance\Enums\Platform;
+use App\Domain\Identity\BrazilianPhone;
 use App\Domain\Tenancy\BrazilianTimezones;
+use App\Rules\BrazilianPhoneNumber;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -15,6 +17,7 @@ final class UpdateAccountRequest extends FormRequest
         $this->merge([
             'name' => trim((string) $this->input('name')),
             'city' => trim((string) $this->input('city')),
+            ...($this->has('phone') ? ['phone' => is_string($this->input('phone')) ? trim($this->input('phone')) : $this->input('phone')] : []),
         ]);
     }
 
@@ -27,8 +30,24 @@ final class UpdateAccountRequest extends FormRequest
             'platforms' => ['present', 'array', 'max:'.count(Platform::cases())],
             'platforms.*' => ['distinct', Rule::enum(Platform::class)],
             'timezone' => ['required', Rule::in(BrazilianTimezones::ALL)],
+            // Opcional; ausente no envio (clientes antigos) = mantém o atual; vazio = remove.
+            'phone' => ['sometimes', 'nullable', 'string', 'max:30', new BrazilianPhoneNumber],
             'tenant_id' => ['prohibited'],
         ];
+    }
+
+    /** O telefone veio no envio? (ausente = mantém o atual) */
+    public function hasPhone(): bool
+    {
+        return array_key_exists('phone', $this->validated());
+    }
+
+    /** Telefone em E.164 (+55...) ou null para remover. */
+    public function phone(): ?string
+    {
+        $phone = $this->validated('phone');
+
+        return is_string($phone) && $phone !== '' ? BrazilianPhone::normalize($phone) : null;
     }
 
     /** @return array{name: string, city: string|null, platforms: list<string>, timezone: string} */
@@ -53,6 +72,7 @@ final class UpdateAccountRequest extends FormRequest
             'platforms' => 'plataformas',
             'platforms.*' => 'plataforma',
             'timezone' => 'fuso horário',
+            'phone' => 'telefone/WhatsApp',
         ];
     }
 }

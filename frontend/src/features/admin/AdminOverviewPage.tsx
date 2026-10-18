@@ -81,6 +81,18 @@ function OverviewContent({ data }: { data: CommercialOverview }) {
           detail={`${customers.accounts} contas cadastradas`}
         />
         <Kpi
+          label="Ativos agora"
+          value={String(data.activity.active_now)}
+          tone="blue"
+          detail="uso nos últimos 5 min (não é presença em tempo real)"
+        />
+        <Kpi
+          label="Ativos hoje"
+          value={String(data.activity.active_today)}
+          tone="blue"
+          detail="motoristas desde 00h (Brasília)"
+        />
+        <Kpi
           label="Recebido no período"
           value={formatCurrency(revenue.received.amount)}
           tone="green"

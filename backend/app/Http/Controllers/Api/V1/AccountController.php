@@ -23,7 +23,10 @@ final class AccountController extends Controller
         $attributes = $request->accountAttributes();
 
         DB::transaction(function () use ($request, $tenant, $attributes): void {
-            $request->user()->forceFill(['name' => $attributes['name']])->save();
+            $request->user()->forceFill([
+                'name' => $attributes['name'],
+                ...($request->hasPhone() ? ['phone' => $request->phone()] : []),
+            ])->save();
 
             $tenant->fill([
                 'display_name' => $attributes['name'],

@@ -6,9 +6,11 @@ use App\Domain\Admin\AdminAudit;
 use App\Domain\Admin\Enums\AdminPermission;
 use App\Domain\Admin\Models\AdminUser;
 use App\Domain\Admin\Queries\AdminReadModel;
+use App\Domain\Identity\BrazilianPhone;
 use App\Domain\Identity\Enums\UserStatus;
 use App\Domain\Identity\Models\User;
 use App\Http\Controllers\Controller;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -79,8 +81,14 @@ final class AdminAccountController extends Controller
             'note' => $row->note,
         ], $readModel->privacyRequests($user));
 
+        $contact = $readModel->contact($user);
+        $phone = $contact?->phone;
+
         return response()->json(['data' => [
             ...$this->accountPayload($account),
+            'phone' => $phone,
+            'whatsapp_url' => BrazilianPhone::whatsappUrl($phone),
+            'last_seen_at' => $contact?->last_seen_at === null ? null : CarbonImmutable::parse($contact->last_seen_at)->toIso8601ZuluString(),
             'history' => $history,
             'privacy_requests' => $privacy,
         ]]);

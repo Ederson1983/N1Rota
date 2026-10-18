@@ -22,7 +22,7 @@ export interface SessionValue {
   selectProfile(profileId: string): void
   addProfile(profileType: ProfileType): Promise<void>
   /** Aplica dados do motorista atualizados no servidor (PUT /account). */
-  applyAccount(context: TenantContext, userName: string): void
+  applyAccount(context: TenantContext, user: Pick<User, 'name' | 'phone'>): void
   reload(): Promise<void>
 }
 

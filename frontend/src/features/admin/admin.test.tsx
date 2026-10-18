@@ -46,6 +46,7 @@ const OVERVIEW = {
   filters: { from: '2026-09-16', to: '2026-10-15', simulated: true, plan: null, origin: null },
   gateway: { name: 'simulated', simulated: true },
   billing_enforced: false,
+  activity: { active_now: 2, active_today: 7 },
   customers: {
     accounts: 3,
     subscribers_by_status: {
@@ -188,6 +189,11 @@ describe('painel Nissitech', () => {
     expect(screen.getAllByText(/59,80/).length).toBeGreaterThan(0)
     expect(screen.getByText('1 assinatura(s) com pagamento pendente.')).toBeVisible()
     expect(screen.getByRole('link', { name: 'Contratos e termos' })).toBeVisible()
+    expect(screen.getByText('Ativos agora')).toBeVisible()
+    expect(screen.getByText('uso nos últimos 5 min (não é presença em tempo real)')).toBeVisible()
+    expect(screen.getByText('Ativos hoje')).toBeVisible()
+    expect(screen.getByText('motoristas desde 00h (Brasília)')).toBeVisible()
+    expect(screen.getByText('3 contas cadastradas')).toBeVisible()
     // Sem base de cálculo, a taxa não vira 0%.
     expect(screen.getAllByText('—').length).toBeGreaterThan(0)
   })
@@ -250,6 +256,38 @@ describe('painel Nissitech', () => {
     expect(await screen.findAllByText('Seu papel permite apenas consulta.')).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Suspender conta' })).toBeNull()
     expect(screen.getByText('Nenhum evento de assinatura ou pagamento.')).toBeVisible()
+    // Conta antiga: sem telefone e sem atividade registrada.
+    expect(screen.getByText('Não informado')).toBeVisible()
+    expect(screen.getByText('Sem atividade registrada')).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Abrir WhatsApp' })).toBeNull()
+  })
+
+  it('ficha mostra telefone, WhatsApp só para celular e última atividade em Brasília', async () => {
+    let contact: { phone: string; whatsapp_url: string | null; last_seen_at: string } = {
+      phone: '+5511912345678',
+      whatsapp_url: 'https://wa.me/5511912345678',
+      last_seen_at: '2026-10-18T02:30:00Z',
+    }
+    mockApi((_method, url) => {
+      if (url === '/api/v1/admin/me') return json(200, { data: VIEWER })
+      if (url === '/api/v1/admin/accounts/u1')
+        return json(200, { data: { ...ACCOUNT, ...contact, history: [], privacy_requests: [] } })
+      if (url.startsWith('/api/v1/admin/notes')) return json(200, { data: [] })
+    })
+
+    const view = renderAt('/admin/clientes/u1')
+    expect(await screen.findByText(/\(11\) 91234-5678/)).toBeVisible()
+    const link = screen.getByRole('link', { name: 'Abrir WhatsApp' })
+    expect(link).toHaveAttribute('href', 'https://wa.me/5511912345678')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    // 02:30 UTC do dia 18 = 23:30 de Brasília do dia 17.
+    expect(screen.getByText('17/10/2026, 23:30 (Brasília)')).toBeVisible()
+    view.unmount()
+
+    contact = { phone: '+551132345678', whatsapp_url: null, last_seen_at: '2026-10-18T02:30:00Z' }
+    renderAt('/admin/clientes/u1')
+    expect(await screen.findByText('(11) 3234-5678')).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Abrir WhatsApp' })).toBeNull()
   })
 
   it('programa de avaliação: localiza a conta, bloqueia e-mail não confirmado e concede 30 dias', async () => {

@@ -9,6 +9,7 @@ import { ErrorState, LoadingState } from '../../components/ui/StatusViews'
 import { useToast } from '../../components/ui/toast/ToastContext'
 import { ApiError } from '../../lib/api/ApiError'
 import { formatCurrency } from '../../lib/format'
+import { formatPhone } from '../../lib/phone'
 import { useApiResource } from '../../lib/hooks/useApiResource'
 import { changeAccountStatus, fetchAccount, type AdminAccount } from './adminApi'
 import { useAdminErrorHandler, useAdminSession } from './AdminSessionContext'
@@ -20,6 +21,7 @@ import {
   PRIVACY_TYPE_LABELS,
   SUBSCRIPTION_LABELS,
   TRANSACTION_LABELS,
+  formatBrasiliaDateTime,
   formatDate,
   formatDateTime,
 } from './labels'
@@ -55,6 +57,38 @@ export function AdminAccountDetailPage() {
               <div>
                 <dt>E-mail</dt>
                 <dd>{resource.data.email}</dd>
+              </div>
+              <div>
+                <dt>Telefone/WhatsApp</dt>
+                <dd>
+                  {resource.data.phone ? (
+                    <>
+                      {formatPhone(resource.data.phone)}
+                      {resource.data.whatsapp_url && (
+                        <>
+                          {' · '}
+                          <a
+                            href={resource.data.whatsapp_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            Abrir WhatsApp
+                          </a>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    'Não informado'
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>Última atividade</dt>
+                <dd>
+                  {resource.data.last_seen_at
+                    ? formatBrasiliaDateTime(resource.data.last_seen_at)
+                    : 'Sem atividade registrada'}
+                </dd>
               </div>
               <div>
                 <dt>Situação</dt>

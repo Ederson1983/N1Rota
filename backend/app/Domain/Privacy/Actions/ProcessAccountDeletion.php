@@ -68,6 +68,8 @@ final class ProcessAccountDeletion
                 'password' => Hash::make(Str::random(64)),
                 'remember_token' => null,
                 'email_verified_at' => null,
+                'phone' => null,
+                'last_seen_at' => null,
                 'status' => UserStatus::Deleted->value,
                 'updated_at' => now(),
             ]);

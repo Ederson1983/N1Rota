@@ -29,6 +29,8 @@ export interface CommercialOverview {
     origin: string | null
   }
   gateway: { name: string; simulated: boolean } | null
+  /** Motoristas distintos: atividade nos últimos 5 min e desde 00h de Brasília. */
+  activity: { active_now: number; active_today: number }
   billing_enforced: boolean
   customers: {
     accounts: number

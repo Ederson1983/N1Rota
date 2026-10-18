@@ -13,6 +13,8 @@ export interface RegisterInput {
   password: string
   password_confirmation: string
   profile_type: ProfileType
+  /** Telefone/WhatsApp opcional (fixo ou celular com DDD). */
+  phone?: string
   /** Origem da campanha (opcional; o cadastro funciona igual sem ela). */
   attribution?: SignupAttribution
 }

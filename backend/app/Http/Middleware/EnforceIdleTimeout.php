@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Domain\Identity\Actions\RecordUserActivity;
 use App\Http\ApiProblem;
 use Closure;
 use Illuminate\Http\Request;
@@ -40,8 +41,14 @@ final class EnforceIdleTimeout
             throw new ApiProblem(401, 'session_expired', 'Sua sessão terminou após 30 minutos sem uso. Entre novamente.');
         }
 
-        if (! is_int($last) || ! $request->headers->has(self::PASSIVE_HEADER)) {
+        $passive = $request->headers->has(self::PASSIVE_HEADER);
+        if (! is_int($last) || ! $passive) {
             $session->put($key, $now);
+        }
+
+        // Última atividade só de motoristas e só em uso real (requisições automáticas não contam).
+        if ($guard === 'web' && ! $passive) {
+            app(RecordUserActivity::class)->handle($request, (string) Auth::guard($guard)->id());
         }
 
         return $next($request);

@@ -20,14 +20,17 @@ final class RegisterDriver
 {
     public function __construct(private readonly TenantTransaction $tenantTransaction) {}
 
-    public function handle(string $name, string $email, string $password, ProfileType $profileType): User
+    public function handle(string $name, string $email, string $password, ProfileType $profileType, ?string $phone = null): User
     {
-        return DB::transaction(function () use ($name, $email, $password, $profileType): User {
+        return DB::transaction(function () use ($name, $email, $password, $profileType, $phone): User {
             $user = User::create([
                 'name' => $name,
                 'email' => $email,
                 'password' => $password,
             ]);
+            if ($phone !== null) {
+                $user->forceFill(['phone' => $phone])->save();
+            }
 
             $tenant = Tenant::create(['display_name' => $name]);
 

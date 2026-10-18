@@ -201,4 +201,68 @@ describe('App', () => {
       expect(within(nav).getByRole('link', { name })).toBeInTheDocument()
     }
   })
+
+  it('cadastro envia o telefone opcional e mostra o erro do campo', async () => {
+    const bodies: Record<string, unknown>[] = []
+    mockApi((url, init) => {
+      if (url.endsWith('/auth/register')) {
+        bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
+        return jsonResponse(422, {
+          error: {
+            code: 'validation_failed',
+            message: 'Verifique os campos destacados.',
+            fields: { phone: ['Informe um telefone brasileiro com DDD, fixo ou celular.'] },
+          },
+        })
+      }
+      return unauthenticated
+    })
+    const user = userEvent.setup()
+
+    renderApp('/cadastro')
+    await user.type(await screen.findByLabelText('Seu nome'), 'Ana Souza')
+    await user.type(screen.getByLabelText('E-mail'), 'ana@example.com')
+    await user.type(screen.getByLabelText('Telefone/WhatsApp (opcional)'), '(20) 1234')
+    await user.type(screen.getByLabelText('Senha'), 'senha12345')
+    await user.type(screen.getByLabelText('Confirme a senha'), 'senha12345')
+    await user.click(screen.getByRole('button', { name: 'Começar →' }))
+
+    expect(await screen.findByText(/Informe um telefone brasileiro com DDD/)).toBeVisible()
+    expect(bodies[0]).toMatchObject({ phone: '(20) 1234' })
+
+    // Sem telefone, o campo nem é enviado (opcional).
+    await user.clear(screen.getByLabelText('Telefone/WhatsApp (opcional)'))
+    await user.click(screen.getByRole('button', { name: 'Começar →' }))
+    await vi.waitFor(() => expect(bodies).toHaveLength(2))
+    expect(bodies[1]).not.toHaveProperty('phone')
+  })
+
+  it('Meu perfil mostra o telefone formatado e permite removê-lo', async () => {
+    const puts: Record<string, unknown>[] = []
+    const verified = { ...USER, email_verified: true, phone: '+5511912345678' }
+    const context = {
+      ...CONTEXT,
+      tenant: { ...CONTEXT.tenant, city: null, platforms: [] },
+    }
+    mockApi((url, init) => {
+      if (url.endsWith('/me')) return jsonResponse(200, { data: verified })
+      if (url.endsWith('/tenant-context')) return jsonResponse(200, { data: context })
+      if (url.endsWith('/account') && init?.method === 'PUT') {
+        puts.push(JSON.parse(String(init.body)) as Record<string, unknown>)
+        return jsonResponse(200, { data: context })
+      }
+      return jsonResponse(404, { error: { code: 'not_found', message: 'Não encontrado.' } })
+    })
+    const user = userEvent.setup()
+
+    renderApp('/perfil')
+    const field = await screen.findByLabelText('Telefone/WhatsApp (opcional)')
+    expect(field).toHaveValue('(11) 91234-5678')
+
+    await user.clear(field)
+    await user.click(screen.getByRole('button', { name: 'Salvar dados' }))
+
+    await vi.waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0]).toMatchObject({ phone: null })
+  })
 })

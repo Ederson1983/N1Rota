@@ -48,6 +48,15 @@ export interface AdminAccount {
   deletion_requested: boolean
 }
 
+/** Só na ficha da conta (não vem na listagem). */
+export interface AdminAccountContact {
+  /** E.164 (+55...) ou null. */
+  phone: string | null
+  /** Link do WhatsApp, só para celular. */
+  whatsapp_url: string | null
+  last_seen_at: string | null
+}
+
 export interface AdminPrivacyRequest {
   id: string
   type: 'export' | 'access' | 'deletion'
@@ -119,7 +128,11 @@ export function fetchAccounts(filters: AccountFilters, signal?: AbortSignal) {
 
 export async function fetchAccount(id: string, signal?: AbortSignal) {
   const response = await apiRequest<{
-    data: AdminAccount & { history: AdminHistoryEntry[]; privacy_requests: AdminPrivacyRequest[] }
+    data: AdminAccount &
+      AdminAccountContact & {
+        history: AdminHistoryEntry[]
+        privacy_requests: AdminPrivacyRequest[]
+      }
   }>(`/admin/accounts/${encodeURIComponent(id)}`, { signal })
   return response.data
 }

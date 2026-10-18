@@ -9,6 +9,7 @@ import { useToast } from '../../components/ui/toast/ToastContext'
 import { ApiError } from '../../lib/api/ApiError'
 import type { AccountInput, Platform, ProfileType } from '../../lib/api/contracts'
 import { fieldErrors } from '../../lib/api/fieldErrors'
+import { formatPhone } from '../../lib/phone'
 import { PLATFORM_LABELS, PLATFORMS } from '../earnings/labels'
 import { PROFILE_DESCRIPTIONS, PROFILE_LABELS, PROFILE_TYPES } from '../profiles/labels'
 import { ProfileBadge } from '../profiles/ProfileBadge'
@@ -18,7 +19,7 @@ import { updateAccount } from './accountApi'
 import { TIMEZONE_OPTIONS } from './timezones'
 import styles from './ProfilePage.module.css'
 
-const ACCOUNT_FIELDS = ['name', 'city', 'platforms', 'timezone'] as const
+const ACCOUNT_FIELDS = ['name', 'city', 'phone', 'platforms', 'timezone'] as const
 const PLATFORM_OPTIONS = PLATFORMS.map((value) => ({ value, label: PLATFORM_LABELS[value] }))
 
 /** Meu perfil (M13): dados do motorista e perfis de veículo separados. */
@@ -41,6 +42,7 @@ function DriverDataCard() {
   const [values, setValues] = useState<AccountInput>({
     name: user.name,
     city: tenant.city,
+    phone: user.phone ? formatPhone(user.phone) : '',
     platforms: tenant.platforms,
     timezone: tenant.timezone,
   })
@@ -54,8 +56,9 @@ function DriverDataCard() {
     setErrors({})
     setFormError(null)
     try {
-      const context = await updateAccount({ ...values, city: values.city?.trim() || null })
-      applyAccount(context, values.name.trim())
+      const phone = values.phone?.trim() || null
+      const context = await updateAccount({ ...values, city: values.city?.trim() || null, phone })
+      applyAccount(context, { name: values.name.trim(), phone })
       notify('Dados salvos!')
     } catch (caught) {
       const apiError = caught instanceof ApiError ? caught : ApiError.network()
@@ -90,6 +93,17 @@ function DriverDataCard() {
             value={values.city ?? ''}
             onChange={(event) => setValues({ ...values, city: event.target.value })}
             error={errors.city}
+          />
+          <TextField
+            label="Telefone/WhatsApp (opcional)"
+            type="tel"
+            autoComplete="tel-national"
+            inputMode="tel"
+            placeholder="(11) 91234-5678"
+            hint="Fixo ou celular com DDD. Usado só para contato sobre a sua conta."
+            value={values.phone ?? ''}
+            onChange={(event) => setValues({ ...values, phone: event.target.value })}
+            error={errors.phone}
           />
         </div>
         <CheckboxChips<Platform>
