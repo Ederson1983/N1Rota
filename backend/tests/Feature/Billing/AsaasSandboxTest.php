@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\RefreshTestDatabase;
 use Tests\TestCase;
 
@@ -255,6 +256,7 @@ final class AsaasSandboxTest extends TestCase
     public function test_webhook_without_valid_token_is_rejected_and_nothing_is_recorded(): void
     {
         $this->subscribeWith('pix', 'sub_pix');
+        config(['n1rota.billing.gateway' => '', 'n1rota.billing.charges_enabled' => false]);
 
         $this->webhook('PAYMENT_RECEIVED', 'pay_1', 'sub_pix', token: 'token-errado')->assertUnauthorized();
         $this->webhook('PAYMENT_RECEIVED', 'pay_1', 'sub_pix', token: '')->assertUnauthorized();
@@ -532,12 +534,75 @@ final class AsaasSandboxTest extends TestCase
         new AsaasGateway(new AsaasClient('$aact_prod_chave-ficticia', AsaasClient::PRODUCTION_BASE_URL, production: true), self::TOKEN, 'local');
     }
 
-    public function test_webhook_for_inactive_provider_is_refused(): void
+    public function test_webhook_with_commercial_gateway_disabled_is_processed_idempotently(): void
     {
-        config(['n1rota.billing.gateway' => null]);
+        $this->subscribeWith('credit_card', 'sub_webhook');
+        $sent = Http::recorded()->count();
+        config(['n1rota.billing.gateway' => '', 'n1rota.billing.charges_enabled' => false]);
 
-        $this->postJson('/api/v1/billing/webhooks/asaas', ['id' => 'evt_1', 'event' => 'PAYMENT_RECEIVED'], ['asaas-access-token' => self::TOKEN])
-            ->assertNotFound();
+        $this->webhook('PAYMENT_CONFIRMED', 'pay_1', 'sub_webhook', id: 'evt_confirmed')->assertOk()->assertJsonPath('data.status', 'processed');
+        $this->webhook('PAYMENT_CONFIRMED', 'pay_1', 'sub_webhook', id: 'evt_confirmed')->assertOk()->assertJsonPath('data.status', 'duplicate');
+        $this->webhook('PAYMENT_RECEIVED', 'pay_1', 'sub_webhook', id: 'evt_received')->assertOk()->assertJsonPath('data.status', 'ignored');
+        $this->webhook('PAYMENT_OVERDUE', 'pay_old', 'sub_webhook', id: 'evt_old', due: '2026-10-14', at: '2026-10-14 03:00:00')
+            ->assertOk()->assertJsonPath('data.status', 'ignored');
+
+        $this->assertSubscription('active', '2026-10-15', '2026-11-15');
+        $this->assertSame(1, $this->tenantCount("select count(*) from billing.payment_transactions where status = 'succeeded'"));
+        $this->assertSame(1, $this->tenantCount("select count(*) from billing.subscription_events where source = 'provider'"));
+        $this->assertSame(1, (int) DB::scalar("select count(*) from sales.funnel_events where event_name = 'purchase'"));
+        Http::assertSentCount($sent);
+    }
+
+    public function test_unknown_subscription_is_acknowledged_when_commercial_gateway_is_disabled(): void
+    {
+        config(['n1rota.billing.gateway' => '', 'n1rota.billing.charges_enabled' => false]);
+
+        $this->webhook('PAYMENT_RECEIVED', 'pay_unknown', 'sub_unknown', id: 'evt_unknown')->assertOk()->assertJsonPath('data.status', 'ignored');
+        $this->webhook('PAYMENT_RECEIVED', 'pay_unknown', 'sub_unknown', id: 'evt_unknown')->assertOk()->assertJsonPath('data.status', 'duplicate');
+        $this->assertSame(0, $this->tenantCount('select count(*) from billing.subscriptions'));
+        $this->assertSame(0, $this->tenantCount('select count(*) from billing.payment_transactions'));
+        Http::assertNothingSent();
+    }
+
+    /** @return iterable<string, array{string, string|null, string}> */
+    public static function supportedWebhookEvents(): iterable
+    {
+        yield 'PAYMENT_CREATED' => ['payment_pending', 'pending', 'pending'];
+        yield 'PAYMENT_CONFIRMED' => ['payment_succeeded', 'succeeded', 'active'];
+        yield 'PAYMENT_RECEIVED' => ['payment_succeeded', 'succeeded', 'active'];
+        yield 'PAYMENT_OVERDUE' => ['payment_failed', 'failed', 'pending'];
+        yield 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED' => ['payment_failed', 'failed', 'pending'];
+        yield 'PAYMENT_REPROVED_BY_RISK_ANALYSIS' => ['payment_failed', 'failed', 'pending'];
+        yield 'PAYMENT_REFUNDED' => ['payment_refunded', 'refunded', 'pending'];
+        yield 'PAYMENT_DELETED' => ['payment_canceled', 'canceled', 'pending'];
+        yield 'PAYMENT_RESTORED' => ['payment_pending', 'pending', 'pending'];
+        yield 'SUBSCRIPTION_DELETED' => ['subscription_canceled', null, 'canceled'];
+        yield 'SUBSCRIPTION_INACTIVATED' => ['subscription_canceled', null, 'canceled'];
+    }
+
+    #[DataProvider('supportedWebhookEvents')]
+    public function test_supported_events_are_processed_without_enabling_sales(string $normalized, ?string $paymentStatus, string $subscriptionStatus): void
+    {
+        $this->subscribeWith('pix', 'sub_matrix');
+        $sent = Http::recorded()->count();
+        config(['n1rota.billing.gateway' => '', 'n1rota.billing.charges_enabled' => false]);
+        $event = $this->dataName();
+        $payload = ['id' => 'evt_matrix', 'event' => $event, 'dateCreated' => '2026-10-15 10:00:00'];
+        if (str_starts_with($event, 'SUBSCRIPTION_')) {
+            $payload['subscription'] = ['id' => 'sub_matrix'];
+        } else {
+            $payload['payment'] = ['id' => 'pay_matrix', 'subscription' => 'sub_matrix', 'value' => 29.90, 'dueDate' => '2026-10-15'];
+        }
+
+        $this->postJson('/api/v1/billing/webhooks/asaas', $payload, ['asaas-access-token' => self::TOKEN])->assertOk()->assertJsonPath('data.status', 'processed');
+        $this->postJson('/api/v1/billing/webhooks/asaas', $payload, ['asaas-access-token' => self::TOKEN])->assertOk()->assertJsonPath('data.status', 'duplicate');
+        $this->assertSame($normalized, DB::table('billing.payment_events')->where('external_event_id', 'evt_matrix')->value('event_type'));
+        $this->assertSubscription($subscriptionStatus);
+        $this->asTenantOf($this->driver, function () use ($paymentStatus): void {
+            $this->assertSame($paymentStatus, DB::table('billing.payment_transactions')->where('provider_reference', 'pay_matrix')->value('status'));
+            $this->assertSame($paymentStatus === null ? 0 : 1, DB::table('billing.payment_transactions')->count());
+        });
+        Http::assertSentCount($sent);
     }
 
     // ---------------------------------------------------------------- apoio

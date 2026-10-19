@@ -88,6 +88,33 @@ final class RealChargesGuardTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_receiving_real_webhooks_does_not_enable_commercial_operations(): void
+    {
+        $this->configureProduction();
+        config([
+            'n1rota.billing.gateway' => '',
+            'n1rota.billing.charges_enabled' => false,
+            'n1rota.billing.enforce' => false,
+        ]);
+
+        $registry = app(GatewayRegistry::class);
+        $this->assertInstanceOf(AsaasGateway::class, $registry->forWebhook('asaas'));
+        $this->assertNull($registry->current());
+        $this->assertNull($registry->forProvider('asaas'));
+        $this->assertNull($registry->forWebhook('simulated'));
+        $this->assertNull($registry->forWebhook('unknown'));
+
+        foreach (['/customers', '/subscriptions', '/payments'] as $path) {
+            try {
+                app(AsaasClient::class)->post($path);
+                $this->fail('Recepção de webhook liberou uma operação de cobrança.');
+            } catch (AsaasException) {
+            }
+        }
+
+        Http::assertNothingSent();
+    }
+
     public function test_container_injection_honors_explicit_authorization_for_real_mutations(): void
     {
         $this->configureProduction();

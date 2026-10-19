@@ -2,14 +2,15 @@
 
 namespace App\Domain\Billing\Gateway;
 
+use App\Domain\Billing\Gateway\Asaas\AsaasGateway;
 use InvalidArgumentException;
 
 /**
  * Provedores de pagamento disponíveis neste ambiente, declarados em
  * config('n1rota.billing.providers'). Contratação real depende também da
  * autorização explícita billing.charges_enabled, separada do controle de acesso.
- * Sem provedor configurado, a contratação fica indisponível e os webhooks
- * são recusados.
+ * Sem provedor comercial configurado, a contratação fica indisponível.
+ * Webhooks Asaas são resolvidos separadamente e exigem autenticação do token.
  */
 final class GatewayRegistry
 {
@@ -26,10 +27,8 @@ final class GatewayRegistry
     }
 
     /**
-     * Provedor de um webhook. Só o provedor ativo é aceito: um provedor
-     * desligado não pode alterar assinaturas. A autorização de novas cobranças
-     * não impede receber eventos, consultar e cancelar cobranças existentes;
-     * o cliente HTTP ainda bloqueia mutações que podem gerar cobranças reais.
+     * Provedor das operações comerciais: só o selecionado é disponibilizado.
+     * O cliente HTTP ainda bloqueia mutações que podem gerar cobranças reais.
      */
     public function forProvider(string $name): ?PaymentGateway
     {
@@ -37,6 +36,17 @@ final class GatewayRegistry
             return null;
         }
 
+        return $this->resolve($name);
+    }
+
+    /** Recepção Asaas independe da venda; o token é validado antes de processar qualquer evento. */
+    public function forWebhook(string $name): ?PaymentGateway
+    {
+        return $name === AsaasGateway::NAME ? $this->resolve($name) : $this->forProvider($name);
+    }
+
+    private function resolve(string $name): ?PaymentGateway
+    {
         /** @var array<string, array{class: class-string<PaymentGateway>, environments?: list<string>}> $providers */
         $providers = config('n1rota.billing.providers', []);
         $definition = $providers[$name] ?? null;

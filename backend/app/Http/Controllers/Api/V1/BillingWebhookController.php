@@ -26,7 +26,7 @@ final class BillingWebhookController extends Controller
 {
     public function __invoke(Request $request, string $provider, GatewayRegistry $gateways, ProcessWebhook $process): JsonResponse
     {
-        $gateway = $gateways->forProvider($provider) ?? throw new NotFoundHttpException;
+        $gateway = $gateways->forWebhook($provider) ?? throw new NotFoundHttpException;
 
         try {
             $event = $gateway->parseWebhook($request);
