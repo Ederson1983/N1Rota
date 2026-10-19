@@ -144,7 +144,12 @@ function BillingView({ data, onChange }: { data: BillingOverview; onChange: () =
 function CourtesyCard({ license }: { license: NonNullable<BillingOverview['license']> }) {
   const { tenant } = useAuthenticatedSession()
   const active = license.status === 'active'
-  const end = license.ended_at ?? license.ends_at
+  const scheduledEnd = license.revocation?.effective_at
+  const end =
+    license.ended_at ??
+    (scheduledEnd && (!license.ends_at || scheduledEnd < license.ends_at)
+      ? scheduledEnd
+      : license.ends_at)
   return (
     <Card
       title={
@@ -164,6 +169,12 @@ function CourtesyCard({ license }: { license: NonNullable<BillingOverview['licen
           {end ? formatDate(end, tenant.timezone) : 'Prazo indeterminado'}
         </Fact>
       </dl>
+      {active && license.revocation && (
+        <Alert tone="info">
+          Encerramento da cortesia previsto para {end && formatDate(end, tenant.timezone)}. Seu
+          acesso completo permanece até essa data. Não haverá cobrança ou assinatura automática.
+        </Alert>
+      )}
       <p className={styles.note}>
         {active
           ? 'Seu acesso completo foi concedido gratuitamente pela Nissitech. Esta licença não gera cobranças nem se transforma automaticamente em assinatura paga.'

@@ -21,3 +21,6 @@ Schedule::command('n1rota:billing:reconcile')->dailyAt('05:00')->withoutOverlapp
 
 // Cache em banco: remove entradas vencidas (chaves dos limitadores por cliente não ficam guardadas).
 Schedule::command('n1rota:cache:prune-expired')->hourly()->withoutOverlapping();
+
+// Cortesias: aviso confirmado antes de contar 7 dias; worker envia os e-mails.
+Schedule::command('n1rota:evaluation:maintain')->everyMinute()->withoutOverlapping();

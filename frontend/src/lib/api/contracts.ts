@@ -675,6 +675,7 @@ export interface BillingPixCode {
 
 export interface BillingOverview {
   license?: {
+    revocation?: { notice_at: string; effective_at: string } | null
     kind: 'courtesy'
     status: 'active' | 'expired' | 'revoked' | 'pending'
     starts_at: string

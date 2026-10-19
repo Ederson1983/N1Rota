@@ -41,6 +41,9 @@ final class AdminEvaluationController extends Controller
         'has_subscription' => 409,
         'no_slots' => 409,
         'not_active' => 409,
+        'already_scheduled' => 409,
+        'notice_required' => 422,
+        'invalid_exception' => 422,
     ];
 
     public function __construct(private readonly AdminAudit $audit) {}
@@ -54,6 +57,7 @@ final class AdminEvaluationController extends Controller
         return response()->json(['data' => [
             'slots' => ['max' => $max, 'active' => $active, 'available' => max(0, $max - $active)],
             'access_enforced' => (bool) config('n1rota.billing.enforce'),
+            'revocations' => DB::select('select r.*, a.name as requested_by_name from admin.courtesy_revocations() r join core.admin_users a on a.id = r.requested_by'),
             'grants' => array_map(fn (object $row): array => [
                 'id' => $row->id,
                 'user_id' => $row->user_id,
@@ -189,16 +193,48 @@ final class AdminEvaluationController extends Controller
     public function revoke(Request $request, string $grant): JsonResponse
     {
         $admin = $this->requirePermission($request, AdminPermission::ManageEvaluations);
-        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:300']], [], ['reason' => 'motivo']);
+        $immediate = $request->input('mode') === 'immediate';
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'min:3', 'max:300'],
+            'mode' => ['sometimes', 'required', Rule::in(['notice', 'immediate'])],
+            'exception' => [Rule::requiredIf($immediate), Rule::prohibitedIf(! $immediate), Rule::in(['fraud', 'abuse', 'security'])],
+        ], [], ['reason' => 'justificativa', 'exception' => 'hipótese de revogação imediata']);
 
-        $this->refusable(fn () => DB::transaction(function () use ($grant, $admin, $data): void {
-            $userId = (string) DB::scalar('select admin.revoke_evaluation(?, ?, ?, ?)', [$grant, $admin->id, $data['reason'], now()->toImmutable()]);
+        $result = $this->refusable(fn () => DB::transaction(function () use ($grant, $admin, $data, $immediate): array {
             $row = DB::selectOne('select kind from admin.license_grant(?)', [$grant]);
-            $action = $row?->kind === EvaluationGrant::KIND_COURTESY ? 'admin.courtesy_revoked' : 'admin.evaluation_revoked';
-            $this->audit->record($admin, $action, 'user', $userId, ['grant_id' => $grant, 'reason' => $data['reason']]);
+            if ($row?->kind === EvaluationGrant::KIND_COURTESY) {
+                $id = DB::scalar('select admin.request_courtesy_revocation(?, ?, ?, ?, ?)', [
+                    $grant, $admin->id, $data['reason'], $immediate ? $data['exception'] : null, now()->toImmutable(),
+                ]);
+                $user = DB::selectOne('select user_id from admin.license_grant(?)', [$grant]);
+                $this->audit->record($admin, $immediate ? 'admin.courtesy_revoked' : 'admin.courtesy_revocation_requested', 'user', $user->user_id, [
+                    'grant_id' => $grant, 'revocation_id' => $id, 'reason' => $data['reason'], 'exception' => $data['exception'] ?? null,
+                ]);
+
+                return ['id' => $grant, 'revocation_id' => $id, 'status' => $immediate ? 'revoked' : 'pending_notice'];
+            }
+            $userId = (string) DB::scalar('select admin.revoke_evaluation(?, ?, ?, ?)', [$grant, $admin->id, $data['reason'], now()->toImmutable()]);
+            $this->audit->record($admin, 'admin.evaluation_revoked', 'user', $userId, ['grant_id' => $grant, 'reason' => $data['reason']]);
+
+            return ['id' => $grant, 'status' => 'revoked'];
         }));
 
-        return response()->json(['data' => ['id' => $grant, 'status' => 'revoked']]);
+        return response()->json(['data' => $result]);
+    }
+
+    public function cancelRevocation(Request $request, string $revocation): JsonResponse
+    {
+        $admin = $this->requirePermission($request, AdminPermission::ManageEvaluations);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:300']]);
+        $this->refusable(fn () => DB::transaction(function () use ($revocation, $admin, $data): void {
+            $grant = DB::scalar('select admin.cancel_courtesy_revocation(?, ?, ?, ?)', [$revocation, $admin->id, $data['reason'], now()->toImmutable()]);
+            $user = DB::selectOne('select user_id from admin.license_grant(?)', [$grant]);
+            $this->audit->record($admin, 'admin.courtesy_revocation_canceled', 'user', $user->user_id, [
+                'grant_id' => $grant, 'revocation_id' => $revocation, 'reason' => $data['reason'],
+            ]);
+        }));
+
+        return response()->json(['data' => ['id' => $revocation, 'status' => 'canceled']]);
     }
 
     /**

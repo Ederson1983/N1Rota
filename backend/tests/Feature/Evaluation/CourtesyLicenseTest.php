@@ -122,7 +122,7 @@ final class CourtesyLicenseTest extends TestCase
         $this->billing($driver)->assertJsonPath('data.license.ends_at', null);
         $this->travel(20)->years();
         $this->billing($driver)->assertJsonPath('data.license.status', 'active');
-        $this->asAdmin($this->owner)->postJson('/api/v1/admin/evaluation/grants/'.$id.'/revoke', ['reason' => 'Parceria encerrada'])->assertOk();
+        $this->asAdmin($this->owner)->postJson('/api/v1/admin/evaluation/grants/'.$id.'/revoke', ['reason' => 'Fraude confirmada', 'mode' => 'immediate', 'exception' => 'fraud'])->assertOk();
         $this->billing($driver)->assertJsonPath('data.access.level', 'read_only')->assertJsonPath('data.license.status', 'revoked')
             ->assertJsonPath('data.license.ended_at', now()->toIso8601String());
         $this->change($id, 'renew', 6)->assertStatus(409);
@@ -256,7 +256,7 @@ final class CourtesyLicenseTest extends TestCase
             ->assertJsonPath('data.grant.status', 'revoked')->assertJsonPath('data.grant.days', 15)
             ->assertJsonPath('data.feedback.comment', 'Historico da avaliacao preservado')->assertJsonPath('data.versions', 1);
 
-        $this->asAdmin($this->owner)->postJson('/api/v1/admin/evaluation/grants/'.$unlimitedId.'/revoke', ['reason' => 'Nova parceria com prazo'])->assertOk();
+        $this->asAdmin($this->owner)->postJson('/api/v1/admin/evaluation/grants/'.$unlimitedId.'/revoke', ['reason' => 'Medida de segurança confirmada', 'mode' => 'immediate', 'exception' => 'security'])->assertOk();
         $newId = $this->grant($driver, 6)->assertCreated()->json('data.id');
         $this->billing($driver)->assertJsonPath('data.access.reason', 'courtesy_active')
             ->assertJsonPath('data.license.status', 'active')->assertJsonPath('data.license.months', 6)

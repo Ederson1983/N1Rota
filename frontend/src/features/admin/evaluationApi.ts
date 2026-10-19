@@ -4,6 +4,22 @@ import { apiRequest } from '../../lib/api/http'
 export type EvaluationStatus = 'pending' | 'active' | 'expired' | 'revoked'
 export type GrantKind = 'evaluation' | 'courtesy'
 export type CourtesyMonths = 6 | 12 | null
+export type ImmediateRevocationReason = 'fraud' | 'abuse' | 'security'
+
+export interface CourtesyRevocationRow {
+  id: string
+  grant_id: string
+  requested_by: string
+  requested_by_name: string
+  reason: string
+  exception: ImmediateRevocationReason | null
+  state: 'pending' | 'failed' | 'scheduled' | 'canceled' | 'executed' | 'expired'
+  notification_status: 'pending' | 'failed' | 'sent'
+  notification_attempts: number
+  notice_at: string | null
+  effective_at: string | null
+  created_at: string
+}
 
 export interface EvaluationGrantRow {
   id: string
@@ -41,6 +57,7 @@ export interface EvaluationFeedbackRow {
 }
 
 export interface EvaluationOverview {
+  revocations?: CourtesyRevocationRow[]
   slots: { max: number; active: number; available: number }
   /** Cobrança habilitada: só então a concessão altera o acesso das contas. */
   access_enforced: boolean
@@ -106,8 +123,19 @@ export async function updateCourtesy(
   })
 }
 
-export async function revokeEvaluation(grantId: string, reason: string): Promise<void> {
+export async function revokeEvaluation(
+  grantId: string,
+  reason: string,
+  options?: { mode: 'notice' | 'immediate'; exception?: ImmediateRevocationReason },
+): Promise<void> {
   await apiRequest(`/admin/evaluation/grants/${grantId}/revoke`, {
+    method: 'POST',
+    body: { reason, ...options },
+  })
+}
+
+export async function cancelCourtesyRevocation(id: string, reason: string): Promise<void> {
+  await apiRequest(`/admin/evaluation/revocations/${id}/cancel`, {
     method: 'POST',
     body: { reason },
   })

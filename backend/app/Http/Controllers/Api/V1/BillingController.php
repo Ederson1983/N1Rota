@@ -20,6 +20,7 @@ use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Billing\Simulation\SimulatedProviderEvents;
 use App\Domain\Billing\SubscriptionAccess;
+use App\Domain\Evaluation\Models\CourtesyRevocation;
 use App\Domain\Evaluation\Models\EvaluationGrant;
 use App\Domain\Legal\ContractingDocuments;
 use App\Domain\Legal\LegalAcceptances;
@@ -306,7 +307,7 @@ final class BillingController extends Controller
         ];
     }
 
-    /** @return array{kind: string, status: string, starts_at: string, ends_at: string|null, ended_at: string|null, months: int|null}|null */
+    /** @return array<string, mixed>|null */
     private function licensePayload(): ?array
     {
         $grant = EvaluationGrant::current();
@@ -318,6 +319,8 @@ final class BillingController extends Controller
             'ends_at' => $grant->ends_at?->toIso8601String(),
             'ended_at' => $grant->isActive(now()->toImmutable()) ? null : $grant->endedAt()?->toIso8601String(),
             'months' => $grant->months,
+            'revocation' => CourtesyRevocation::query()->where('grant_id', $grant->id)->where('state', 'scheduled')
+                ->first(['notice_at', 'effective_at']),
         ] : null;
     }
 

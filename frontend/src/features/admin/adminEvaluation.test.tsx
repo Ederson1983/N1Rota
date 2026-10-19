@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../app/App'
 import { ToastProvider } from '../../components/ui/toast/ToastProvider'
 import { SessionProvider } from '../session/SessionProvider'
+import type { CourtesyRevocationRow } from './evaluationApi'
 
 const row = {
   id: 'g1',
@@ -30,6 +31,7 @@ function setup({
   permission = true,
   openSubscription = false,
   grants = [] as (typeof row)[],
+  revocations = [] as CourtesyRevocationRow[],
 } = {}) {
   const writes: { method: string; url: string; body: unknown }[] = []
   vi.stubGlobal(
@@ -78,6 +80,7 @@ function setup({
           slots: { max: 5, active: 5, available: 0 },
           access_enforced: true,
           grants,
+          revocations,
           feedback: [],
         })
       return Promise.resolve(new Response('{}', { status: 401 }))
@@ -180,18 +183,81 @@ describe('licenças gratuitas no Programa de Avaliação', () => {
     expect(screen.queryByRole('button', { name: 'Revogar' })).toBeNull()
   })
 
-  it('revoga a licença com motivo obrigatório', async () => {
+  it('solicita aviso prévio de revogação com motivo obrigatório', async () => {
     const { user, writes } = setup({ grants: [row] })
     await user.click(await screen.findByRole('button', { name: /^Revogar$/ }))
-    expect(screen.getByRole('button', { name: 'Revogar acesso' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Solicitar aviso e revogação' })).toBeDisabled()
+    expect(screen.getByText(/Os 7 dias começam somente após o envio confirmado/)).toBeVisible()
     await user.type(screen.getByLabelText('Motivo (fica na auditoria)'), 'Concessão encerrada')
-    await user.click(screen.getByRole('button', { name: 'Revogar acesso' }))
+    await user.click(screen.getByRole('button', { name: 'Solicitar aviso e revogação' }))
     await vi.waitFor(() =>
       expect(writes).toContainEqual({
         method: 'POST',
         url: '/api/v1/admin/evaluation/grants/g1/revoke',
-        body: { reason: 'Concessão encerrada' },
+        body: { reason: 'Concessão encerrada', mode: 'notice' },
       }),
     )
   })
+
+  it.each(['fraud', 'abuse', 'security'] as const)(
+    'exige seleção explícita da exceção %s para revogação imediata',
+    async (exception) => {
+      const { user, writes } = setup({ grants: [row] })
+      await user.click(await screen.findByRole('button', { name: /^Revogar$/ }))
+      await user.selectOptions(screen.getByLabelText('Forma de revogação'), 'immediate')
+      await user.type(
+        screen.getByLabelText('Motivo (fica na auditoria)'),
+        'Ocorrência confirmada pela equipe',
+      )
+      expect(screen.getByRole('button', { name: 'Revogar acesso' })).toBeDisabled()
+      await user.selectOptions(screen.getByLabelText('Hipótese de revogação imediata'), exception)
+      await user.click(screen.getByRole('button', { name: 'Revogar acesso' }))
+      await vi.waitFor(() =>
+        expect(writes).toContainEqual({
+          method: 'POST',
+          url: '/api/v1/admin/evaluation/grants/g1/revoke',
+          body: { reason: 'Ocorrência confirmada pela equipe', mode: 'immediate', exception },
+        }),
+      )
+    },
+  )
+
+  it.each(['scheduled', 'failed'] as const)(
+    'exibe estado %s e permite cancelar com justificativa',
+    async (state) => {
+      const { user, writes } = setup({
+        grants: [row],
+        revocations: [
+          {
+            id: 'r1',
+            grant_id: 'g1',
+            requested_by: 'a1',
+            requested_by_name: 'Gestor',
+            reason: 'Fim da parceria',
+            exception: null,
+            state,
+            notification_status: state === 'failed' ? 'failed' : 'sent',
+            notification_attempts: 1,
+            notice_at: state === 'failed' ? null : '2026-10-20T12:00:00Z',
+            effective_at: state === 'failed' ? null : '2026-10-27T12:00:00Z',
+            created_at: '2026-10-20T12:00:00Z',
+          },
+        ],
+      })
+      await user.click(await screen.findByRole('button', { name: 'Cancelar revogação' }))
+      expect(screen.queryByRole('button', { name: /^Revogar$/ })).toBeNull()
+      expect(
+        screen.getByRole('button', { name: 'Confirmar cancelamento da revogação' }),
+      ).toBeDisabled()
+      await user.type(screen.getByLabelText('Justificativa do cancelamento'), 'Parceria mantida')
+      await user.click(screen.getByRole('button', { name: 'Confirmar cancelamento da revogação' }))
+      await vi.waitFor(() =>
+        expect(writes).toContainEqual({
+          method: 'POST',
+          url: '/api/v1/admin/evaluation/revocations/r1/cancel',
+          body: { reason: 'Parceria mantida' },
+        }),
+      )
+    },
+  )
 })

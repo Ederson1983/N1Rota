@@ -75,6 +75,29 @@ afterEach(() => {
 })
 
 describe('SubscriptionPage', () => {
+  it('aviso de revogação informa data de encerramento e mantém a licença gratuita ativa', async () => {
+    renderWith({
+      access: { level: 'full', reason: 'courtesy_active', enforced: true },
+      gateway: NO_GATEWAY,
+      subscription: null,
+      plans: [],
+      license: {
+        kind: 'courtesy',
+        status: 'active',
+        months: null,
+        starts_at: '2026-10-20T12:00:00Z',
+        ends_at: null,
+        ended_at: null,
+        revocation: { notice_at: '2026-10-20T12:00:00Z', effective_at: '2026-10-27T12:00:00Z' },
+      },
+    })
+    expect(await screen.findByText('Licença gratuita ativa')).toBeVisible()
+    expect(screen.getByText(/Encerramento da cortesia previsto para/)).toHaveTextContent(
+      '27/10/2026',
+    )
+    expect(screen.getByText(/Seu acesso completo permanece/)).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Assinar|Contratar/ })).toBeNull()
+  })
   it.each([6, 12, null] as const)(
     'licença gratuita %s mostra validade sem contratação ou conversão automática',
     async (months) => {

@@ -24,6 +24,9 @@ final class CourtesyMigrationTest extends TestCase
         DB::setDefaultConnection($connectionName);
 
         try {
+            // Isola a migration histórica da proteção adicionada posteriormente.
+            $noticeMigration = require database_path('migrations/2026_10_24_000100_add_courtesy_revocation_notices.php');
+            $noticeMigration->down();
             $migration->down();
             $adminId = (string) Str::uuid7();
             $userId = (string) Str::uuid7();
@@ -68,6 +71,47 @@ final class CourtesyMigrationTest extends TestCase
         } finally {
             $owner->rollBack();
             DB::setDefaultConnection($originalDefault);
+        }
+    }
+
+    public function test_migration_preserves_existing_grants_and_rollback_refuses_discarding_notices(): void
+    {
+        $migration = require database_path('migrations/2026_10_24_000100_add_courtesy_revocation_notices.php');
+        $original = DB::getDefaultConnection();
+        $owner = DB::connection(config('n1rota.database.migrations_connection'));
+        $this->assertSame('n1rota_test', $owner->getDatabaseName());
+        $owner->beginTransaction();
+        DB::setDefaultConnection($owner->getName());
+        try {
+            // Fixtures e DDL na mesma conexão: não aguardar a transação de runtime do teste.
+            $owner->statement("set local lock_timeout = '2s'");
+            $adminId = (string) Str::uuid7();
+            $owner->table('core.admin_users')->insert(['id' => $adminId, 'name' => 'Migration', 'email' => $adminId.'@migration.test', 'password' => 'x', 'role' => 'owner']);
+            $grants = [];
+            foreach ([6, 12, null] as $months) {
+                $userId = (string) Str::uuid7();
+                $tenantId = (string) Str::uuid7();
+                $owner->table('core.users')->insert(['id' => $userId, 'name' => 'Existing', 'email' => $userId.'@migration.test', 'password' => 'x', 'email_verified_at' => now()]);
+                $owner->table('core.tenants')->insert(['id' => $tenantId, 'display_name' => 'Migration fixture']);
+                $owner->table('core.tenant_memberships')->insert(['id' => (string) Str::uuid7(), 'tenant_id' => $tenantId, 'user_id' => $userId, 'role' => 'owner']);
+                $grant = $owner->scalar('select admin.grant_courtesy(?, ?, ?, ?, ?)', [$userId, $months, $adminId, 'Parceria existente', now()]);
+                $grants[$grant] = (array) $owner->table('evaluation.grants')->where('id', $grant)->first();
+            }
+            $migration->down();
+            $migration->up();
+            foreach ($grants as $id => $before) {
+                $this->assertSame($before, (array) $owner->table('evaluation.grants')->where('id', $id)->first());
+            }
+            $owner->scalar('select admin.request_courtesy_revocation(?, ?, ?, null, ?)', [$grant, $adminId, 'Aviso da parceria', now()]);
+            try {
+                $migration->down();
+                $this->fail('O rollback descartaria o histórico.');
+            } catch (RuntimeException $exception) {
+                $this->assertStringContainsString('rollback recusado', $exception->getMessage());
+            }
+        } finally {
+            $owner->rollBack();
+            DB::setDefaultConnection($original);
         }
     }
 }

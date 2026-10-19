@@ -154,6 +154,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('evaluation/grants', [AdminEvaluationController::class, 'grant'])->name('evaluation.grant');
                 Route::put('evaluation/grants/{grant}', [AdminEvaluationController::class, 'update'])->whereUuid('grant')->name('evaluation.update');
                 Route::post('evaluation/grants/{grant}/revoke', [AdminEvaluationController::class, 'revoke'])->whereUuid('grant')->name('evaluation.revoke');
+                Route::post('evaluation/revocations/{revocation}/cancel', [AdminEvaluationController::class, 'cancelRevocation'])->whereUuid('revocation')->name('evaluation.revocation.cancel');
             });
             Route::get('audit', AdminAuditController::class)->name('audit');
         });

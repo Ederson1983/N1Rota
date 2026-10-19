@@ -18,6 +18,9 @@ import {
   grantCourtesy,
   updateCourtesy,
   revokeEvaluation,
+  cancelCourtesyRevocation,
+  type CourtesyRevocationRow,
+  type ImmediateRevocationReason,
   type EvaluationCandidate,
   type EvaluationGrantRow,
   type EvaluationStatus,
@@ -42,6 +45,14 @@ const STATUS_PILL: Record<EvaluationStatus, string> = {
 }
 
 const FEATURES_LABELS = { yes: 'Sim', partial: 'Parcialmente', no: 'Não' } as const
+const REVOCATION_LABELS = {
+  pending: 'Aguardando envio do aviso; acesso mantido',
+  failed: 'Falha no envio do aviso; acesso mantido',
+  scheduled: 'Revogação agendada; acesso mantido até a data informada',
+  canceled: 'Revogação cancelada',
+  executed: 'Revogação executada',
+  expired: 'Encerrada pela expiração natural ou término anterior da licença',
+} as const
 
 const DURATIONS: { value: '15' | '30'; label: string }[] = [
   { value: '15', label: '15 dias' },
@@ -97,6 +108,42 @@ export function AdminEvaluationPage() {
   const [revoking, setRevoking] = useState<EvaluationGrantRow | null>(null)
   const [reason, setReason] = useState('')
   const [busyRevoke, setBusyRevoke] = useState(false)
+  const [revokeMode, setRevokeMode] = useState<'notice' | 'immediate'>('notice')
+  const [exception, setException] = useState<ImmediateRevocationReason | ''>('')
+  const [canceling, setCanceling] = useState<CourtesyRevocationRow | null>(null)
+  const [cancelReason, setCancelReason] = useState('')
+  const [busyCancel, setBusyCancel] = useState(false)
+
+  function openRevocation(row: EvaluationGrantRow) {
+    setRevoking(row)
+    setRevokeMode('notice')
+    setException('')
+    setReason('')
+  }
+
+  function openRequest(row: EvaluationGrantRow) {
+    return resource.data?.revocations?.find(
+      (item) => item.grant_id === row.id && ['pending', 'failed', 'scheduled'].includes(item.state),
+    )
+  }
+
+  async function cancelRevocation() {
+    if (!canceling) return
+    setBusyCancel(true)
+    try {
+      await cancelCourtesyRevocation(canceling.id, cancelReason.trim())
+      toast.notify('Revogação cancelada. A cortesia foi mantida.', 'success')
+      setCanceling(null)
+      reload()
+    } catch (caught) {
+      toast.notify(
+        caught instanceof ApiError ? caught.message : ApiError.network().message,
+        'error',
+      )
+    } finally {
+      setBusyCancel(false)
+    }
+  }
 
   async function lookup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -165,8 +212,19 @@ export function AdminEvaluationPage() {
     if (!revoking) return
     setBusyRevoke(true)
     try {
-      await revokeEvaluation(revoking.id, reason.trim())
-      toast.notify(`Acesso de ${revoking.user_email} revogado.`, 'success')
+      await revokeEvaluation(
+        revoking.id,
+        reason.trim(),
+        revoking.kind === 'courtesy'
+          ? { mode: revokeMode, ...(revokeMode === 'immediate' && exception ? { exception } : {}) }
+          : undefined,
+      )
+      toast.notify(
+        revoking.kind === 'courtesy' && revokeMode === 'notice'
+          ? 'Solicitação registrada. O prazo começa somente após o envio do aviso.'
+          : `Acesso de ${revoking.user_email} revogado.`,
+        'success',
+      )
       setRevoking(null)
       setReason('')
       if (candidate?.email === revoking.user_email) {
@@ -354,6 +412,31 @@ export function AdminEvaluationPage() {
                             {STATUS_LABELS[row.status]}
                           </span>
                           {row.revoke_reason && <small>{row.revoke_reason}</small>}
+                          {resource.data?.revocations
+                            ?.filter((item) => item.grant_id === row.id)
+                            .map((item) => (
+                              <div key={item.id}>
+                                <small>{REVOCATION_LABELS[item.state]}</small>
+                                <small>
+                                  Solicitado por {item.requested_by_name}: {item.reason}
+                                </small>
+                                <small>
+                                  Notificação:{' '}
+                                  {item.notification_status === 'sent'
+                                    ? 'enviada'
+                                    : item.notification_status === 'failed'
+                                      ? 'falhou'
+                                      : 'pendente'}{' '}
+                                  · Tentativas: {item.notification_attempts}
+                                </small>
+                                {item.notice_at && (
+                                  <small>Aviso enviado em {formatDateTime(item.notice_at)}</small>
+                                )}
+                                {item.effective_at && (
+                                  <small>Revogação em {formatDateTime(item.effective_at)}</small>
+                                )}
+                              </div>
+                            ))}
                         </td>
                         <td>
                           {row.kind === 'courtesy'
@@ -372,7 +455,7 @@ export function AdminEvaluationPage() {
                         <td>{row.feedback_versions}</td>
                         {canManage && (
                           <td>
-                            {row.status === 'active' && (
+                            {row.status === 'active' && !openRequest(row) && (
                               <>
                                 {row.kind === 'courtesy' && (
                                   <>
@@ -406,10 +489,21 @@ export function AdminEvaluationPage() {
                                     </Button>
                                   </>
                                 )}
-                                <Button variant="ghost" onClick={() => setRevoking(row)}>
+                                <Button variant="ghost" onClick={() => openRevocation(row)}>
                                   Revogar
                                 </Button>
                               </>
+                            )}
+                            {openRequest(row) && (
+                              <Button
+                                variant="ghost"
+                                onClick={() => {
+                                  setCanceling(openRequest(row) ?? null)
+                                  setCancelReason('')
+                                }}
+                              >
+                                Cancelar revogação
+                              </Button>
                             )}
                           </td>
                         )}
@@ -492,7 +586,7 @@ export function AdminEvaluationPage() {
           <p className={styles.muted}>
             {editing.mode === 'renew'
               ? 'A renovação acrescenta o prazo ao término atual da licença.'
-              : 'A alteração recalcula o término a partir do início original da licença. O novo término deve estar no futuro; para encerrar agora, use Revogar.'}{' '}
+              : 'A alteração recalcula o término a partir do início original da licença. Para antecipar o encerramento, use Revogar com aviso prévio.'}{' '}
             Não gera cobrança; os dados são preservados.
           </p>
           <form
@@ -541,6 +635,37 @@ export function AdminEvaluationPage() {
               void revoke()
             }}
           >
+            {revoking.kind === 'courtesy' && (
+              <>
+                <SelectField<'notice' | 'immediate'>
+                  label="Forma de revogação"
+                  value={revokeMode}
+                  onChange={setRevokeMode}
+                  options={[
+                    { value: 'notice', label: 'Com aviso prévio de pelo menos 7 dias' },
+                    { value: 'immediate', label: 'Imediata por exceção justificada' },
+                  ]}
+                />
+                {revokeMode === 'notice' ? (
+                  <p>
+                    O acesso completo permanece ativo. Os 7 dias começam somente após o envio
+                    confirmado do e-mail; falhas não revogam a cortesia.
+                  </p>
+                ) : (
+                  <SelectField<ImmediateRevocationReason | ''>
+                    label="Hipótese de revogação imediata"
+                    value={exception}
+                    onChange={setException}
+                    options={[
+                      { value: '', label: 'Selecione a hipótese' },
+                      { value: 'fraud', label: 'Fraude' },
+                      { value: 'abuse', label: 'Abuso' },
+                      { value: 'security', label: 'Necessidade de segurança' },
+                    ]}
+                  />
+                )}
+              </>
+            )}
             <TextField
               label="Motivo (fica na auditoria)"
               required
@@ -550,13 +675,48 @@ export function AdminEvaluationPage() {
               onChange={(event) => setReason(event.target.value)}
             />
             <div className={styles.actionsRow}>
-              <Button type="submit" loading={busyRevoke} disabled={reason.trim().length < 3}>
-                Revogar acesso
+              <Button
+                type="submit"
+                loading={busyRevoke}
+                disabled={
+                  reason.trim().length < 3 ||
+                  (revoking.kind === 'courtesy' && revokeMode === 'immediate' && !exception)
+                }
+              >
+                {revoking.kind === 'courtesy' && revokeMode === 'notice'
+                  ? 'Solicitar aviso e revogação'
+                  : 'Revogar acesso'}
               </Button>
               <Button variant="ghost" onClick={() => setRevoking(null)}>
                 Cancelar
               </Button>
             </div>
+          </form>
+        </Card>
+      )}
+      {canceling && (
+        <Card title="Cancelar revogação da cortesia" titleId="courtesy-cancel-title">
+          <form
+            className={styles.statusForm}
+            onSubmit={(event) => {
+              event.preventDefault()
+              void cancelRevocation()
+            }}
+          >
+            <TextField
+              label="Justificativa do cancelamento"
+              required
+              minLength={3}
+              maxLength={300}
+              value={cancelReason}
+              onChange={(event) => setCancelReason(event.target.value)}
+            />
+            <Button type="submit" loading={busyCancel} disabled={cancelReason.trim().length < 3}>
+              Confirmar cancelamento da revogação
+            </Button>
+            <Button variant="ghost" onClick={() => setCanceling(null)}>
+              Voltar
+            </Button>
           </form>
         </Card>
       )}
