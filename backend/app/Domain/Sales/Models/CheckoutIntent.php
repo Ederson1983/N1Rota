@@ -26,6 +26,8 @@ use Illuminate\Support\Str;
  * @property string|null $provider
  * @property bool $is_simulated
  * @property string|null $provider_subscription_ref
+ * @property string|null $subscription_id
+ * @property string|null $first_payment_ref
  * @property array<string, string> $attribution
  * @property array<string, bool> $consent
  * @property string|null $review_reason

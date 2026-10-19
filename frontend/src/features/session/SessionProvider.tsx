@@ -168,12 +168,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signUp = useCallback(
     async (input: authApi.RegisterInput) => {
-      const loadGeneration = nextGeneration()
-      const user = await authApi.register(input)
-      broadcastAuthEvent('started')
-      await loadAuthenticated(user, loadGeneration)
+      nextGeneration()
+      const registration = await authApi.register(input)
+      setState(GUEST_STATE)
+      return registration
     },
-    [loadAuthenticated, nextGeneration],
+    [nextGeneration],
   )
 
   const signOut = useCallback(async () => {

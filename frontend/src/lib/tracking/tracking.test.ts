@@ -32,8 +32,20 @@ describe('camada de eventos do funil', () => {
   })
 
   afterEach(() => {
+    window.history.replaceState(null, '', '/')
     vi.unstubAllGlobals()
     delete (window as { fbq?: unknown }).fbq
+  })
+
+  it('links secretos de contratação e ativação não carregam tags nem enviam a URL', async () => {
+    saveConsent({ analytics: true, advertising: true })
+    for (const path of ['/contratar/SecretResumeId', '/ativar?token=secret']) {
+      window.history.replaceState(null, '', path)
+      const event = await track('Purchase', { eventId: 'confirmed-local', value: '29.90' })
+      expect(event.sentTo).toEqual([])
+    }
+    expect(fetch).not.toHaveBeenCalled()
+    expect(document.head.querySelector('script[src*="facebook"]')).toBeNull()
   })
 
   it('sem escolha de consentimento, nada além do registro interno acontece', async () => {

@@ -10,6 +10,7 @@ use App\Domain\Identity\Notifications\ResetPasswordNotification;
 use App\Domain\Identity\Notifications\VerifyEmailNotification;
 use App\Domain\Privacy\Notifications\ConfirmAccountDeletionNotification;
 use App\Domain\Sales\Notifications\ActivateAccountNotification;
+use App\Domain\Sales\Notifications\ResumeCheckoutNotification;
 use App\Domain\Sales\Notifications\SubscriptionConfirmedNotification;
 use App\Http\Middleware\EnforceIdleTimeout;
 use Database\Factories\UserFactory;
@@ -137,17 +138,19 @@ final class SessionPolicyTest extends TestCase
 
     public function test_registration_queues_the_confirmation_without_depending_on_smtp(): void
     {
+        $this->offerCommercialRegistration();
         Queue::fake();
 
         $this->fromSpa()->postJson('/api/v1/auth/register', $this->registration('rui@example.com', 'senhaBoa123'))->assertCreated();
 
         Queue::assertPushed(SendQueuedNotifications::class, function (SendQueuedNotifications $job): bool {
-            return $job->notification instanceof VerifyEmailNotification && $job->tries === 5;
+            return $job->notification instanceof ResumeCheckoutNotification && $job->tries === 5;
         });
     }
 
     public function test_eight_character_password_is_accepted_and_long_passwords_are_allowed(): void
     {
+        $this->offerCommercialRegistration();
         foreach (['abcdef12' => 'oito@example.com', str_repeat('a1', 40) => 'longa@example.com'] as $password => $email) {
             $this->app['auth']->forgetGuards();
             $this->app['session']->driver()->flush();

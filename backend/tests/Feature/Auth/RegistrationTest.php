@@ -10,13 +10,19 @@ final class RegistrationTest extends TestCase
 {
     use RefreshTestDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->offerCommercialRegistration();
+    }
+
     public function test_registration_creates_identity_tenant_membership_and_profile(): void
     {
         $response = $this->fromSpa()->postJson('/api/v1/auth/register', $this->payload());
 
         $response->assertCreated()
-            ->assertJsonPath('data.email', 'carlos@example.com')
-            ->assertJsonPath('data.name', 'Carlos Silva')
+            ->assertJsonPath('data.pending_activation', true)
+            ->assertJsonMissingPath('data.email')
             ->assertJsonMissingPath('data.password');
 
         $user = User::query()->where('email', 'carlos@example.com')->sole();
@@ -36,27 +42,23 @@ final class RegistrationTest extends TestCase
         ]));
     }
 
-    public function test_registered_driver_is_authenticated_with_resolved_tenant(): void
+    public function test_registered_driver_is_not_authenticated_even_after_email_verification(): void
     {
         $this->fromSpa()->postJson('/api/v1/auth/register', $this->payload())->assertCreated();
 
         $this->fromSpa()->getJson('/api/v1/me')
-            ->assertOk()
-            ->assertJsonPath('data.email', 'carlos@example.com')
-            ->assertJsonPath('data.email_verified', false);
+            ->assertUnauthorized();
 
         // Dados financeiros só depois de confirmar o e-mail.
         $this->fromSpa()->getJson('/api/v1/tenant-context')
-            ->assertForbidden()
-            ->assertJsonPath('error.code', 'email_not_verified');
+            ->assertUnauthorized();
 
         User::query()->where('email', 'carlos@example.com')->sole()->markEmailAsVerified();
         $this->app['auth']->forgetGuards(); // o próximo request relê o usuário, como em produção
 
         $this->fromSpa()->getJson('/api/v1/tenant-context')
-            ->assertOk()
-            ->assertJsonPath('data.membership.role', 'owner')
-            ->assertJsonPath('data.profiles.0.profile_type', 'renter');
+            ->assertUnauthorized();
+        $this->assertGuest();
     }
 
     public function test_password_is_stored_hashed(): void
@@ -73,8 +75,8 @@ final class RegistrationTest extends TestCase
     {
         $this->fromSpa()
             ->postJson('/api/v1/auth/register', $this->payload(['email' => '  Carlos@Example.COM ']))
-            ->assertCreated()
-            ->assertJsonPath('data.email', 'carlos@example.com');
+            ->assertCreated();
+        $this->assertDatabaseHas('core.users', ['email' => 'carlos@example.com']);
     }
 
     public function test_duplicate_email_is_rejected_case_insensitively(): void
@@ -83,8 +85,8 @@ final class RegistrationTest extends TestCase
 
         $this->fromSpa()
             ->postJson('/api/v1/auth/register', $this->payload(['email' => 'CARLOS@example.com']))
-            ->assertUnprocessable()
-            ->assertJsonValidationErrorFor('email', 'error.fields');
+            ->assertAccepted()
+            ->assertJsonPath('data.checkout_id', null);
 
         $this->assertDatabaseCount('core.users', 1);
         $this->assertDatabaseCount('core.tenants', 1);

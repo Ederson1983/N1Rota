@@ -12,6 +12,8 @@ import { track } from '../../lib/tracking/tracker'
 import { useSession } from '../session/SessionContext'
 import { FunnelLayout } from './FunnelLayout'
 import { PlanSummary } from './PlanSummary'
+import { RecoverCheckoutForm } from './RecoverCheckoutForm'
+import { CommercialCheckoutReview } from './CommercialCheckoutReview'
 import { fetchOffer, identify, openCheckout, type Offer } from './salesApi'
 import styles from './Funnel.module.css'
 
@@ -132,6 +134,50 @@ export function ContractPage() {
   }
 
   const accountExists = error?.code === 'account_exists'
+
+  if (offer.provider === 'asaas' || !offer.simulated) {
+    return (
+      <FunnelLayout step={1}>
+        <section className={styles.card}>
+          <h1 className={styles.title}>Contratar o N1Rota</h1>
+          <PlanSummary plan={offer.plan} />
+          {error && <Alert tone="danger">{error.message}</Alert>}
+          {signedIn ? (
+            <CommercialCheckoutReview
+              busy={submitting}
+              onPay={async (payment) => {
+                setSubmitting(true)
+                try {
+                  const intent = await identify({
+                    plan_code: offer.plan?.code,
+                    attribution: attributionFromUrl(location.search),
+                    consent: consentForServer(),
+                    accept_terms: true,
+                  })
+                  const checkout = await openCheckout(intent.id, payment)
+                  window.location.assign(checkout.checkout_url)
+                } catch (caught) {
+                  setError(caught instanceof ApiError ? caught : ApiError.network())
+                  setSubmitting(false)
+                }
+              }}
+            />
+          ) : (
+            <>
+              <p>
+                Cadastre-se para escolher o pagamento. O cadastro não abre sessão nem libera acesso
+                ao N1Rota.
+              </p>
+              <Button onClick={() => navigate(`/cadastro${campaignQuery(location.search)}`)}>
+                Cadastrar para contratar
+              </Button>
+            </>
+          )}
+          <RecoverCheckoutForm />
+        </section>
+      </FunnelLayout>
+    )
+  }
 
   return (
     <FunnelLayout step={1} simulated={offer.simulated}>

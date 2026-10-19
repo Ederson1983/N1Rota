@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1\Sales;
 
+use App\Domain\Billing\Enums\PaymentMethod;
+use App\Domain\Billing\Gateway\Asaas\AsaasException;
+use App\Domain\Billing\Gateway\Asaas\AsaasGateway;
 use App\Domain\Billing\Gateway\GatewayRegistry;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Identity\Models\User;
@@ -11,15 +14,21 @@ use App\Domain\Legal\Models\LegalDocument;
 use App\Domain\Sales\Actions\IdentifyBuyer;
 use App\Domain\Sales\Actions\OpenCheckout;
 use App\Domain\Sales\ActivationTokens;
+use App\Domain\Sales\CommercialActivation;
 use App\Domain\Sales\Enums\IntentStatus;
 use App\Domain\Sales\Models\CheckoutIntent;
+use App\Domain\Sales\Notifications\ResumeCheckoutNotification;
 use App\Http\ApiProblem;
 use App\Http\Controllers\Controller;
 use App\Rules\AcceptsMail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+use function Illuminate\Support\defer;
 
 /**
  * Funil de contratação: oferta, identificação rápida, checkout e situação.
@@ -41,6 +50,7 @@ final class CheckoutIntentController extends Controller
             'plan' => $plan === null ? null : $this->planPayload($plan),
             'checkout_available' => $plan !== null && $gateway !== null,
             'simulated' => $gateway?->isSimulated() ?? false,
+            'provider' => $gateway?->name(),
             // Contratação real só com os termos publicados (ver ContractingDocuments).
             'legal_ready' => $gateway !== null && ($gateway->isSimulated() || app(ContractingDocuments::class)->missing() === []),
             // Versões vigentes que o comprador aceita ao continuar.
@@ -97,10 +107,27 @@ final class CheckoutIntentController extends Controller
         return response()->json(['data' => $this->payload($this->find($publicId))]);
     }
 
-    public function checkout(string $publicId, OpenCheckout $open, GatewayRegistry $gateways): JsonResponse
+    public function checkout(Request $request, string $publicId, OpenCheckout $open, GatewayRegistry $gateways, ContractingDocuments $documents, LegalAcceptances $acceptances): JsonResponse
     {
         $gateway = $gateways->current() ?? throw ApiProblem::billingUnavailable();
-        $session = $open->handle($this->find($publicId), $gateway);
+        $documents->ensureReadyFor($gateway);
+        $intent = $this->find($publicId);
+        $real = $gateway instanceof AsaasGateway;
+        $validated = $request->validate($real ? [
+            'payment_method' => [Rule::requiredIf($real), Rule::enum(PaymentMethod::class)],
+            'document' => [Rule::requiredIf($real), 'string', 'regex:/^(\d{11}|\d{14})$/'],
+            'accept_terms' => [Rule::requiredIf($real), 'accepted'],
+        ] : []);
+        if ($real) {
+            $acceptances->record('checkout', $intent->user_id, $intent->id, $request);
+        }
+        try {
+            $session = $open->handle($intent, $gateway,
+                isset($validated['payment_method']) ? PaymentMethod::from($validated['payment_method']) : null,
+                $validated['document'] ?? null);
+        } catch (AsaasException) {
+            throw ApiProblem::providerError();
+        }
 
         return response()->json(['data' => [
             'checkout_url' => $session->checkout_url,
@@ -118,12 +145,45 @@ final class CheckoutIntentController extends Controller
             $intent = CheckoutIntent::query()->with(['plan', 'user'])->lockForUpdate()->find($intent->getKey());
             $user = $intent?->user;
 
-            if ($intent?->status === IntentStatus::Paid && $user !== null && $user->email_verified_at === null) {
+            if ($intent !== null && $user !== null && app(CommercialActivation::class)->canActivate($intent)
+                && ($user->isPendingCommercialActivation() || $user->email_verified_at === null)) {
                 $tokens->issueAndSend($user, $intent);
             }
         });
 
         return response()->json(['data' => ['status' => 'sent_if_pending']], 202);
+    }
+
+    public function recover(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['email' => ['required', 'string', 'email', 'max:254']]);
+        $email = mb_strtolower(trim($validated['email']));
+        defer(function () use ($email): void {
+            RateLimiter::attempt('commercial-resume:'.hash('sha256', $email), 1, function () use ($email): void {
+                $user = User::query()->where('email', $email)->first();
+                if ($user === null || ! $user->isPendingCommercialActivation()) {
+                    return;
+                }
+                DB::transaction(function () use ($user): void {
+                    $intent = CheckoutIntent::query()->where('user_id', $user->id)->latest('created_at')->lockForUpdate()->first();
+                    if ($intent === null || $intent->status === IntentStatus::RequiresReview) {
+                        return;
+                    }
+                    if (app(CommercialActivation::class)->canActivate($intent)) {
+                        app(ActivationTokens::class)->issueAndSend($user, $intent);
+                    } else {
+                        $intent->expires_at = now()->addHours((int) config('n1rota.sales.intent_ttl_hours'));
+                        if ($intent->status === IntentStatus::Expired) {
+                            $intent->status = IntentStatus::Identified;
+                        }
+                        $intent->save();
+                        DB::afterCommit(fn () => rescue(fn () => $user->notify(new ResumeCheckoutNotification($intent->public_id))));
+                    }
+                });
+            }, 60);
+        });
+
+        return response()->json(['data' => ['message' => 'Se houver uma contratação pendente, enviaremos as instruções ao e-mail informado.']], 202);
     }
 
     private function find(string $publicId): CheckoutIntent
@@ -169,6 +229,8 @@ final class CheckoutIntentController extends Controller
             'email_hint' => $this->maskEmail($intent->contactEmail()),
             'existing_account' => $intent->lead_id === null,
             'is_simulated' => $intent->is_simulated,
+            'provider' => $intent->provider,
+            'commercial_registration' => $intent->user?->commercial_registration === true,
             'checkout' => $session === null ? null : [
                 'status' => $session->status->value,
                 'reusable' => $session->isUsable($now),

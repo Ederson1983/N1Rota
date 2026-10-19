@@ -118,6 +118,13 @@ abstract class TestCase extends BaseTestCase
         return $id;
     }
 
+    /** Oferta local para testes do cadastro comercial; nenhum provedor externo. */
+    protected function offerCommercialRegistration(): void
+    {
+        config(['n1rota.billing.gateway' => 'simulated', 'n1rota.sales.default_plan' => null]);
+        $this->activeTestPlan('registration-test', '29.90');
+    }
+
     /** Leitura de verificação, fora do escopo da aplicação (apenas em testes). */
     protected function profileOf(User $user, ProfileType $profileType = ProfileType::Owner): DriverProfile
     {

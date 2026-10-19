@@ -11,7 +11,6 @@ use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Evaluation\Models\EvaluationGrant;
 use App\Domain\Legal\Models\LegalDocument;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -29,42 +28,49 @@ final class StartSubscription
         ?PaymentMethod $paymentMethod = null,
         ?BillingCustomer $customer = null,
     ): array {
-        // Licença gratuita em vigor: nada de assinatura paga ao mesmo tempo (cobrança indevida).
-        // Mesma trava das concessões (admin.grant_courtesy): contratar e conceder não se cruzam.
+        return DB::transaction(function () use ($plan, $gateway, $contract, $paymentMethod, $customer): array {
+            $subscription = $this->prepare($plan, $gateway, $contract, $paymentMethod);
+            if ($subscription->provider_subscription_ref !== null) {
+                return $this->resume($subscription, $gateway, $paymentMethod);
+            }
+            if ($paymentMethod !== null && $subscription->payment_method !== $paymentMethod) {
+                $subscription->payment_method = $paymentMethod;
+                $subscription->save();
+            }
+            $opened = $gateway->openSubscription($subscription, $subscription->plan, $customer);
+            $subscription->provider_subscription_ref = $opened->reference;
+            $subscription->save();
+
+            return [$subscription, $opened->checkoutUrl];
+        });
+    }
+
+    /** Persiste a referência local antes de comunicação externa no checkout público. */
+    public function prepare(Plan $plan, PaymentGateway $gateway, ?LegalDocument $contract = null, ?PaymentMethod $paymentMethod = null): Subscription
+    {
         DB::statement('select pg_advisory_xact_lock(hashtext(?))', ['evaluation.grants']);
         $license = EvaluationGrant::current();
         if ($license !== null && $license->isCourtesy() && $license->isActive(now()->toImmutable())) {
             throw new ConflictHttpException('Sua conta tem uma licença gratuita em vigor; a contratação fica disponível quando ela terminar.');
         }
-
         $open = Subscription::query()->whereNotIn('status', ['canceled', 'expired'])->first();
         if ($open !== null) {
-            return $this->resume($open, $gateway, $paymentMethod);
+            if ($open->status !== SubscriptionStatus::Pending || $open->provider !== $gateway->name()) {
+                throw new ConflictHttpException('Já existe uma assinatura em aberto.');
+            }
+
+            return $open;
         }
+        $subscription = new Subscription([
+            'plan_id' => $plan->getKey(), 'provider' => $gateway->name(),
+            'is_simulated' => $gateway->isSimulated(), 'payment_method' => $paymentMethod,
+        ]);
+        $subscription->applyContract($plan);
+        $subscription->attachContract($contract);
+        $subscription->save();
+        $subscription->recordCreation(EventSource::User, 'Contratação do plano '.$plan->code);
 
-        try {
-            return DB::transaction(function () use ($plan, $gateway, $contract, $paymentMethod, $customer): array {
-                $subscription = new Subscription([
-                    'plan_id' => $plan->getKey(),
-                    'provider' => $gateway->name(),
-                    'is_simulated' => $gateway->isSimulated(),
-                    'payment_method' => $paymentMethod,
-                ]);
-                $subscription->applyContract($plan);
-                $subscription->attachContract($contract);
-                $subscription->save();
-
-                $opened = $gateway->openSubscription($subscription, $plan, $customer);
-                $subscription->provider_subscription_ref = $opened->reference;
-                $subscription->save();
-                $subscription->recordCreation(EventSource::User, 'Contratação do plano '.$plan->code);
-
-                return [$subscription, $opened->checkoutUrl];
-            });
-        } catch (UniqueConstraintViolationException) {
-            // Duas contratações simultâneas: o índice parcial garante uma só.
-            throw new ConflictHttpException('Já existe uma assinatura em aberto.');
-        }
+        return $subscription;
     }
 
     /**

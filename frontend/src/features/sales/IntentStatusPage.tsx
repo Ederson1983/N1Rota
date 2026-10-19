@@ -9,6 +9,9 @@ import { useApiResource } from '../../lib/hooks/useApiResource'
 import { track, trackPurchaseOnce } from '../../lib/tracking/tracker'
 import { FunnelLayout } from './FunnelLayout'
 import { PlanSummary } from './PlanSummary'
+import { CommercialCheckoutReview } from './CommercialCheckoutReview'
+import { RecoverCheckoutForm } from './RecoverCheckoutForm'
+import type { CheckoutPaymentInput } from './salesApi'
 import {
   fetchIntent,
   openCheckout,
@@ -57,12 +60,12 @@ export function IntentStatusPage() {
     }
   }, [intent])
 
-  async function retryCheckout() {
+  async function retryCheckout(payment?: CheckoutPaymentInput) {
     if (intent === null) return
     setBusy(true)
     setActionError(null)
     try {
-      const checkout = await openCheckout(intent.id)
+      const checkout = await openCheckout(intent.id, payment)
       await track('InitiateCheckout', {
         eventId: checkout.initiate_event_id,
         value: intent.plan.price_amount,
@@ -130,6 +133,15 @@ export function IntentStatusPage() {
         <p className={`${styles.lead} ${styles.center}`}>{view.text(intent)}</p>
 
         <PlanSummary plan={intent.plan} />
+        {(intent.provider === 'asaas' || !intent.is_simulated) &&
+          (view.action === 'checkout' || view.action === 'wait') && (
+            <CommercialCheckoutReview busy={busy} onPay={retryCheckout} />
+          )}
+        <p>
+          Para cancelamento, arrependimento ou restituição, inclusive antes da ativação, fale com a
+          Nissitech: <a href="mailto:nissilab.tech@gmail.com">nissilab.tech@gmail.com</a>. Não é
+          necessário login para pedir atendimento.
+        </p>
 
         {actionError && <Alert tone="danger">{actionError.message}</Alert>}
         {resent && (
@@ -147,7 +159,7 @@ export function IntentStatusPage() {
         )}
 
         <div className={styles.actions}>
-          {view.action === 'checkout' && (
+          {view.action === 'checkout' && intent.is_simulated && intent.provider !== 'asaas' && (
             <Button
               fullWidth
               className={styles.cta}
@@ -164,13 +176,16 @@ export function IntentStatusPage() {
               Atualizar situação
             </Button>
           )}
-          {view.action === 'activation' && !intent.existing_account && (
-            <Button variant="ghost" fullWidth loading={busy} onClick={() => void resend()}>
-              Reenviar link de ativação
-            </Button>
-          )}
+          {view.action === 'activation' &&
+            (!intent.existing_account || intent.commercial_registration) && (
+              <Button variant="ghost" fullWidth loading={busy} onClick={() => void resend()}>
+                Reenviar link de ativação
+              </Button>
+            )}
           {(view.action === 'login' ||
-            (view.action === 'activation' && intent.existing_account)) && (
+            (view.action === 'activation' &&
+              intent.existing_account &&
+              !intent.commercial_registration)) && (
             <Button fullWidth className={styles.cta} onClick={() => navigate('/entrar')}>
               Entrar no N1Rota
             </Button>
@@ -181,6 +196,7 @@ export function IntentStatusPage() {
             </Button>
           )}
         </div>
+        <RecoverCheckoutForm />
       </section>
     </FunnelLayout>
   )
@@ -197,7 +213,7 @@ interface View {
 function presentation(intent: CheckoutIntent): View {
   switch (intent.status) {
     case 'paid':
-      return intent.existing_account
+      return intent.existing_account && !intent.commercial_registration
         ? {
             tone: 'ok',
             icon: 'check',
@@ -244,8 +260,7 @@ function presentation(intent: CheckoutIntent): View {
         tone: 'bad',
         icon: 'alert',
         title: 'Pagamento recusado',
-        text: () =>
-          'Nenhuma conta foi criada. Você pode tentar novamente com outro meio de pagamento.',
+        text: () => 'O acesso continua pendente. Você pode retomar com outro meio de pagamento.',
         action: 'checkout',
       }
     case 'abandoned':
@@ -269,7 +284,7 @@ function presentation(intent: CheckoutIntent): View {
         tone: 'bad',
         icon: 'alert',
         title: 'Esta tentativa expirou',
-        text: () => 'Por segurança, comece a contratação novamente.',
+        text: () => 'Recupere o link pelo e-mail para retomar a mesma contratação com segurança.',
         action: 'restart',
       }
     case 'requires_review':
@@ -278,7 +293,7 @@ function presentation(intent: CheckoutIntent): View {
         icon: 'alert',
         title: 'Pagamento recebido para análise',
         text: () =>
-          'Esta conta já tinha uma assinatura ativa. Nossa equipe vai analisar e entrar em contato sobre o valor pago.',
+          'Esta contratação precisa de análise da Nissitech. Entre em contato pelo canal abaixo; não faça outro pagamento.',
         action: 'none',
       }
   }

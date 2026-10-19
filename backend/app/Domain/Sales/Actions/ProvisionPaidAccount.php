@@ -66,6 +66,8 @@ final class ProvisionPaidAccount
         $subscription = $this->tenantTransaction->run($tenantId, fn () => $this->activateSubscription($gateway, $event, $intent, $tenantId, $paymentEventId));
 
         $intent->status = IntentStatus::Paid;
+        $intent->subscription_id = $subscription->id;
+        $intent->first_payment_ref = $event->paymentReference;
         $intent->paid_at = $event->occurredAt;
         $intent->user_id = $user->getKey();
         $intent->tenant_id = $tenantId;
@@ -93,7 +95,7 @@ final class ProvisionPaidAccount
     private function resolveAccount(CheckoutIntent $intent): array
     {
         if ($intent->user_id !== null && $intent->tenant_id !== null) {
-            return [$intent->user, $intent->tenant_id, false];
+            return [$intent->user, $intent->tenant_id, $intent->user->isPendingCommercialActivation()];
         }
 
         $email = (string) $intent->lead?->email;

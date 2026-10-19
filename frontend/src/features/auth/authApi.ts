@@ -1,6 +1,6 @@
 import { apiRequest } from '../../lib/api/http'
 import type { ProfileType, Resource, TenantContext, User } from '../../lib/api/contracts'
-import type { SignupAttribution } from '../../lib/tracking/attribution'
+import type { Attribution } from '../../lib/tracking/attribution'
 
 export interface LoginInput {
   email: string
@@ -16,7 +16,8 @@ export interface RegisterInput {
   /** Telefone/WhatsApp opcional (fixo ou celular com DDD). */
   phone?: string
   /** Origem da campanha (opcional; o cadastro funciona igual sem ela). */
-  attribution?: SignupAttribution
+  attribution?: Attribution
+  consent?: { analytics: boolean; advertising: boolean }
 }
 
 export async function fetchCurrentUser(options: { passive?: boolean } = {}): Promise<User> {
@@ -34,8 +35,14 @@ export async function login(input: LoginInput): Promise<User> {
   return response.data
 }
 
-export async function register(input: RegisterInput): Promise<User> {
-  const response = await apiRequest<Resource<User>>('/auth/register', {
+export interface PendingRegistration {
+  pending_activation: true
+  checkout_id: string | null
+  message?: string
+}
+
+export async function register(input: RegisterInput): Promise<PendingRegistration> {
+  const response = await apiRequest<Resource<PendingRegistration>>('/auth/register', {
     method: 'POST',
     body: input,
   })

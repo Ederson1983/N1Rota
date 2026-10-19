@@ -111,7 +111,9 @@ final class AdminAccountController extends Controller
         $account = User::query()->find($user) ?? throw new NotFoundHttpException;
 
         if (! in_array($account->status, [UserStatus::Active, UserStatus::Suspended], true)) {
-            throw new ConflictHttpException('Conta em processo de exclusão.');
+            throw new ConflictHttpException($account->isPendingCommercialActivation()
+                ? 'Esta conta exige pagamento confirmado e validação do e-mail para ativar.'
+                : 'Conta em processo de exclusão.');
         }
 
         $from = $account->status;

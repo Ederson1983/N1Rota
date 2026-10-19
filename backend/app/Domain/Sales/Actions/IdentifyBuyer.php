@@ -92,6 +92,7 @@ final class IdentifyBuyer
             // Provedor ativo define se a contratação é de teste (simulada) ou real.
             if ($intent->wasRecentlyCreated) {
                 $intent->is_simulated = $this->gateways->current()?->isSimulated() ?? false;
+                $intent->provider = $this->gateways->current()?->name();
                 $intent->save();
             }
 

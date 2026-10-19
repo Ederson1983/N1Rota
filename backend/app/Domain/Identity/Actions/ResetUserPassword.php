@@ -20,6 +20,9 @@ final class ResetUserPassword
     /** @return bool falso para token inválido, expirado, já usado ou e-mail sem conta */
     public function handle(string $email, #[\SensitiveParameter] string $token, #[\SensitiveParameter] string $password): bool
     {
+        if (User::query()->where('email', $email)->first()?->isPendingCommercialActivation()) {
+            return false;
+        }
         $status = Password::broker()->reset(
             ['email' => $email, 'token' => $token, 'password' => $password],
             function (User $user, string $password): void {

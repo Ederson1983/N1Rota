@@ -101,7 +101,10 @@ export async function track(
   const sentTo: string[] = []
   const consent = readConsent()
 
-  if (consent?.advertising) {
+  // URLs de retomada e ativação são capacidades secretas: tags externas podem
+  // coletar a URL por conta própria. Conversões dessas páginas ficam no servidor.
+  const privateJourney = /^\/(contratar\/|ativar(?:\/|$))/.test(window.location.pathname)
+  if (consent?.advertising && !privateJourney) {
     const config = await marketingConfig()
     const w = window as WindowWithTags
     const value = options.value == null ? undefined : Number(options.value)

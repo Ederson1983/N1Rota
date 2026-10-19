@@ -82,6 +82,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     Route::get('legal/documents/{type}', [LegalController::class, 'show'])->middleware('throttle:sales-public')->name('legal.show');
 
     Route::prefix('sales')->name('sales.')->group(function (): void {
+        Route::post('recover', [CheckoutIntentController::class, 'recover'])->middleware([RequireStatefulSession::class, 'throttle:verification-resend-public'])->name('recover');
         Route::get('offer', [CheckoutIntentController::class, 'offer'])->middleware('throttle:sales-public')->name('offer');
         Route::post('intents', [CheckoutIntentController::class, 'store'])
             ->middleware([RequireStatefulSession::class, 'throttle:sales-intent'])

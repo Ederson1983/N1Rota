@@ -34,6 +34,7 @@ final class PhoneAndActivityTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->offerCommercialRegistration();
 
         Notification::fake();
         $this->admin = AdminUser::create(['name' => 'Vera', 'email' => 'vera@nissitech.test', 'password' => 'senhaDoPainel2026!', 'role' => AdminRole::Viewer]);
@@ -75,7 +76,7 @@ final class PhoneAndActivityTest extends TestCase
     {
         $this->fromSpa()->postJson('/api/v1/auth/register', $this->signup('com.telefone@example.com', '(11) 91234-5678'))
             ->assertCreated()
-            ->assertJsonPath('data.phone', '+5511912345678');
+            ->assertJsonMissingPath('data.phone');
 
         $this->assertDatabaseHas('core.users', ['email' => 'com.telefone@example.com', 'phone' => '+5511912345678']);
     }
@@ -84,7 +85,7 @@ final class PhoneAndActivityTest extends TestCase
     {
         $this->fromSpa()->postJson('/api/v1/auth/register', $this->signup('sem.telefone@example.com'))
             ->assertCreated()
-            ->assertJsonPath('data.phone', null);
+            ->assertJsonMissingPath('data.phone');
 
         $this->flushSession();
         $this->app['auth']->forgetGuards();

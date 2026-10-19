@@ -21,7 +21,8 @@ export type AdminPermission =
   | 'manage_legal_documents'
   | 'manage_evaluations'
 
-export type AccountStatus = 'active' | 'suspended' | 'deletion_requested' | 'deleted'
+export type AccountStatus =
+  'active' | 'pending_activation' | 'suspended' | 'deletion_requested' | 'deleted'
 export type SubscriptionFilter =
   'none' | 'pending' | 'active' | 'past_due' | 'suspended' | 'canceled' | 'expired'
 

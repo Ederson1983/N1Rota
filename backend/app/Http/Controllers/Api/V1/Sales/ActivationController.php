@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers\Api\V1\Sales;
 
+use App\Domain\Identity\Enums\UserStatus;
 use App\Domain\Identity\Models\User;
 use App\Domain\Sales\ActivationTokens;
+use App\Domain\Sales\CommercialActivation;
 use App\Domain\Sales\Enums\FunnelEvent;
 use App\Domain\Sales\Enums\IntentStatus;
 use App\Domain\Sales\FunnelRecorder;
 use App\Domain\Sales\Models\CheckoutIntent;
 use App\Http\ApiProblem;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnforceIdleTimeout;
 use App\Http\Resources\UserResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,6 +35,7 @@ final class ActivationController extends Controller
     {
         $result = $tokens->inspect((string) $request->input('token'));
         $this->assertUsable($result);
+        $this->assertPaid($result);
         $user = User::query()->findOrFail($result['user_id']);
 
         return response()->json(['data' => ['name' => $user->name, 'email' => $user->email]]);
@@ -45,12 +49,20 @@ final class ActivationController extends Controller
         ], attributes: ['password' => 'senha']);
 
         $user = DB::transaction(function () use ($validated, $tokens, $funnel): User {
+            $result = $tokens->inspect($validated['token']);
+            $this->assertUsable($result);
+            $this->assertPaid($result);
             $result = $tokens->inspect($validated['token'], lock: true);
             $this->assertUsable($result);
 
             $user = User::query()->lockForUpdate()->findOrFail($result['user_id']);
             $user->password = $validated['password'];
             $user->email_verified_at ??= now();
+            if ($user->isPendingCommercialActivation()) {
+                $user->status = UserStatus::Active;
+            } elseif (! $user->isActive()) {
+                throw new ApiProblem(409, 'activation_unavailable', 'Esta conta não pode ser ativada. Fale com a Nissitech.');
+            }
             $user->save();
             $tokens->consume($result['id']);
 
@@ -69,6 +81,7 @@ final class ActivationController extends Controller
         Auth::guard('web')->logout();
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
+        EnforceIdleTimeout::touch($request);
 
         return UserResource::make($user->fresh())->response()->setStatusCode(Response::HTTP_OK);
     }
@@ -82,6 +95,14 @@ final class ActivationController extends Controller
 
         if ($result['status'] !== 'valid') {
             throw new ApiProblem(422, 'invalid_activation_link', 'Link de ativação inválido ou já utilizado. Se você já criou sua senha, entre normalmente.');
+        }
+    }
+
+    private function assertPaid(array $result): void
+    {
+        $intent = CheckoutIntent::query()->lockForUpdate()->find($result['intent_id']);
+        if ($intent === null || ! app(CommercialActivation::class)->canActivate($intent)) {
+            throw new ApiProblem(409, 'payment_required', 'A ativação exige o primeiro pagamento confirmado e não estornado.');
         }
     }
 }

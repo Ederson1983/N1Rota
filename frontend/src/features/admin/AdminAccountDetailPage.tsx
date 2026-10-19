@@ -210,7 +210,11 @@ function StatusForm({ account, onChanged }: { account: AdminAccount; onChanged()
 
   if (account.status !== 'active' && account.status !== 'suspended') {
     return (
-      <Alert tone="info">Conta em processo de exclusão: a situação não pode ser alterada.</Alert>
+      <Alert tone="info">
+        {account.status === 'pending_activation'
+          ? 'Esta conta exige pagamento confirmado e validação do e-mail; não pode ser ativada manualmente aqui.'
+          : 'Conta em processo de exclusão: a situação não pode ser alterada.'}
+      </Alert>
     )
   }
 

@@ -4,6 +4,7 @@ namespace Tests\Feature\Auth;
 
 use App\Domain\Identity\Models\User;
 use App\Domain\Identity\Notifications\VerifyEmailNotification;
+use Database\Factories\UserFactory;
 use Illuminate\Support\Facades\Notification;
 use Tests\Concerns\RefreshTestDatabase;
 use Tests\TestCase;
@@ -19,7 +20,7 @@ final class EmailVerificationTest extends TestCase
         Notification::fake();
     }
 
-    public function test_registration_sends_a_signed_link_to_the_spa(): void
+    public function test_existing_unverified_account_receives_a_signed_link_to_the_spa(): void
     {
         $user = $this->registerViaApi();
 
@@ -108,15 +109,14 @@ final class EmailVerificationTest extends TestCase
 
     private function registerViaApi(): User
     {
-        $this->fromSpa()->postJson('/api/v1/auth/register', [
-            'name' => 'Carla Souza',
-            'email' => 'carla@example.com',
-            'password' => 'senhaForte123',
-            'password_confirmation' => 'senhaForte123',
-            'profile_type' => 'owner',
-        ])->assertCreated();
+        // Contas legadas continuam usando a confirmação anterior; o cadastro
+        // comercial recebe seu link de ativação somente após o pagamento.
+        $user = $this->registerDriver(email: 'carla@example.com', verified: false);
+        $user->sendEmailVerificationNotification();
+        $this->fromSpa()->postJson('/api/v1/auth/login', ['email' => $user->email,
+            'password' => UserFactory::DEFAULT_PASSWORD])->assertOk();
 
-        return User::query()->where('email', 'carla@example.com')->sole();
+        return $user;
     }
 
     /** Caminho da API equivalente ao link enviado por e-mail (o SPA faz esta conversão). */

@@ -4,6 +4,7 @@ namespace App\Domain\Identity\Actions;
 
 use App\Domain\Finance\Enums\ProfileType;
 use App\Domain\Finance\Models\DriverProfile;
+use App\Domain\Identity\Enums\UserStatus;
 use App\Domain\Identity\Models\User;
 use App\Domain\Tenancy\Database\TenantTransaction;
 use App\Domain\Tenancy\Enums\MembershipRole;
@@ -20,14 +21,17 @@ final class RegisterDriver
 {
     public function __construct(private readonly TenantTransaction $tenantTransaction) {}
 
-    public function handle(string $name, string $email, string $password, ProfileType $profileType, ?string $phone = null): User
+    public function handle(string $name, string $email, string $password, ProfileType $profileType, ?string $phone = null, bool $commercial = false): User
     {
-        return DB::transaction(function () use ($name, $email, $password, $profileType, $phone): User {
+        return DB::transaction(function () use ($name, $email, $password, $profileType, $phone, $commercial): User {
             $user = User::create([
                 'name' => $name,
                 'email' => $email,
                 'password' => $password,
             ]);
+            if ($commercial) {
+                $user->forceFill(['status' => UserStatus::PendingActivation, 'commercial_registration' => true])->save();
+            }
             if ($phone !== null) {
                 $user->forceFill(['phone' => $phone])->save();
             }

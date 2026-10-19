@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property string $email
  * @property UserStatus $status
+ * @property bool $commercial_registration
  * @property string|null $phone E.164 (+55...), opcional
  * @property Carbon|null $last_seen_at
  */
@@ -52,6 +53,7 @@ class User extends Authenticatable implements MustVerifyEmail
     protected function casts(): array
     {
         return [
+            'commercial_registration' => 'boolean',
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'status' => UserStatus::class,
@@ -81,6 +83,12 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isActive(): bool
     {
         return $this->status === UserStatus::Active;
+    }
+
+    /** A pendência comercial nunca é levantada por confirmação de e-mail ou troca de senha. */
+    public function isPendingCommercialActivation(): bool
+    {
+        return $this->status === UserStatus::PendingActivation && $this->commercial_registration === true;
     }
 
     /** @return HasMany<TenantMembership, $this> */

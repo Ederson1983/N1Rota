@@ -6,7 +6,8 @@ import { ChoiceCards, type Choice } from '../../components/ui/ChoiceCards'
 import { PasswordField, TextField } from '../../components/ui/Field'
 import { ApiError } from '../../lib/api/ApiError'
 import type { ProfileType } from '../../lib/api/contracts'
-import { campaignQuery, signupAttributionFromUrl } from '../../lib/tracking/attribution'
+import { attributionFromUrl, campaignQuery } from '../../lib/tracking/attribution'
+import { consentForServer } from '../../lib/tracking/consent'
 import { PROFILE_DESCRIPTIONS, PROFILE_LABELS } from '../profiles/labels'
 import { useSession } from '../session/SessionContext'
 import { AuthLayout } from './AuthLayout'
@@ -45,15 +46,22 @@ export function RegisterPage() {
     setError(null)
 
     try {
-      await signUp({
+      const registration = await signUp({
         name,
         email,
         password,
         password_confirmation: passwordConfirmation,
         profile_type: profileType,
         ...(phone.trim() ? { phone: phone.trim() } : {}),
-        attribution: signupAttributionFromUrl(location.search),
+        attribution: attributionFromUrl(location.search),
+        consent: consentForServer(),
       })
+      // Documento novo remove tags de publicidade já carregadas antes do link secreto.
+      window.location.assign(
+        registration.checkout_id
+          ? `/contratar/${registration.checkout_id}`
+          : '/contratar?recuperar=1',
+      )
     } catch (caught) {
       setError(caught instanceof ApiError ? caught : ApiError.network())
       setSubmitting(false)

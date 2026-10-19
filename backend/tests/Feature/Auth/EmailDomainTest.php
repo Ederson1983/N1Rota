@@ -18,6 +18,7 @@ final class EmailDomainTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->offerCommercialRegistration();
 
         config(['n1rota.auth.check_email_domain' => true]);
         // Resolução simulada: só "gmail.com" recebe e-mail.

@@ -17,6 +17,12 @@ final class SignupAttributionTest extends TestCase
 {
     use RefreshTestDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->offerCommercialRegistration();
+    }
+
     public function test_signup_records_only_sanitized_campaign_without_linking_the_user(): void
     {
         $this->fromSpa()->postJson('/api/v1/auth/register', $this->payload([
@@ -46,7 +52,7 @@ final class SignupAttributionTest extends TestCase
             $this->assertStringNotContainsString($forbidden, $stored);
         }
         // E não vai para nenhuma plataforma de anúncio.
-        $this->assertSame(0, DB::table('sales.conversion_dispatches')->count());
+        $this->assertSame(0, DB::table('sales.conversion_dispatches as d')->join('sales.funnel_events as e', 'e.id', '=', 'd.funnel_event_id')->where('e.event_name', 'sign_up')->count());
     }
 
     public function test_signup_without_campaign_still_works_and_counts_as_direct(): void
@@ -111,7 +117,7 @@ final class SignupAttributionTest extends TestCase
         $this->fromSpa()->postJson('/api/v1/auth/register', $this->payload($campaign))->assertCreated();
         $this->flushSession();
         $this->app['auth']->forgetGuards();
-        $this->fromSpa()->postJson('/api/v1/auth/register', $this->payload($campaign))->assertUnprocessable();
+        $this->fromSpa()->postJson('/api/v1/auth/register', $this->payload($campaign))->assertAccepted();
 
         $this->assertSame(1, DB::table('sales.funnel_events')->where('event_name', 'sign_up')->count());
     }

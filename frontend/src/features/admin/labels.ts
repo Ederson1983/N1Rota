@@ -1,4 +1,5 @@
 export const ACCOUNT_STATUS_LABELS: Record<string, string> = {
+  pending_activation: 'Aguardando ativação comercial',
   active: 'Ativa',
   suspended: 'Suspensa',
   deletion_requested: 'Exclusão solicitada',

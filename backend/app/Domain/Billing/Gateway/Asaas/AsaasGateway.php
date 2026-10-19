@@ -17,6 +17,7 @@ use App\Domain\Sales\Models\CheckoutIntent;
 use App\Domain\Tenancy\Scopes\TenantScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
@@ -285,6 +286,26 @@ final class AsaasGateway implements PaymentGateway
             periodEnd: $succeeded && $dueDate !== null ? $dueDate->addMonthNoOverflow() : null,
             dueDate: $dueDate,
         );
+    }
+
+    /** Recupera timeout/race usando exclusivamente referência devolvida pela API autenticada. */
+    public function recoverCommercialSubscription(string $reference): ?string
+    {
+        try {
+            $remote = $this->client->get('/subscriptions/'.rawurlencode($reference));
+        } catch (AsaasException $exception) {
+            if ($exception->getCode() === 404) {
+                return null;
+            }
+            throw $exception;
+        }
+        $local = $remote['externalReference'] ?? null;
+        if (! is_string($local) || ! Str::isUuid($local)) {
+            return null;
+        }
+
+        return DB::scalar('select billing.bind_commercial_subscription(?, ?)', [$local, $reference])
+            ?? DB::scalar('select billing.tenant_for_provider_subscription(?, ?)', [self::NAME, $reference]);
     }
 
     /**

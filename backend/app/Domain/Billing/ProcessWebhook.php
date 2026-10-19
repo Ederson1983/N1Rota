@@ -6,6 +6,7 @@ use App\Domain\Billing\Actions\ApplyProviderEvent;
 use App\Domain\Billing\Gateway\PaymentGateway;
 use App\Domain\Billing\Gateway\WebhookEvent;
 use App\Domain\Sales\Actions\ApplyCheckoutEvent;
+use App\Domain\Sales\CommercialActivation;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -45,6 +46,9 @@ final class ProcessWebhook
                 $outcome = $event->checkoutReference !== null
                     ? $this->applyCheckout->handle($gateway, $event, $eventId)
                     : $this->apply->handle($gateway, $event, $eventId);
+                if ($event->checkoutReference === null) {
+                    app(CommercialActivation::class)->apply($gateway, $event, $outcome['subscription_id']);
+                }
                 $this->inbox->mark($eventId, $outcome['status'], $outcome['note'], $outcome['subscription_id']);
 
                 return $outcome['status'];

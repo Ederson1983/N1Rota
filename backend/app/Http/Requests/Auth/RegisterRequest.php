@@ -4,7 +4,6 @@ namespace App\Http\Requests\Auth;
 
 use App\Domain\Finance\Enums\ProfileType;
 use App\Domain\Identity\BrazilianPhone;
-use App\Domain\Identity\Models\User;
 use App\Rules\AcceptsMail;
 use App\Rules\BrazilianPhoneNumber;
 use Illuminate\Foundation\Http\FormRequest;
@@ -29,7 +28,7 @@ final class RegisterRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'min:2', 'max:120'],
-            'email' => ['required', 'string', 'email', 'max:254', new AcceptsMail, Rule::unique(User::class, 'email')],
+            'email' => ['required', 'string', 'email', 'max:254', new AcceptsMail],
             'password' => ['required', 'string', 'confirmed', 'max:'.self::MAX_PASSWORD_LENGTH, Password::defaults()],
             'profile_type' => ['required', Rule::enum(ProfileType::class)],
             'phone' => ['nullable', 'string', 'max:30', new BrazilianPhoneNumber],

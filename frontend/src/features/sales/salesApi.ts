@@ -13,6 +13,7 @@ export interface OfferPlan {
 }
 
 export interface Offer {
+  provider?: string | null
   plan: OfferPlan | null
   checkout_available: boolean
   simulated: boolean
@@ -34,6 +35,8 @@ export type IntentStatus =
   | 'requires_review'
 
 export interface CheckoutIntent {
+  provider?: string | null
+  commercial_registration?: boolean
   id: string
   status: IntentStatus
   plan: OfferPlan
@@ -97,11 +100,25 @@ export async function fetchIntent(id: string, signal?: AbortSignal): Promise<Che
   return response.data
 }
 
-export async function openCheckout(id: string): Promise<OpenedCheckout> {
+export interface CheckoutPaymentInput {
+  payment_method: 'credit_card' | 'pix'
+  document: string
+  accept_terms: true
+}
+
+export async function recoverCheckout(email: string): Promise<void> {
+  await apiRequest('/sales/recover', { method: 'POST', body: { email } })
+}
+
+export async function openCheckout(
+  id: string,
+  payment?: CheckoutPaymentInput,
+): Promise<OpenedCheckout> {
   const response = await apiRequest<Resource<OpenedCheckout>>(
     `/sales/intents/${encodeURIComponent(id)}/checkout`,
     {
       method: 'POST',
+      body: payment,
     },
   )
   return response.data

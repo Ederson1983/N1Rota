@@ -7,6 +7,7 @@ use App\Domain\Billing\Enums\PaymentMethod;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Enums\ProviderEventType;
 use App\Domain\Billing\Enums\SubscriptionStatus;
+use App\Domain\Billing\Gateway\Asaas\AsaasGateway;
 use App\Domain\Billing\Gateway\PaymentGateway;
 use App\Domain\Billing\Gateway\WebhookEvent;
 use App\Domain\Billing\Models\PaymentTransaction;
@@ -16,6 +17,7 @@ use App\Domain\Billing\SubscriptionMailer;
 use App\Domain\Billing\WebhookInbox;
 use App\Domain\Sales\Enums\FunnelEvent;
 use App\Domain\Sales\FunnelRecorder;
+use App\Domain\Sales\Models\CheckoutIntent;
 use App\Domain\Tenancy\Database\TenantTransaction;
 use App\Domain\Tenancy\Scopes\TenantScope;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +47,13 @@ final class ApplyProviderEvent
         );
 
         if ($tenantId === null) {
+            if ($gateway instanceof AsaasGateway && CheckoutIntent::query()
+                ->where('provider', AsaasGateway::NAME)->whereNotNull('subscription_id')
+                ->whereNull('provider_subscription_ref')->exists()) {
+                $tenantId = $gateway->recoverCommercialSubscription($event->subscriptionReference);
+            }
+        }
+        if ($tenantId === null) {
             return $this->outcome(WebhookInbox::IGNORED, 'Assinatura desconhecida para este provedor.');
         }
 
@@ -69,6 +78,12 @@ final class ApplyProviderEvent
             && $this->paymentAlreadySucceeded($gateway, $event);
 
         $created = $this->recordPayment($gateway, $subscription, $event, $paymentEventId);
+
+        if ($event->type === ProviderEventType::PaymentSucceeded && $event->paymentReference !== null
+            && PaymentTransaction::withoutGlobalScope(TenantScope::class)->where('subscription_id', $subscription->id)
+                ->where('provider_reference', $event->paymentReference)->where('status', 'refunded')->exists()) {
+            return $this->outcome(WebhookInbox::IGNORED, 'Pagamento estornado não pode reativar a assinatura.', $subscription);
+        }
 
         if ($alreadySucceeded) {
             return $this->outcome(WebhookInbox::IGNORED, 'Cobrança já confirmada antes; sem nova ativação.', $subscription);
@@ -235,6 +250,7 @@ final class ApplyProviderEvent
 
         $this->funnel->record(
             $succeeded <= 1 ? FunnelEvent::Purchase : FunnelEvent::SubscriptionRenewed,
+            $succeeded <= 1 ? CheckoutIntent::query()->where('subscription_id', $subscription->id)->first() : null,
             subscriptionId: $subscription->getKey(),
             value: $event->amount,
             currency: $event->currency,
