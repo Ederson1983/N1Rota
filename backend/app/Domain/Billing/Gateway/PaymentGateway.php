@@ -2,10 +2,12 @@
 
 namespace App\Domain\Billing\Gateway;
 
+use App\Domain\Billing\Enums\PaymentMethod;
 use App\Domain\Billing\Exceptions\InvalidWebhookSignature;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Sales\Models\CheckoutIntent;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 
@@ -40,10 +42,23 @@ interface PaymentGateway
     public function parseWebhook(Request $request): WebhookEvent;
 
     /**
-     * Pede ao provedor que não renove a assinatura. O provedor confirma o
-     * encerramento por webhook (subscription_canceled) ao fim da vigência.
+     * Cancelamento no provedor.
+     * - $endsAt informado: não renovar; nenhuma cobrança com vencimento a partir
+     *   dessa data (inclusive as já geradas) e o período pago é preservado;
+     * - $endsAt nulo: encerrar já (sem período pago a preservar), removendo as
+     *   cobranças pendentes; pagamentos já feitos continuam no provedor.
      */
-    public function requestCancellation(Subscription $subscription): void;
+    public function requestCancellation(Subscription $subscription, ?CarbonImmutable $endsAt): void;
+
+    /**
+     * Troca a forma de pagamento a partir da próxima cobrança em aberto, sem
+     * gerar cobrança extra. Devolve a página de pagamento da próxima cobrança
+     * quando o titular precisa agir nela (ex.: cadastrar o cartão).
+     */
+    public function changePaymentMethod(Subscription $subscription, PaymentMethod $method): ?string;
+
+    /** Página de pagamento da cobrança em aberto (retomar uma contratação sem duplicar). */
+    public function pendingCheckoutUrl(Subscription $subscription): ?string;
 
     /** Desfaz um pedido de cancelamento ainda não efetivado. */
     public function revokeCancellation(Subscription $subscription): void;

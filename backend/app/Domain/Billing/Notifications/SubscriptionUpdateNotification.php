@@ -31,6 +31,10 @@ final class SubscriptionUpdateNotification extends Notification implements Shoul
 
     public const REFUNDED = 'refunded';
 
+    public const PIX_CHARGE = 'pix_charge';
+
+    public const PAYMENT_METHOD_CHANGED = 'payment_method_changed';
+
     public function __construct(
         public readonly string $kind,
         private readonly string $planName,
@@ -67,10 +71,18 @@ final class SubscriptionUpdateNotification extends Notification implements Shoul
             ]],
             self::PAYMENT_FAILED => ['Pagamento não aprovado', [
                 "O pagamento do plano {$this->planName} não foi aprovado pelo provedor.",
-                'Confira a forma de pagamento. Enquanto isso, a assinatura fica com pagamento pendente.',
+                'Confira a forma de pagamento na tela Assinatura. O acesso continua completo por 7 dias após o vencimento; depois, fica só para consulta e exportação até o pagamento ser confirmado (a reativação é automática).',
             ]],
             self::REFUNDED => ['Estorno registrado', [
                 "O provedor informou o estorno de um pagamento do plano {$this->planName}.",
+            ]],
+            self::PIX_CHARGE => ['Cobrança Pix do mês disponível', [
+                "A cobrança mensal do plano {$this->planName} está disponível".($date ? ", com vencimento em {$date}." : '.'),
+                'O código Pix (QR Code e copia e cola) está na tela Assinatura. O acesso continua completo até 7 dias após o vencimento.',
+            ]],
+            self::PAYMENT_METHOD_CHANGED => ['Forma de pagamento alterada', [
+                "A forma de pagamento do plano {$this->planName} foi alterada e vale a partir da próxima cobrança".($date ? " ({$date})." : '.'),
+                'O período já pago não muda e nenhuma cobrança extra é gerada.',
             ]],
         };
 

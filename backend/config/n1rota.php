@@ -36,14 +36,17 @@ return [
     ],
 
     /*
-     * Billing (ADR-0008). Nenhum provedor real integrado. "simulated" só é
-     * aceito em local/testing e nunca movimenta dinheiro. Com enforce=false
+     * Billing (ADR-0008). "simulated" só é aceito em local/testing e nunca
+     * movimenta dinheiro. Com enforce=false
      * (padrão, até o lançamento comercial) todo tenant tem acesso completo.
      */
     'billing' => [
         // Planos de teste (e publicação sem provedor real) só em desenvolvimento e testes.
         'development_catalog' => in_array(env('APP_ENV', 'production'), ['local', 'testing'], true),
         'enforce' => (bool) env('N1ROTA_BILLING_ENFORCE', false),
+        // Autorização explícita para CRIAR/ALTERAR cobranças reais. Independente
+        // de enforce (controle de acesso); sandbox continua disponível sem ela.
+        'charges_enabled' => filter_var(env('N1ROTA_BILLING_CHARGES_ENABLED', false), FILTER_VALIDATE_BOOL),
         'gateway' => env('N1ROTA_BILLING_GATEWAY'),
         'simulated_webhook_secret' => (string) env('N1ROTA_BILLING_SIMULATED_WEBHOOK_SECRET', ''),
         // Provedores conhecidos. Um gateway real (Asaas, Mercado Pago, Efí) entra aqui
@@ -53,15 +56,24 @@ return [
                 'class' => SimulatedGateway::class,
                 'environments' => ['local', 'testing'],
             ],
-            // Asaas SANDBOX (nesta fase, nunca em produção: a classe também recusa).
+            // Asaas: sandbox em desenvolvimento e testes; conta real só em produção.
+            // Só fica ativo com N1ROTA_BILLING_GATEWAY=asaas no ambiente.
             'asaas' => [
                 'class' => AsaasGateway::class,
-                'environments' => ['local', 'testing'],
+                'environments' => ['local', 'testing', 'production'],
             ],
         ],
-        // Credenciais do SANDBOX do Asaas. Vazias = integração indisponível.
-        // A chave de produção NUNCA vai aqui nesta fase (o cliente só aceita o sandbox).
-        'asaas' => [
+        // Asaas: cada ambiente lê SÓ as suas credenciais. Produção usa a conta real
+        // (N1ROTA_ASAAS_API_KEY, endereço fixo api.asaas.com); desenvolvimento e
+        // testes usam o sandbox (N1ROTA_ASAAS_SANDBOX_*). O cliente ainda confere o
+        // par endereço × tipo da chave. Vazias = integração indisponível.
+        'asaas' => env('APP_ENV') === 'production' ? [
+            'production' => true,
+            'api_key' => (string) env('N1ROTA_ASAAS_API_KEY', ''),
+            'base_url' => 'https://api.asaas.com',
+            'webhook_token' => (string) env('N1ROTA_ASAAS_WEBHOOK_TOKEN', ''),
+        ] : [
+            'production' => false,
             'api_key' => (string) env('N1ROTA_ASAAS_SANDBOX_API_KEY', ''),
             'base_url' => (string) env('N1ROTA_ASAAS_SANDBOX_BASE_URL', 'https://api-sandbox.asaas.com'),
             'webhook_token' => (string) env('N1ROTA_ASAAS_SANDBOX_WEBHOOK_TOKEN', ''),

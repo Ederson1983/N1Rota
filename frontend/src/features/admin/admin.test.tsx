@@ -372,7 +372,7 @@ describe('painel Nissitech', () => {
 
     expect(await screen.findByRole('heading', { name: 'Programa de Avaliação' })).toBeVisible()
     expect(await screen.findByText('1 de 5')).toBeVisible()
-    expect(screen.getByText(/Cobrança desativada: o período registra a participação/)).toBeVisible()
+    expect(screen.getByText(/Cobrança desativada: todos os módulos estão liberados/)).toBeVisible()
     // Avaliação exibida como texto (escapada), nunca executada.
     expect(screen.getByText('<script>alert(1)</script>', { exact: false })).toBeVisible()
 

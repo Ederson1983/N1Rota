@@ -2,16 +2,21 @@ import { apiRequest } from '../../lib/api/http'
 
 /** Programa de Avaliação no painel (backend: AdminEvaluationController). */
 export type EvaluationStatus = 'pending' | 'active' | 'expired' | 'revoked'
+export type GrantKind = 'evaluation' | 'courtesy'
+export type CourtesyMonths = 6 | 12 | null
 
 export interface EvaluationGrantRow {
   id: string
   user_id: string
   user_name: string
   user_email: string
-  days: number
+  kind: GrantKind
+  months: CourtesyMonths
+  grant_reason: string | null
+  days: number | null
   status: EvaluationStatus
   starts_at: string
-  ends_at: string
+  ends_at: string | null
   granted_by: string
   revoked_at: string | null
   revoked_by: string | null
@@ -52,7 +57,13 @@ export interface EvaluationCandidate {
   created_at: string
   subscription_status: string
   has_paid_access: boolean
-  current_grant: { id: string; status: EvaluationStatus; ends_at: string } | null
+  has_open_subscription: boolean
+  current_grant: {
+    id: string
+    kind: GrantKind
+    status: EvaluationStatus
+    ends_at: string | null
+  } | null
   grants_count: number
 }
 
@@ -70,6 +81,29 @@ export async function findEvaluationCandidate(email: string): Promise<Evaluation
 
 export async function grantEvaluation(userId: string, days: 15 | 30): Promise<void> {
   await apiRequest('/admin/evaluation/grants', { method: 'POST', body: { user_id: userId, days } })
+}
+
+export async function grantCourtesy(
+  userId: string,
+  months: CourtesyMonths,
+  reason: string,
+): Promise<void> {
+  await apiRequest('/admin/evaluation/grants', {
+    method: 'POST',
+    body: { user_id: userId, kind: 'courtesy', months, reason },
+  })
+}
+
+export async function updateCourtesy(
+  grantId: string,
+  mode: 'renew' | 'change',
+  months: CourtesyMonths,
+  reason: string,
+): Promise<void> {
+  await apiRequest(`/admin/evaluation/grants/${grantId}`, {
+    method: 'PUT',
+    body: { mode, months, reason },
+  })
 }
 
 export async function revokeEvaluation(grantId: string, reason: string): Promise<void> {

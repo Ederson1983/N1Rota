@@ -63,7 +63,14 @@ final class BillingTest extends TestCase
             ->assertJsonPath('data.history.0.to_status', 'pending')
             ->assertJsonPath('data.history.0.source', 'user')
             ->assertJsonPath('data.transactions', []);
+        $id = $this->billing()->json('data.subscription.id');
 
+        // Reenvio (clique duplo, nova tentativa) enquanto aguarda o pagamento: a mesma assinatura.
+        $this->subscribe()->assertCreated()->assertJsonPath('data.id', $id);
+        $this->assertCount(1, $this->billing()->json('data.subscription.history'));
+
+        // Já paga: nova contratação é conflito.
+        $this->webhook('payment_succeeded', payment: ['amount' => '10.00']);
         $this->subscribe()->assertConflict();
     }
 
@@ -268,10 +275,18 @@ final class BillingTest extends TestCase
         $this->webhook('payment_succeeded', payment: ['amount' => '10.00'], period: [now()->subDay()->toIso8601String(), now()->addMonth()->toIso8601String()]);
         $created = $this->actingAsDriver($this->driver)->postJson($earnings, $this->earning())->assertCreated();
 
+        // Vencida e não paga: 7 dias de tolerância (a partir do dia seguinte, Brasília) com acesso completo.
         $this->travel(32)->days();
-        $this->billing()->assertJsonPath('data.access.reason', 'period_ended');
+        $this->billing()->assertJsonPath('data.access.level', 'full')->assertJsonPath('data.access.reason', 'grace_period');
+        $this->actingAsDriver($this->driver)->postJson($earnings, $this->earning())->assertCreated();
+
+        // Depois: suspensão parcial — consulta e exportação liberadas; escrita (inclusive exclusão) bloqueada.
+        $this->travel(8)->days();
+        $this->billing()->assertJsonPath('data.access.level', 'read_only')->assertJsonPath('data.access.reason', 'payment_overdue');
         $this->actingAsDriver($this->driver)->postJson($earnings, $this->earning())->assertStatus(402);
-        $this->actingAsDriver($this->driver)->deleteJson("{$earnings}/{$created->json('data.id')}")->assertNoContent();
+        $this->actingAsDriver($this->driver)->deleteJson("{$earnings}/{$created->json('data.id')}")->assertStatus(402);
+        $this->actingAsDriver($this->driver)->getJson($earnings)->assertOk();
+        $this->actingAsDriver($this->driver)->get("/api/v1/profiles/{$profile->id}/reports/monthly.csv?month=2026-10")->assertOk();
     }
 
     public function test_simulation_command_sends_a_signed_event_with_plan_values(): void

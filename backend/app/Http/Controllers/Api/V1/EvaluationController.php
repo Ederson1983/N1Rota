@@ -25,7 +25,7 @@ final class EvaluationController extends Controller
     public function show(Request $request): JsonResponse
     {
         $now = now()->toImmutable();
-        $grant = EvaluationGrant::current();
+        $grant = EvaluationGrant::currentEvaluation();
 
         return response()->json(['data' => $this->payload($grant, $now, (string) $request->user()?->getAuthIdentifier())]);
     }
@@ -34,7 +34,7 @@ final class EvaluationController extends Controller
     {
         $now = now()->toImmutable();
         $userId = (string) $request->user()->getAuthIdentifier();
-        $grant = EvaluationGrant::current();
+        $grant = EvaluationGrant::currentEvaluation();
 
         if ($grant === null || $grant->user_id !== $userId || ! $this->canSubmit($grant, $now)) {
             throw new ApiProblem(403, 'evaluation_closed', 'O envio de avaliações não está disponível para esta conta.');
@@ -92,8 +92,8 @@ final class EvaluationController extends Controller
                 'status' => $grant->status($now),
                 'days' => $grant->days,
                 'starts_at' => $grant->starts_at->toIso8601String(),
-                'ends_at' => $grant->ends_at->toIso8601String(),
-                'ended_at' => $grant->status($now) === EvaluationGrant::ACTIVE ? null : $grant->endedAt()->toIso8601String(),
+                'ends_at' => $grant->ends_at?->toIso8601String(),
+                'ended_at' => $grant->status($now) === EvaluationGrant::ACTIVE ? null : $grant->endedAt()?->toIso8601String(),
                 'days_remaining' => $grant->daysRemaining($now),
             ],
             'feedback' => $latest === null ? null : [

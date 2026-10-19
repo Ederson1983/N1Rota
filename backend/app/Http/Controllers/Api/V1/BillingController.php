@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domain\Billing\Actions\ChangePaymentMethod;
 use App\Domain\Billing\Actions\RequestCancellation;
 use App\Domain\Billing\Actions\RevokeCancellation;
 use App\Domain\Billing\Actions\StartSubscription;
@@ -51,6 +52,9 @@ final class BillingController extends Controller
                 'level' => $access->level->value,
                 'reason' => $access->reason,
                 'enforced' => $access->enforced,
+                // Pagamento em atraso: acesso completo até este instante (tolerância de 7 dias).
+                'grace_until' => $access->graceUntil?->toIso8601String(),
+                'grace_days' => SubscriptionAccess::GRACE_DAYS,
             ],
             'gateway' => $gateway === null
                 ? ['available' => false, 'simulated' => false, 'provider' => null, 'requires_document' => false, 'payment_methods' => []]
@@ -65,6 +69,8 @@ final class BillingController extends Controller
                         : [],
                 ],
             'subscription' => $subscription === null ? null : $this->subscriptionPayload($subscription),
+            // Licença gratuita da Nissitech, inclusive encerrada para informar o titular.
+            'license' => $this->licensePayload(),
             'plans' => Plan::query()->offered()->get()->map(fn (Plan $plan) => $this->planPayload($plan))->all(),
         ]]);
     }
@@ -144,13 +150,44 @@ final class BillingController extends Controller
         ]]);
     }
 
+    /**
+     * Troca de forma de pagamento (cartão ↔ Pix) a partir da próxima cobrança,
+     * sem cobrança extra. Para cartão, devolve a fatura da próxima cobrança, onde
+     * o titular informa o cartão (o N1Rota nunca recebe dados de cartão).
+     */
+    public function changePaymentMethod(Request $request, TenantContext $context, ChangePaymentMethod $change): JsonResponse
+    {
+        $subscription = $this->ownedOpenSubscription($context);
+        $validated = $request->validate([
+            'payment_method' => ['required', Rule::enum(PaymentMethod::class)],
+            'confirm' => ['required', 'accepted'],
+        ], attributes: ['payment_method' => 'forma de pagamento', 'confirm' => 'confirmação']);
+
+        try {
+            $url = $change->handle($subscription, PaymentMethod::from($validated['payment_method']), EventSource::User);
+        } catch (AsaasException $exception) {
+            report($exception);
+            throw ApiProblem::providerError();
+        }
+
+        return response()->json(['data' => [
+            ...$this->subscriptionPayload($subscription->refresh()->load('plan')),
+            'checkout_url' => $url,
+        ]]);
+    }
+
     /** Cancelamento pedido pelo titular da conta (confirmação explícita na tela). */
     public function cancel(Request $request, TenantContext $context, RequestCancellation $cancel): JsonResponse
     {
         $subscription = $this->ownedOpenSubscription($context);
         $request->validate(['confirm' => ['required', 'accepted']], attributes: ['confirm' => 'confirmação']);
 
-        $outcome = $cancel->handle($subscription, EventSource::User);
+        try {
+            $outcome = $cancel->handle($subscription, EventSource::User);
+        } catch (AsaasException $exception) {
+            report($exception);
+            throw ApiProblem::providerError();
+        }
 
         return response()->json(['data' => [
             ...$this->subscriptionPayload($subscription->refresh()->load('plan')),
@@ -164,7 +201,12 @@ final class BillingController extends Controller
         $subscription = $this->ownedOpenSubscription($context);
         $request->validate(['confirm' => ['required', 'accepted']], attributes: ['confirm' => 'confirmação']);
 
-        $reference = $withdraw->handle($subscription, EventSource::User);
+        try {
+            $reference = $withdraw->handle($subscription, EventSource::User);
+        } catch (AsaasException $exception) {
+            report($exception);
+            throw ApiProblem::providerError();
+        }
         // Provedor simulado: confirma o estorno como faria um provedor real (webhook assinado).
         if ($subscription->provider === SimulatedGateway::NAME && $simulated->available()) {
             $simulated->emit($subscription, ProviderEventType::PaymentRefunded, ['payment_reference' => $reference]);
@@ -176,7 +218,12 @@ final class BillingController extends Controller
     public function revokeCancellation(TenantContext $context, RevokeCancellation $revoke): JsonResponse
     {
         $subscription = $this->ownedOpenSubscription($context);
-        $revoke->handle($subscription, EventSource::User);
+        try {
+            $revoke->handle($subscription, EventSource::User);
+        } catch (AsaasException $exception) {
+            report($exception);
+            throw ApiProblem::providerError();
+        }
 
         return response()->json(['data' => $this->subscriptionPayload($subscription->refresh()->load('plan'))]);
     }
@@ -221,8 +268,8 @@ final class BillingController extends Controller
                 'effective_at' => $subscription->cancel_at?->toIso8601String(),
                 'source' => $subscription->cancel_source,
             ],
-            // Próxima cobrança: só com assinatura ativa, sem cancelamento pedido e com vigência conhecida.
-            'next_charge_at' => $subscription->status === SubscriptionStatus::Active && $subscription->cancel_requested_at === null
+            // Próxima cobrança (vencimento): assinatura ativa ou em atraso, sem cancelamento pedido.
+            'next_charge_at' => in_array($subscription->status, [SubscriptionStatus::Active, SubscriptionStatus::PastDue], true) && $subscription->cancel_requested_at === null
                 ? $subscription->current_period_end?->toIso8601String()
                 : null,
             'actions' => [
@@ -231,15 +278,16 @@ final class BillingController extends Controller
                 // Direito de arrependimento: até 7 dias após o primeiro pagamento aprovado.
                 'can_withdraw' => WithdrawSubscription::available($subscription, now()->toImmutable()),
                 'withdrawal_until' => WithdrawSubscription::firstPayment($subscription)?->occurred_at->addDays(WithdrawSubscription::DAYS)->toIso8601String(),
-                // Dependem de integração com provedor real (troca de plano e de forma de pagamento).
+                // Plano único: não há troca de plano.
                 'can_change_plan' => false,
-                'can_update_payment_method' => false,
+                // Cartão ↔ Pix a partir da próxima cobrança (assinatura ativa, sem cancelamento pedido).
+                'can_update_payment_method' => ChangePaymentMethod::available($subscription),
             ],
             'history' => $subscription->events()->get()->map(fn ($event) => [
                 'from_status' => $event->from_status?->value,
                 'to_status' => $event->to_status->value,
                 'source' => $event->source->value,
-                'reason' => in_array($event->reason, ['cancel_requested', 'cancel_revoked', 'withdrawal', 'account_deletion'], true) ? $event->reason : null,
+                'reason' => in_array($event->reason, ['cancel_requested', 'cancel_revoked', 'cancel_effective', 'withdrawal', 'account_deletion', 'payment_method_changed'], true) ? $event->reason : null,
                 'occurred_at' => $event->occurred_at->toIso8601String(),
             ])->all(),
             'transactions' => $subscription->transactions()->limit(24)->get()->map(fn ($transaction) => [
@@ -256,6 +304,21 @@ final class BillingController extends Controller
                 'occurred_at' => $transaction->occurred_at->toIso8601String(),
             ])->all(),
         ];
+    }
+
+    /** @return array{kind: string, status: string, starts_at: string, ends_at: string|null, ended_at: string|null, months: int|null}|null */
+    private function licensePayload(): ?array
+    {
+        $grant = EvaluationGrant::current();
+
+        return $grant !== null && $grant->isCourtesy() ? [
+            'kind' => $grant->kind,
+            'status' => $grant->status(now()->toImmutable()),
+            'starts_at' => $grant->starts_at->toIso8601String(),
+            'ends_at' => $grant->ends_at?->toIso8601String(),
+            'ended_at' => $grant->isActive(now()->toImmutable()) ? null : $grant->endedAt()?->toIso8601String(),
+            'months' => $grant->months,
+        ] : null;
     }
 
     /** @return array{title: string, version: int, body_hash: string}|null */

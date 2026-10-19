@@ -50,6 +50,22 @@ export async function revokeCancellation(): Promise<BillingSubscription> {
   return response.data
 }
 
+/**
+ * Troca de forma de pagamento a partir da próxima cobrança (sem cobrança extra).
+ * checkout_url: fatura da próxima cobrança, onde o cartão é informado.
+ */
+export async function changePaymentMethod(
+  paymentMethod: BillingPaymentMethod,
+): Promise<BillingSubscription & { checkout_url: string | null }> {
+  const response = await apiRequest<{
+    data: BillingSubscription & { checkout_url: string | null }
+  }>('/billing/subscription/payment-method', {
+    method: 'PUT',
+    body: { payment_method: paymentMethod, confirm: true },
+  })
+  return response.data
+}
+
 /** Direito de arrependimento: encerra agora e pede o estorno ao provedor. */
 export async function withdrawSubscription(): Promise<BillingSubscription> {
   const response = await apiRequest<{ data: BillingSubscription }>(

@@ -35,12 +35,15 @@ class AppServiceProvider extends ServiceProvider
             (string) $this->app->environment(),
         ));
 
-        // Asaas SANDBOX (local/testing): chave da API e token do webhook só pelo ambiente.
+        // Asaas: credenciais e autorização de cobranças reais só pela configuração.
+        $this->app->bind(AsaasClient::class, fn () => new AsaasClient(
+            (string) config('n1rota.billing.asaas.api_key'),
+            (string) config('n1rota.billing.asaas.base_url'),
+            (bool) config('n1rota.billing.asaas.production'),
+            config('n1rota.billing.charges_enabled') === true,
+        ));
         $this->app->bind(AsaasGateway::class, fn () => new AsaasGateway(
-            new AsaasClient(
-                (string) config('n1rota.billing.asaas.api_key'),
-                (string) config('n1rota.billing.asaas.base_url'),
-            ),
+            $this->app->make(AsaasClient::class),
             (string) config('n1rota.billing.asaas.webhook_token'),
             (string) $this->app->environment(),
         ));

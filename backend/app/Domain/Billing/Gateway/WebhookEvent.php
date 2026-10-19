@@ -26,5 +26,8 @@ final readonly class WebhookEvent
         public ?CarbonImmutable $periodEnd = null,
         // Referência do checkout hospedado (primeiro pagamento de uma intenção de contratação).
         public ?string $checkoutReference = null,
+        // Vencimento da cobrança: ordena eventos que chegam fora de ordem (ex.: atraso de
+        // uma cobrança cujo período já foi pago).
+        public ?CarbonImmutable $dueDate = null,
     ) {}
 }

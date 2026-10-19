@@ -596,7 +596,7 @@ export interface BillingTransaction {
   id: string
   /** Contratação, renovação ou outra cobrança. */
   kind?: 'first_payment' | 'renewal' | 'charge'
-  status: 'pending' | 'succeeded' | 'failed' | 'refunded'
+  status: 'pending' | 'succeeded' | 'failed' | 'refunded' | 'canceled'
   amount: string
   currency: string
   /** Transação do provedor de simulação: nunca é cobrança real. */
@@ -639,15 +639,23 @@ export interface BillingSubscription {
     /** Direito de arrependimento (7 dias após o primeiro pagamento). */
     can_withdraw: boolean
     withdrawal_until: string | null
-    /** Dependem do provedor real de pagamento (ainda não integrado). */
+    /** Plano único: sem troca de plano. */
     can_change_plan: boolean
+    /** Cartão ↔ Pix a partir da próxima cobrança. */
     can_update_payment_method: boolean
   }
   history: {
     from_status: SubscriptionStatus | null
     to_status: SubscriptionStatus
     source: 'system' | 'provider' | 'user' | 'admin'
-    reason: 'cancel_requested' | 'cancel_revoked' | 'withdrawal' | 'account_deletion' | null
+    reason:
+      | 'cancel_requested'
+      | 'cancel_revoked'
+      | 'cancel_effective'
+      | 'withdrawal'
+      | 'account_deletion'
+      | 'payment_method_changed'
+      | null
     occurred_at: string
   }[]
   transactions: BillingTransaction[]
@@ -666,7 +674,22 @@ export interface BillingPixCode {
 }
 
 export interface BillingOverview {
-  access: { level: 'full' | 'read_only'; reason: string; enforced: boolean }
+  license?: {
+    kind: 'courtesy'
+    status: 'active' | 'expired' | 'revoked' | 'pending'
+    starts_at: string
+    ends_at: string | null
+    ended_at: string | null
+    months: 6 | 12 | null
+  } | null
+  access: {
+    level: 'full' | 'read_only'
+    reason: string
+    enforced: boolean
+    /** Pagamento em atraso: acesso completo até este instante (tolerância). */
+    grace_until?: string | null
+    grace_days?: number
+  }
   gateway: {
     available: boolean
     simulated: boolean

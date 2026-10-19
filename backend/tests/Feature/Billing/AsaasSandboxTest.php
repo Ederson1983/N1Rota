@@ -4,12 +4,15 @@ namespace Tests\Feature\Billing;
 
 use App\Domain\Billing\Gateway\Asaas\AsaasClient;
 use App\Domain\Billing\Gateway\Asaas\AsaasGateway;
+use App\Domain\Billing\Notifications\SubscriptionUpdateNotification;
+use App\Domain\Billing\Reconciliation;
 use App\Domain\Identity\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use LogicException;
 use Tests\Concerns\RefreshTestDatabase;
@@ -21,7 +24,9 @@ use Tests\TestCase;
  * ATENÇÃO: estes testes NÃO falam com o sandbox real do Asaas. Eles verificam
  * o adaptador (requisições montadas, autenticação e interpretação dos webhooks)
  * e as regras do N1Rota (idempotência, ordem, dupla ativação, isolamento).
- * Os formatos seguem a documentação oficial (docs.asaas.com, out/2026).
+ * Os formatos seguem a documentação oficial (docs.asaas.com, out/2026) e o que
+ * foi observado no sandbox real. Requisição não simulada falha o teste
+ * (preventStrayRequests): nada sai para a rede.
  */
 final class AsaasSandboxTest extends TestCase
 {
@@ -33,9 +38,15 @@ final class AsaasSandboxTest extends TestCase
 
     private User $driver;
 
+    /** @var array<string, mixed> respostas da API simulada por "MÉTODO /caminho" (sem query string) */
+    private array $routes = [];
+
     protected function setUp(): void
     {
         parent::setUp();
+
+        Http::preventStrayRequests();
+        Http::fake(fn (Request $request) => $this->route($request));
 
         $this->travelTo(CarbonImmutable::parse('2026-10-15 13:00:00', 'UTC'));
         config([
@@ -118,14 +129,72 @@ final class AsaasSandboxTest extends TestCase
         $this->assertSubscription('past_due');
         $this->assertSame('Cartão recusado', $this->scalar("select failure_reason from billing.payment_transactions where provider_reference = 'pay_3'"));
 
-        // Cancelamento: o Asaas recebe o fim da vigência (endDate) e confirma por webhook.
-        Http::fake([self::API.'/subscriptions/sub_cartao' => Http::response(['id' => 'sub_cartao'])]);
-        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription/cancellation', ['confirm' => true])->assertOk();
-        Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
-            && $request->url() === self::API.'/subscriptions/sub_cartao' && is_string($request['endDate']));
+        // Cancelamento em atraso (sem período pago a preservar): removida já no Asaas.
+        $this->routes['DELETE /subscriptions/sub_cartao'] = ['deleted' => true, 'id' => 'sub_cartao'];
+        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription/cancellation', ['confirm' => true])
+            ->assertOk()->assertJsonPath('data.outcome', 'canceled');
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'DELETE' && $request->url() === self::API.'/subscriptions/sub_cartao');
+        $this->assertSubscription('canceled');
 
+        // O aviso de remoção do Asaas chega depois: já cancelada, nada muda.
         $this->webhookSubscription('SUBSCRIPTION_DELETED', 'sub_cartao', at: '2026-12-16 10:00:00')->assertOk();
         $this->assertSubscription('canceled');
+    }
+
+    public function test_scheduled_cancellation_removes_the_already_generated_renewal_and_can_be_undone(): void
+    {
+        $this->subscribeWith('credit_card', 'sub_cartao');
+        $this->webhook('PAYMENT_CONFIRMED', 'pay_1', 'sub_cartao', at: '2026-10-15 10:05:00');
+
+        // Visto no sandbox: a renovação (vencimento 15/11) já existe \40 dias antes, e o
+        // endDate sozinho não a remove. Sem isso, o cartão seria cobrado no dia do fim.
+        $this->routes['PUT /subscriptions/sub_cartao'] = fn (Request $request) => ['id' => 'sub_cartao', 'endDate' => $request['endDate']];
+        $this->routes['GET /subscriptions/sub_cartao/payments'] = ['data' => [
+            ['id' => 'pay_1', 'status' => 'CONFIRMED', 'dueDate' => '2026-10-15'],
+            ['id' => 'pay_2', 'status' => 'PENDING', 'dueDate' => '2026-11-15'],
+        ]];
+        $this->routes['DELETE /payments/pay_2'] = ['deleted' => true, 'id' => 'pay_2'];
+
+        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription/cancellation', ['confirm' => true])
+            ->assertOk()->assertJsonPath('data.outcome', 'scheduled');
+
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
+            && $request->url() === self::API.'/subscriptions/sub_cartao' && $request['endDate'] === '2026-11-14');
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'DELETE' && $request->url() === self::API.'/payments/pay_2');
+        Http::assertNotSent(fn (Request $request): bool => $request->method() === 'DELETE' && str_contains($request->url(), 'pay_1'));
+        $this->assertSubscription('active', '2026-10-15', '2026-11-15');
+
+        // A exclusão da renovação chega por webhook: a cobrança fica cancelada, nunca paga.
+        $this->webhook('PAYMENT_CREATED', 'pay_2', 'sub_cartao', due: '2026-11-15', at: '2026-10-15 10:06:00');
+        $this->webhook('PAYMENT_DELETED', 'pay_2', 'sub_cartao', due: '2026-11-15', at: '2026-10-15 13:00:01')->assertOk();
+        $this->assertSame('canceled', $this->scalar("select status from billing.payment_transactions where provider_reference = 'pay_2'"));
+        $this->assertSubscription('active');
+
+        // Desfazer: sem data de término e com o próximo vencimento no fim da vigência paga.
+        $this->actingAsDriver($this->driver)->deleteJson('/api/v1/billing/subscription/cancellation')->assertOk();
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
+            && $request->url() === self::API.'/subscriptions/sub_cartao'
+            && $request->data()['endDate'] === null && $request['nextDueDate'] === '2026-11-15');
+    }
+
+    public function test_scheduled_cancellation_is_finalized_by_the_scheduler_at_the_end_date(): void
+    {
+        $this->subscribeWith('credit_card', 'sub_cartao');
+        $this->webhook('PAYMENT_CONFIRMED', 'pay_1', 'sub_cartao', at: '2026-10-15 10:05:00');
+        $this->routes['PUT /subscriptions/sub_cartao'] = ['id' => 'sub_cartao'];
+        $this->routes['GET /subscriptions/sub_cartao/payments'] = ['data' => []];
+        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription/cancellation', ['confirm' => true])->assertOk();
+
+        $this->artisan('n1rota:billing:maintain')->assertSuccessful();
+        $this->assertSubscription('active');
+
+        // Fim da vigência (15/11 00h de Brasília): removida no Asaas e encerrada aqui.
+        $this->routes['DELETE /subscriptions/sub_cartao'] = ['deleted' => true, 'id' => 'sub_cartao'];
+        $this->travelTo(CarbonImmutable::parse('2026-11-15 03:30:00', 'UTC'));
+        $this->artisan('n1rota:billing:maintain')->assertSuccessful();
+
+        $this->assertSubscription('canceled');
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'DELETE' && $request->url() === self::API.'/subscriptions/sub_cartao');
     }
 
     public function test_refusal_before_first_payment_keeps_subscription_pending(): void
@@ -235,28 +304,174 @@ final class AsaasSandboxTest extends TestCase
         $this->webhook('PAYMENT_RECEIVED', 'pay_x', 'sub_de_outra_conta')->assertOk()->assertJsonPath('data.status', 'ignored');
     }
 
-    public function test_communication_failure_creates_nothing_and_charges_nothing(): void
+    public function test_communication_failure_creates_nothing_and_post_is_never_repeated(): void
     {
-        Http::fake([
-            self::API.'/customers*' => Http::sequence()
-                ->push(['data' => []])
-                ->push(['id' => 'cus_1']),
-            self::API.'/subscriptions' => fn () => throw new ConnectionException('timeout'),
-        ]);
+        $this->fakeAsaasCreation('sub_x');
+        $posts = 0;
+        $this->routes['POST /subscriptions'] = function () use (&$posts) {
+            $posts++;
+            throw new ConnectionException('timeout');
+        };
 
         $this->subscribe('credit_card')->assertStatus(502)->assertJsonPath('error.code', 'provider_error');
 
         $this->asTenantOf($this->driver, fn () => $this->assertSame(0, (int) DB::scalar('select count(*) from billing.subscriptions')));
+        $this->assertSame(1, $posts, 'POST de assinatura nunca é repetido automaticamente');
+    }
+
+    public function test_retry_after_lost_response_reuses_the_subscription_created_in_asaas(): void
+    {
+        // 1ª tentativa: o Asaas cria a assinatura, mas a resposta se perde (timeout).
+        $this->fakeAsaasCreation('sub_orfa', 'https://sandbox.asaas.com/i/fatura1');
+        $lost = null;
+        $this->routes['POST /subscriptions'] = function (Request $request) use (&$lost) {
+            $lost = $request['externalReference'];
+            throw new ConnectionException('timeout');
+        };
+        $this->subscribe('credit_card')->assertStatus(502);
+        $this->assertNotNull($lost);
+
+        // 2ª tentativa: a assinatura órfã (referência que não existe no N1Rota) é reaproveitada.
+        $this->routes['GET /customers'] = ['data' => [['id' => 'cus_1', 'cpfCnpj' => '52998224725']]];
+        $this->routes['GET /subscriptions'] = ['data' => [['id' => 'sub_orfa', 'status' => 'ACTIVE', 'billingType' => 'CREDIT_CARD', 'externalReference' => $lost]]];
+        $this->routes['PUT /subscriptions/sub_orfa'] = fn (Request $request) => ['id' => 'sub_orfa', 'status' => 'ACTIVE', 'billingType' => 'CREDIT_CARD', 'externalReference' => $request['externalReference']];
+        $this->routes['POST /subscriptions'] = fn () => $this->fail('Não pode criar outra assinatura no Asaas.');
+
+        $this->subscribe('credit_card')->assertCreated()->assertJsonPath('data.checkout_url', 'https://sandbox.asaas.com/i/fatura1');
+
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
+            && $request->url() === self::API.'/subscriptions/sub_orfa' && $request['externalReference'] === $this->subscriptionId());
+        $this->assertSame('sub_orfa', $this->scalar('select provider_subscription_ref from billing.subscriptions'));
+        // Um só cliente no Asaas (reaproveitado pelo tenant).
+        $this->assertSame(1, Http::recorded(fn (Request $request): bool => $request->method() === 'POST' && $request->url() === self::API.'/customers')->count());
+    }
+
+    public function test_resubmitting_a_pending_contract_returns_the_same_charge(): void
+    {
+        $this->subscribeWith('pix', 'sub_pix');
+        $this->routes['GET /subscriptions/sub_pix/payments'] = ['data' => [['id' => 'pay_1', 'status' => 'PENDING', 'dueDate' => '2026-10-15', 'invoiceUrl' => 'https://sandbox.asaas.com/i/pix1']]];
+        $this->routes['POST /subscriptions'] = fn () => $this->fail('Reenvio não pode criar outra assinatura.');
+
+        $this->subscribe('pix')->assertCreated()->assertJsonPath('data.checkout_url', 'https://sandbox.asaas.com/i/pix1');
+
+        // Mudou de ideia antes de pagar: a MESMA cobrança passa para cartão.
+        $this->routes['PUT /subscriptions/sub_pix'] = fn (Request $request) => ['id' => 'sub_pix', 'billingType' => $request['billingType']];
+        $this->subscribe('credit_card')->assertCreated()->assertJsonPath('data.payment_method', 'credit_card');
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT' && $request->url() === self::API.'/subscriptions/sub_pix'
+            && $request['billingType'] === 'CREDIT_CARD' && $request['updatePendingPayments'] === true);
+        $this->assertSame(1, $this->tenantCount('select count(*) from billing.subscriptions'));
+    }
+
+    public function test_payment_method_change_applies_to_the_next_charge_without_extra_charge(): void
+    {
+        $this->subscribeWith('credit_card', 'sub_cartao');
+        $this->webhook('PAYMENT_CONFIRMED', 'pay_1', 'sub_cartao', at: '2026-10-15 10:05:00');
+        $this->routes['PUT /subscriptions/sub_cartao'] = fn (Request $request) => ['id' => 'sub_cartao', 'billingType' => $request['billingType']];
+
+        $this->actingAsDriver($this->driver)->putJson('/api/v1/billing/subscription/payment-method', ['payment_method' => 'pix', 'confirm' => true])
+            ->assertOk()
+            ->assertJsonPath('data.payment_method', 'pix')
+            ->assertJsonPath('data.checkout_url', null);
+
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT' && $request['billingType'] === 'PIX' && $request['updatePendingPayments'] === true);
+        Http::assertNotSent(fn (Request $request): bool => $request->method() === 'POST' && str_contains($request->url(), '/payments'));
+        $this->assertSubscription('active', '2026-10-15', '2026-11-15');
+
+        // De volta ao cartão: a fatura da próxima cobrança, onde o titular informa o cartão.
+        $this->routes['GET /subscriptions/sub_cartao/payments'] = ['data' => [['id' => 'pay_2', 'status' => 'PENDING', 'dueDate' => '2026-11-15', 'invoiceUrl' => 'https://sandbox.asaas.com/i/pay2']]];
+        $this->actingAsDriver($this->driver)->putJson('/api/v1/billing/subscription/payment-method', ['payment_method' => 'credit_card', 'confirm' => true])
+            ->assertOk()->assertJsonPath('data.checkout_url', 'https://sandbox.asaas.com/i/pay2');
+
+        // Mesma forma: conflito, nada enviado.
+        $this->actingAsDriver($this->driver)->putJson('/api/v1/billing/subscription/payment-method', ['payment_method' => 'credit_card', 'confirm' => true])
+            ->assertConflict();
+    }
+
+    public function test_payment_method_change_refused_by_asaas_is_rolled_back(): void
+    {
+        $this->subscribeWith('credit_card', 'sub_cartao');
+        $this->webhook('PAYMENT_CONFIRMED', 'pay_1', 'sub_cartao', at: '2026-10-15 10:05:00');
+        // Conta sem chave Pix: o Asaas registra outra forma.
+        $this->routes['PUT /subscriptions/sub_cartao'] = fn (Request $request) => ['id' => 'sub_cartao', 'billingType' => $request['billingType'] === 'PIX' ? 'BOLETO' : $request['billingType']];
+
+        $this->actingAsDriver($this->driver)->putJson('/api/v1/billing/subscription/payment-method', ['payment_method' => 'pix', 'confirm' => true])
+            ->assertStatus(502);
+
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT' && $request['billingType'] === 'CREDIT_CARD');
+        $this->assertSame('credit_card', $this->scalar('select payment_method from billing.subscriptions'));
+    }
+
+    public function test_out_of_order_payment_events_never_lose_a_confirmed_payment(): void
+    {
+        $this->subscribeWith('pix', 'sub_pix');
+
+        // A cobrança do mês seguinte é criada (evento mais novo) antes de chegar a confirmação do 1º mês.
+        $this->webhook('PAYMENT_CREATED', 'pay_2', 'sub_pix', billingType: 'PIX', due: '2026-11-15', at: '2026-10-15 12:00:00');
+        $this->webhook('PAYMENT_RECEIVED', 'pay_1', 'sub_pix', billingType: 'PIX', at: '2026-10-15 11:00:00')
+            ->assertJsonPath('data.status', 'processed');
+        $this->assertSubscription('active', '2026-10-15', '2026-11-15');
+
+        // "Criada" atrasada de uma cobrança já paga não a rebaixa para pendente.
+        $this->webhook('PAYMENT_CREATED', 'pay_1', 'sub_pix', billingType: 'PIX', at: '2026-10-15 10:00:00');
+        $this->assertSame('succeeded', $this->scalar("select status from billing.payment_transactions where provider_reference = 'pay_1'"));
+    }
+
+    public function test_reconciliation_compares_with_the_provider_statement(): void
+    {
+        $this->subscribeWith('credit_card', 'sub_cartao');
+        $this->webhook('PAYMENT_CONFIRMED', 'pay_1', 'sub_cartao', at: '2026-10-15 10:05:00');
+        $this->routes['PUT /subscriptions/sub_cartao'] = ['id' => 'sub_cartao'];
+        $this->routes['GET /subscriptions/sub_cartao/payments'] = ['data' => []];
+        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription/cancellation', ['confirm' => true])->assertOk();
+
+        // Extrato do Asaas: um pagamento confirmado sem webhook recebido e uma renovação em aberto após o fim.
+        $this->routes['GET /subscriptions/sub_cartao/payments'] = ['data' => [
+            ['id' => 'pay_1', 'status' => 'CONFIRMED', 'dueDate' => '2026-10-15'],
+            ['id' => 'pay_perdido', 'status' => 'RECEIVED', 'dueDate' => '2026-10-16'],
+            ['id' => 'pay_2', 'status' => 'PENDING', 'dueDate' => '2026-11-15'],
+        ]];
+
+        $codes = array_column(app(Reconciliation::class)->run(true, withProvider: true), 'detail', 'code');
+
+        $this->assertStringContainsString('pay_perdido', $codes['provider_payment_missing']);
+        $this->assertStringContainsString('pay_2', $codes['provider_charge_after_cancel']);
+        $this->assertArrayNotHasKey('provider_payment_missing', array_column(app(Reconciliation::class)->run(true), 'detail', 'code'));
+    }
+
+    public function test_reconciliation_flags_a_renewal_not_generated_by_the_provider(): void
+    {
+        $this->subscribeWith('credit_card', 'sub_cartao');
+        $this->webhook('PAYMENT_CONFIRMED', 'pay_1', 'sub_cartao', at: '2026-10-15 10:05:00');
+
+        $this->routes['GET /subscriptions/sub_cartao/payments'] = ['data' => [['id' => 'pay_1', 'status' => 'CONFIRMED', 'dueDate' => '2026-10-15']]];
+        $codes = array_column(app(Reconciliation::class)->run(true, withProvider: true), 'detail', 'code');
+        $this->assertStringContainsString('15/11/2026', $codes['provider_renewal_missing']);
+
+        $this->routes['GET /subscriptions/sub_cartao/payments'] = ['data' => [
+            ['id' => 'pay_1', 'status' => 'CONFIRMED', 'dueDate' => '2026-10-15'],
+            ['id' => 'pay_2', 'status' => 'PENDING', 'dueDate' => '2026-11-15'],
+        ]];
+        $this->assertArrayNotHasKey('provider_renewal_missing', array_column(app(Reconciliation::class)->run(true, withProvider: true), 'detail', 'code'));
+    }
+
+    public function test_pix_renewal_charge_is_announced_to_the_owner(): void
+    {
+        Notification::fake();
+        $this->subscribeWith('pix', 'sub_pix');
+        $this->webhook('PAYMENT_CREATED', 'pay_1', 'sub_pix', billingType: 'PIX', at: '2026-10-15 10:00:00');
+        $this->webhook('PAYMENT_RECEIVED', 'pay_1', 'sub_pix', billingType: 'PIX', at: '2026-10-15 11:00:00');
+        Notification::assertNotSentTo($this->driver, SubscriptionUpdateNotification::class, fn ($notification): bool => $notification->kind === SubscriptionUpdateNotification::PIX_CHARGE);
+
+        $this->webhook('PAYMENT_CREATED', 'pay_2', 'sub_pix', billingType: 'PIX', due: '2026-11-15', at: '2026-10-20 10:00:00');
+        Notification::assertSentTo($this->driver, SubscriptionUpdateNotification::class, fn ($notification): bool => $notification->kind === SubscriptionUpdateNotification::PIX_CHARGE);
     }
 
     public function test_different_payment_method_registered_by_asaas_is_undone_and_refused(): void
     {
         // Visto no sandbox real: conta sem chave Pix registrou PIX como BOLETO.
-        Http::fake([
-            self::API.'/customers*' => Http::sequence()->push(['data' => []])->push(['id' => 'cus_1']),
-            self::API.'/subscriptions' => Http::response(['id' => 'sub_boleto', 'status' => 'ACTIVE', 'billingType' => 'BOLETO']),
-            self::API.'/subscriptions/sub_boleto' => Http::response(['deleted' => true, 'id' => 'sub_boleto']),
-        ]);
+        $this->fakeAsaasCreation('sub_boleto');
+        $this->routes['POST /subscriptions'] = ['id' => 'sub_boleto', 'status' => 'ACTIVE', 'billingType' => 'BOLETO'];
+        $this->routes['DELETE /subscriptions/sub_boleto'] = ['deleted' => true, 'id' => 'sub_boleto'];
 
         $this->subscribe('pix')->assertStatus(502)->assertJsonPath('error.code', 'provider_error');
 
@@ -277,16 +492,44 @@ final class AsaasSandboxTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_only_the_sandbox_and_only_outside_production(): void
+    public function test_only_the_sandbox_outside_production(): void
     {
         $this->expectException(LogicException::class);
         new AsaasClient('chave', 'https://api.asaas.com');
     }
 
-    public function test_gateway_refuses_to_exist_in_production(): void
+    public function test_production_key_is_refused_outside_production(): void
     {
         $this->expectException(LogicException::class);
-        new AsaasGateway(new AsaasClient('chave'), self::TOKEN, 'production');
+        new AsaasClient('$aact_prod_chave-ficticia', AsaasClient::SANDBOX_BASE_URL);
+    }
+
+    public function test_sandbox_key_or_address_is_refused_in_production(): void
+    {
+        try {
+            new AsaasClient('$aact_hmlg_chave-ficticia', AsaasClient::PRODUCTION_BASE_URL, production: true);
+            $this->fail('Chave do sandbox aceita em produção.');
+        } catch (LogicException) {
+        }
+
+        $this->expectException(LogicException::class);
+        new AsaasClient('$aact_prod_chave-ficticia', AsaasClient::SANDBOX_BASE_URL, production: true);
+    }
+
+    public function test_gateway_pairs_environment_and_account(): void
+    {
+        $production = new AsaasGateway(new AsaasClient('$aact_prod_chave-ficticia', AsaasClient::PRODUCTION_BASE_URL, production: true), self::TOKEN, 'production');
+        $this->assertFalse($production->isSimulated(), 'conta real: cobranças reais');
+        $this->assertTrue((new AsaasGateway(new AsaasClient('chave'), self::TOKEN, 'testing'))->isSimulated());
+
+        try {
+            new AsaasGateway(new AsaasClient('chave'), self::TOKEN, 'production');
+            $this->fail('Sandbox aceito em produção.');
+        } catch (LogicException) {
+        }
+
+        $this->expectException(LogicException::class);
+        new AsaasGateway(new AsaasClient('$aact_prod_chave-ficticia', AsaasClient::PRODUCTION_BASE_URL, production: true), self::TOKEN, 'local');
     }
 
     public function test_webhook_for_inactive_provider_is_refused(): void
@@ -299,20 +542,34 @@ final class AsaasSandboxTest extends TestCase
 
     // ---------------------------------------------------------------- apoio
 
+    /** API simulada: rota "MÉTODO /caminho" → resposta (array, callable ou exceção); sem rota, segue para os demais fakes. */
+    private function route(Request $request): mixed
+    {
+        $path = substr((string) parse_url($request->url(), PHP_URL_PATH), strlen('/v3'));
+        $handler = $this->routes[$request->method().' '.$path] ?? null;
+        if ($handler === null) {
+            return null;
+        }
+
+        $result = is_callable($handler) ? $handler($request) : $handler;
+
+        return is_array($result) ? Http::response($result) : $result;
+    }
+
     private function fakeAsaasCreation(string $subscriptionRef, ?string $invoiceUrl = null): void
     {
-        Http::fake([
-            self::API.'/customers*' => Http::sequence()
-                ->push(['data' => []])
-                ->push(['id' => 'cus_1']),
+        $this->routes = [
+            'GET /customers' => ['data' => []],
+            'POST /customers' => ['id' => 'cus_1'],
+            'GET /subscriptions' => ['data' => []],
             // Como a API real, devolve a forma de pagamento registrada (aqui, a pedida).
-            self::API.'/subscriptions' => fn (Request $request) => Http::response([
-                'id' => $subscriptionRef, 'status' => 'ACTIVE', 'billingType' => $request['billingType'],
-            ]),
-            self::API."/subscriptions/{$subscriptionRef}/payments" => Http::response([
-                'data' => $invoiceUrl === null ? [] : [['id' => 'pay_1', 'invoiceUrl' => $invoiceUrl, 'status' => 'PENDING']],
-            ]),
-        ]);
+            'POST /subscriptions' => fn (Request $request) => [
+                'id' => $subscriptionRef, 'status' => 'ACTIVE', 'billingType' => $request['billingType'], 'externalReference' => $request['externalReference'],
+            ],
+            "GET /subscriptions/{$subscriptionRef}/payments" => [
+                'data' => $invoiceUrl === null ? [] : [['id' => 'pay_1', 'invoiceUrl' => $invoiceUrl, 'status' => 'PENDING', 'dueDate' => '2026-10-15']],
+            ],
+        ];
     }
 
     private function subscribeWith(string $method, string $subscriptionRef): void

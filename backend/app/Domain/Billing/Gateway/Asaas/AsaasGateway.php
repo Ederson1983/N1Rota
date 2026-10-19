@@ -14,13 +14,16 @@ use App\Domain\Billing\Gateway\WebhookEvent;
 use App\Domain\Billing\Models\Plan;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Sales\Models\CheckoutIntent;
+use App\Domain\Tenancy\Scopes\TenantScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 
 /**
- * Asaas (SANDBOX). Duas modalidades, ambas como assinatura mensal no Asaas
+ * Asaas: sandbox em desenvolvimento e testes; conta real só em produção
+ * (AsaasClient confere endereço e tipo da chave). Duas modalidades, ambas como assinatura mensal no Asaas
  * (POST /v3/subscriptions), que gera uma cobrança por ciclo:
  *
  * - Cartão recorrente (billingType CREDIT_CARD): o titular informa o cartão na
@@ -34,7 +37,9 @@ use LogicException;
  * uma vez": a idempotência fica na caixa de entrada (id "evt_..."), e eventos
  * antigos ou repetidos não reativam nada (ApplyProviderEvent).
  *
- * Restrito a desenvolvimento e testes nesta fase (sandbox; nunca produção).
+ * Proteções contra duplicidade: o cliente do Asaas é reaproveitado pelo tenant
+ * (externalReference); uma assinatura criada no Asaas cuja resposta se perdeu
+ * (timeout) é reaproveitada na nova tentativa; POST nunca é repetido.
  */
 final class AsaasGateway implements PaymentGateway
 {
@@ -54,6 +59,9 @@ final class AsaasGateway implements PaymentGateway
         'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED' => ProviderEventType::PaymentFailed,
         'PAYMENT_REPROVED_BY_RISK_ANALYSIS' => ProviderEventType::PaymentFailed,
         'PAYMENT_REFUNDED' => ProviderEventType::PaymentRefunded,
+        // Cobrança removida (ex.: renovação excluída no cancelamento) ou restaurada.
+        'PAYMENT_DELETED' => ProviderEventType::PaymentCanceled,
+        'PAYMENT_RESTORED' => ProviderEventType::PaymentPending,
     ];
 
     private const FAILURE_REASONS = [
@@ -70,8 +78,9 @@ final class AsaasGateway implements PaymentGateway
         private readonly string $webhookToken,
         string $environment,
     ) {
-        if (! in_array($environment, ['local', 'testing'], true)) {
-            throw new LogicException('A integração Asaas (sandbox) só existe em desenvolvimento e testes nesta fase.');
+        $production = $environment === 'production';
+        if (! in_array($environment, ['local', 'testing', 'production'], true) || $client->isProduction() !== $production) {
+            throw new LogicException('Asaas: sandbox só em desenvolvimento e testes; conta real só em produção.');
         }
     }
 
@@ -83,7 +92,7 @@ final class AsaasGateway implements PaymentGateway
     /** Sandbox: nenhum dinheiro real se move; os registros ficam marcados como teste. */
     public function isSimulated(): bool
     {
-        return true;
+        return ! $this->client->isProduction();
     }
 
     public function openSubscription(Subscription $subscription, Plan $plan, ?BillingCustomer $customer = null): OpenedSubscription
@@ -93,9 +102,10 @@ final class AsaasGateway implements PaymentGateway
             throw new AsaasException('O Asaas exige o CPF ou CNPJ do pagador para criar a cobrança.');
         }
 
-        $billingType = $method === PaymentMethod::CreditCard ? 'CREDIT_CARD' : 'PIX';
-        $created = $this->client->post('/subscriptions', [
-            'customer' => $this->customerFor($subscription->tenant_id, $customer),
+        $billingType = self::billingType($method);
+        $customerId = $this->customerFor($subscription->tenant_id, $customer);
+        $created = $this->reusableSubscription($customerId, $subscription, $billingType) ?? $this->client->post('/subscriptions', [
+            'customer' => $customerId,
             'billingType' => $billingType,
             'value' => (float) $plan->price_amount,
             'nextDueDate' => CarbonImmutable::now(self::TIMEZONE)->toDateString(),
@@ -115,10 +125,35 @@ final class AsaasGateway implements PaymentGateway
         }
 
         // Primeira cobrança já gerada: fatura hospedada (cartão é digitado lá, nunca aqui).
-        $payments = $this->client->get("/subscriptions/{$reference}/payments")['data'] ?? [];
-        $invoiceUrl = is_array($payments[0] ?? null) ? ($payments[0]['invoiceUrl'] ?? null) : null;
+        return new OpenedSubscription($reference, $this->openInvoiceUrl($reference));
+    }
 
-        return new OpenedSubscription($reference, is_string($invoiceUrl) ? $invoiceUrl : null);
+    public function pendingCheckoutUrl(Subscription $subscription): ?string
+    {
+        return $this->openInvoiceUrl($this->reference($subscription));
+    }
+
+    /**
+     * Troca a forma de pagamento: a assinatura e as cobranças ainda em aberto passam
+     * para a nova forma (updatePendingPayments), sem criar cobrança nova; pagamentos
+     * já feitos não mudam. Para cartão, o titular informa o cartão na fatura da
+     * próxima cobrança (as seguintes são automáticas).
+     */
+    public function changePaymentMethod(Subscription $subscription, PaymentMethod $method): ?string
+    {
+        $reference = $this->reference($subscription);
+        $billingType = self::billingType($method);
+        $updated = $this->client->put("/subscriptions/{$reference}", ['billingType' => $billingType, 'updatePendingPayments' => true]);
+
+        // Mesma proteção da contratação (ex.: Pix sem chave Pix ativa na conta): volta como estava.
+        if (($updated['billingType'] ?? null) !== $billingType) {
+            if ($subscription->payment_method !== null) {
+                $this->client->put("/subscriptions/{$reference}", ['billingType' => self::billingType($subscription->payment_method), 'updatePendingPayments' => true]);
+            }
+            throw new AsaasException("O Asaas registrou {$updated['billingType']} em vez de {$billingType}; troca desfeita. Verifique a chave Pix da conta.");
+        }
+
+        return $method === PaymentMethod::CreditCard ? $this->openInvoiceUrl($reference) : null;
     }
 
     /** O funil /contratar (checkout antes da conta) não usa o Asaas nesta fase. */
@@ -145,29 +180,54 @@ final class AsaasGateway implements PaymentGateway
     }
 
     /**
-     * Não renovar: encerra a assinatura no Asaas ao fim da vigência paga
-     * (endDate), sem apagar cobranças já pagas. Sem vigência, nada a encerrar
-     * no futuro: remove a assinatura (o Asaas apaga só as cobranças pendentes).
+     * Não renovar ($endsAt = fim da vigência paga): nenhuma cobrança pode vencer
+     * a partir dessa data. O Asaas gera a cobrança \40 dias antes do vencimento e
+     * o endDate NÃO remove cobranças já geradas (visto no sandbox): por isso o
+     * endDate fica no dia anterior e as cobranças em aberto desse vencimento em
+     * diante são excluídas. Pagamentos feitos não são tocados.
+     *
+     * Encerrar já ($endsAt nulo): remove a assinatura (o Asaas apaga as cobranças
+     * pendentes e mantém as pagas). Já removida = nada a fazer.
      */
-    public function requestCancellation(Subscription $subscription): void
+    public function requestCancellation(Subscription $subscription, ?CarbonImmutable $endsAt): void
     {
         $reference = $this->reference($subscription);
 
-        if ($subscription->current_period_end !== null) {
-            $this->client->put("/subscriptions/{$reference}", [
-                'endDate' => $subscription->current_period_end->setTimezone(self::TIMEZONE)->toDateString(),
-            ]);
+        if ($endsAt === null) {
+            try {
+                $this->client->delete("/subscriptions/{$reference}");
+            } catch (AsaasException $exception) {
+                if ($exception->getCode() !== 404) {
+                    throw $exception;
+                }
+            }
 
             return;
         }
 
-        $this->client->delete("/subscriptions/{$reference}");
+        $lastDue = $endsAt->setTimezone(self::TIMEZONE)->startOfDay();
+        $this->client->put("/subscriptions/{$reference}", ['endDate' => $lastDue->subDay()->toDateString()]);
+
+        foreach ($this->openPayments($reference) as $payment) {
+            if (CarbonImmutable::parse((string) $payment['dueDate'], self::TIMEZONE)->greaterThanOrEqualTo($lastDue)) {
+                $this->client->delete('/payments/'.rawurlencode((string) $payment['id']));
+            }
+        }
     }
 
-    /** Desfaz o pedido: remove a data de término (validar no sandbox; ver documentação). */
+    /**
+     * Desfaz o pedido: sem data de término e com o próximo vencimento no fim da
+     * vigência paga, para o Asaas voltar a gerar a cobrança removida (confirmado
+     * no sandbox: nextDueDate volta a essa data).
+     */
     public function revokeCancellation(Subscription $subscription): void
     {
-        $this->client->put('/subscriptions/'.$this->reference($subscription), ['endDate' => null]);
+        $body = ['endDate' => null];
+        if ($subscription->current_period_end?->isFuture()) {
+            $body['nextDueDate'] = $subscription->current_period_end->setTimezone(self::TIMEZONE)->toDateString();
+        }
+
+        $this->client->put('/subscriptions/'.$this->reference($subscription), $body);
     }
 
     public function requestRefund(Subscription $subscription, string $paymentReference): void
@@ -208,6 +268,7 @@ final class AsaasGateway implements PaymentGateway
 
         $dueDate = $this->date($payment['dueDate'] ?? null);
         $succeeded = $type === ProviderEventType::PaymentSucceeded;
+        $failureReason = $name === 'PAYMENT_DELETED' ? 'Cobrança excluída (não será cobrada)' : (self::FAILURE_REASONS[$name] ?? null);
 
         return new WebhookEvent(
             externalEventId: $payload['id'],
@@ -218,31 +279,117 @@ final class AsaasGateway implements PaymentGateway
             paymentReference: $payment['id'],
             amount: isset($payment['value']) ? number_format((float) $payment['value'], 2, '.', '') : null,
             currency: 'BRL',
-            failureReason: self::FAILURE_REASONS[$name] ?? null,
+            failureReason: $failureReason,
             // Vigência paga: do vencimento da cobrança até um ciclo depois (plano mensal).
             periodStart: $succeeded && $dueDate !== null ? $dueDate : null,
             periodEnd: $succeeded && $dueDate !== null ? $dueDate->addMonthNoOverflow() : null,
+            dueDate: $dueDate,
         );
     }
 
-    /** Cliente do Asaas por tenant (externalReference): reaproveita, nunca duplica. */
+    /**
+     * Cliente do Asaas por tenant (externalReference): reaproveita, nunca duplica.
+     * CPF/CNPJ informado diferente do cadastrado (ex.: correção de digitação) é
+     * atualizado no próprio cliente. O documento não é gravado no N1Rota.
+     */
     private function customerFor(string $tenantId, BillingCustomer $customer): string
     {
+        $document = (string) preg_replace('/\D/', '', (string) $customer->document);
         $found = $this->client->get('/customers', ['externalReference' => $tenantId, 'limit' => 1])['data'] ?? [];
         if (is_array($found[0] ?? null) && is_string($found[0]['id'] ?? null)) {
+            if (($found[0]['cpfCnpj'] ?? null) !== $document) {
+                $this->client->put('/customers/'.rawurlencode($found[0]['id']), ['cpfCnpj' => $document]);
+            }
+
             return $found[0]['id'];
         }
 
         $created = $this->client->post('/customers', [
             'name' => $customer->name,
             'email' => $customer->email,
-            'cpfCnpj' => preg_replace('/\D/', '', (string) $customer->document),
+            'cpfCnpj' => $document,
             'externalReference' => $tenantId,
             // Avisos ao titular saem do N1Rota (decisão comercial pendente sobre os do Asaas).
             'notificationDisabled' => true,
         ]);
 
         return (string) ($created['id'] ?? throw new AsaasException('Resposta do Asaas sem id do cliente.'));
+    }
+
+    /**
+     * Assinatura já existente no Asaas para esta contratação: a da própria
+     * assinatura local (nova tentativa) ou uma órfã, criada numa tentativa cuja
+     * resposta se perdeu (timeout) e que não pertence a nenhuma assinatura do
+     * N1Rota. É reaproveitada (vinculada e com a forma pedida), nunca duplicada.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function reusableSubscription(string $customerId, Subscription $subscription, string $billingType): ?array
+    {
+        $existing = $this->client->get('/subscriptions', ['customer' => $customerId, 'status' => 'ACTIVE', 'limit' => 10])['data'] ?? [];
+
+        foreach ($existing as $candidate) {
+            $external = is_array($candidate) ? ($candidate['externalReference'] ?? null) : null;
+            $orphan = ! is_string($external) || ! Str::isUuid($external)
+                || ! Subscription::withoutGlobalScope(TenantScope::class)->whereKey($external)->exists();
+
+            if ($external !== $subscription->getKey() && ! $orphan) {
+                continue;
+            }
+
+            $changes = array_filter([
+                'externalReference' => $external === $subscription->getKey() ? null : $subscription->getKey(),
+                'billingType' => ($candidate['billingType'] ?? null) === $billingType ? null : $billingType,
+            ]);
+
+            return $changes === []
+                ? $candidate
+                : $this->client->put('/subscriptions/'.rawurlencode((string) $candidate['id']), [...$changes, 'updatePendingPayments' => true]);
+        }
+
+        return null;
+    }
+
+    /**
+     * Extrato das cobranças da assinatura para a conciliação (sem dados pessoais).
+     *
+     * @return list<array{id: string, status: string, due_date: CarbonImmutable, paid: bool, open: bool}>
+     */
+    public function paymentsSnapshot(string $subscriptionReference): array
+    {
+        $payments = $this->client->get('/subscriptions/'.rawurlencode($subscriptionReference).'/payments', ['limit' => 100])['data'] ?? [];
+
+        return array_values(array_map(fn (array $payment): array => [
+            'id' => (string) $payment['id'],
+            'status' => (string) $payment['status'],
+            'due_date' => CarbonImmutable::parse((string) $payment['dueDate'], self::TIMEZONE),
+            'paid' => in_array($payment['status'], ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'], true),
+            'open' => in_array($payment['status'], ['PENDING', 'OVERDUE'], true),
+        ], array_filter($payments, fn ($payment): bool => is_array($payment) && isset($payment['id'], $payment['status'], $payment['dueDate']))));
+    }
+
+    /** @return list<array<string, mixed>> cobranças em aberto (pendentes ou vencidas) da assinatura */
+    private function openPayments(string $reference): array
+    {
+        $payments = $this->client->get("/subscriptions/{$reference}/payments", ['limit' => 100])['data'] ?? [];
+
+        return array_values(array_filter($payments, fn ($payment): bool => is_array($payment)
+            && in_array($payment['status'] ?? null, ['PENDING', 'OVERDUE'], true)));
+    }
+
+    /** Fatura hospedada da cobrança em aberto mais antiga (onde se paga e se informa o cartão). */
+    private function openInvoiceUrl(string $reference): ?string
+    {
+        $open = $this->openPayments($reference);
+        usort($open, fn (array $a, array $b): int => strcmp((string) ($a['dueDate'] ?? ''), (string) ($b['dueDate'] ?? '')));
+        $url = $open[0]['invoiceUrl'] ?? null;
+
+        return is_string($url) ? $url : null;
+    }
+
+    private static function billingType(PaymentMethod $method): string
+    {
+        return $method === PaymentMethod::CreditCard ? 'CREDIT_CARD' : 'PIX';
     }
 
     private function reference(Subscription $subscription): string

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Billing\Gateway;
 
+use App\Domain\Billing\Enums\PaymentMethod;
 use App\Domain\Billing\Enums\ProviderEventType;
 use App\Domain\Billing\Exceptions\InvalidWebhookSignature;
 use App\Domain\Billing\Models\Plan;
@@ -76,7 +77,17 @@ final class SimulatedGateway implements PaymentGateway
      * O provedor simulado só registra a intenção: o encerramento chega como
      * webhook simulado (n1rota:billing:maintain) ao fim da vigência.
      */
-    public function requestCancellation(Subscription $subscription): void {}
+    public function requestCancellation(Subscription $subscription, ?CarbonImmutable $endsAt): void {}
+
+    public function changePaymentMethod(Subscription $subscription, PaymentMethod $method): ?string
+    {
+        return null;
+    }
+
+    public function pendingCheckoutUrl(Subscription $subscription): ?string
+    {
+        return null;
+    }
 
     public function revokeCancellation(Subscription $subscription): void {}
 

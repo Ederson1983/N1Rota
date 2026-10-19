@@ -152,6 +152,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::get('evaluation/lookup', [AdminEvaluationController::class, 'lookup'])->name('evaluation.lookup');
             Route::middleware('throttle:admin-action')->group(function (): void {
                 Route::post('evaluation/grants', [AdminEvaluationController::class, 'grant'])->name('evaluation.grant');
+                Route::put('evaluation/grants/{grant}', [AdminEvaluationController::class, 'update'])->whereUuid('grant')->name('evaluation.update');
                 Route::post('evaluation/grants/{grant}/revoke', [AdminEvaluationController::class, 'revoke'])->whereUuid('grant')->name('evaluation.revoke');
             });
             Route::get('audit', AdminAuditController::class)->name('audit');
@@ -173,6 +174,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::post('billing/subscription', [BillingController::class, 'subscribe'])->name('billing.subscription.store');
             Route::post('billing/subscription/cancellation', [BillingController::class, 'cancel'])->middleware('throttle:billing-action')->name('billing.subscription.cancel');
             Route::delete('billing/subscription/cancellation', [BillingController::class, 'revokeCancellation'])->middleware('throttle:billing-action')->name('billing.subscription.revoke-cancellation');
+            Route::put('billing/subscription/payment-method', [BillingController::class, 'changePaymentMethod'])->middleware('throttle:billing-action')->name('billing.subscription.payment-method');
             Route::post('billing/subscription/withdrawal', [BillingController::class, 'withdraw'])->middleware('throttle:billing-action')->name('billing.subscription.withdraw');
 
             Route::get('tenant-context', TenantContextController::class)->name('tenant-context');

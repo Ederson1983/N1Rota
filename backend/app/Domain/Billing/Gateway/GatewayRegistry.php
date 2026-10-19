@@ -6,9 +6,8 @@ use InvalidArgumentException;
 
 /**
  * Provedores de pagamento disponíveis neste ambiente, declarados em
- * config('n1rota.billing.providers'). Nenhum provedor real está integrado:
- * para incluir Asaas, Mercado Pago ou Efí, basta uma classe que implemente
- * PaymentGateway e uma entrada nesse mapa, com credenciais no ambiente.
+ * config('n1rota.billing.providers'). Contratação real depende também da
+ * autorização explícita billing.charges_enabled, separada do controle de acesso.
  * Sem provedor configurado, a contratação fica indisponível e os webhooks
  * são recusados.
  */
@@ -19,12 +18,18 @@ final class GatewayRegistry
     {
         $name = config('n1rota.billing.gateway');
 
-        return is_string($name) && $name !== '' ? $this->forProvider($name) : null;
+        $gateway = is_string($name) && $name !== '' ? $this->forProvider($name) : null;
+
+        return $gateway !== null && ! $gateway->isSimulated() && config('n1rota.billing.charges_enabled') !== true
+            ? null
+            : $gateway;
     }
 
     /**
      * Provedor de um webhook. Só o provedor ativo é aceito: um provedor
-     * desligado não pode alterar assinaturas.
+     * desligado não pode alterar assinaturas. A autorização de novas cobranças
+     * não impede receber eventos, consultar e cancelar cobranças existentes;
+     * o cliente HTTP ainda bloqueia mutações que podem gerar cobranças reais.
      */
     public function forProvider(string $name): ?PaymentGateway
     {

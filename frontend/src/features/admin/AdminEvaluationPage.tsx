@@ -15,10 +15,14 @@ import {
   fetchEvaluationOverview,
   findEvaluationCandidate,
   grantEvaluation,
+  grantCourtesy,
+  updateCourtesy,
   revokeEvaluation,
   type EvaluationCandidate,
   type EvaluationGrantRow,
   type EvaluationStatus,
+  type GrantKind,
+  type CourtesyMonths,
 } from './evaluationApi'
 import { ACCOUNT_STATUS_LABELS, SUBSCRIPTION_LABELS, formatDateTime } from './labels'
 import styles from './AdminPages.module.css'
@@ -44,6 +48,17 @@ const DURATIONS: { value: '15' | '30'; label: string }[] = [
   { value: '30', label: '30 dias' },
 ]
 
+const COURTESY_DURATIONS = [
+  { value: '6' as const, label: '6 meses' },
+  { value: '12' as const, label: '12 meses' },
+  { value: 'indefinite' as const, label: 'Prazo indeterminado' },
+]
+type Duration = '6' | '12' | 'indefinite'
+const monthsFor = (value: Duration): CourtesyMonths =>
+  value === 'indefinite' ? null : value === '6' ? 6 : 12
+const durationLabel = (value: Duration) =>
+  value === 'indefinite' ? 'Prazo indeterminado' : `${value} meses`
+
 function stars(value: number): string {
   return `${'★'.repeat(value)}${'☆'.repeat(5 - value)} (${value}/5)`
 }
@@ -67,6 +82,16 @@ export function AdminEvaluationPage() {
   const [candidate, setCandidate] = useState<EvaluationCandidate | null>(null)
   const [lookupError, setLookupError] = useState<string | null>(null)
   const [days, setDays] = useState<'15' | '30'>('30')
+  const [kind, setKind] = useState<GrantKind>('evaluation')
+  const [duration, setDuration] = useState<Duration>('6')
+  const [grantReason, setGrantReason] = useState('')
+  const [editing, setEditing] = useState<{
+    row: EvaluationGrantRow
+    mode: 'renew' | 'change'
+  } | null>(null)
+  const [editDuration, setEditDuration] = useState<Duration>('6')
+  const [editReason, setEditReason] = useState('')
+  const [busyEdit, setBusyEdit] = useState(false)
   const [confirmGrant, setConfirmGrant] = useState(false)
   const [granting, setGranting] = useState(false)
   const [revoking, setRevoking] = useState<EvaluationGrantRow | null>(null)
@@ -91,13 +116,20 @@ export function AdminEvaluationPage() {
     if (!candidate) return
     setGranting(true)
     try {
-      await grantEvaluation(candidate.user_id, days === '15' ? 15 : 30)
+      if (kind === 'courtesy') {
+        await grantCourtesy(candidate.user_id, monthsFor(duration), grantReason.trim())
+      } else {
+        await grantEvaluation(candidate.user_id, days === '15' ? 15 : 30)
+      }
       toast.notify(
-        `Acesso de avaliação liberado por ${days} dias para ${candidate.email}.`,
+        kind === 'courtesy'
+          ? `Licença gratuita liberada: ${durationLabel(duration)} para ${candidate.email}.`
+          : `Acesso de avaliação liberado por ${days} dias para ${candidate.email}.`,
         'success',
       )
       setCandidate(await findEvaluationCandidate(candidate.email))
       reload()
+      setGrantReason('')
     } catch (caught) {
       toast.notify(
         caught instanceof ApiError ? caught.message : ApiError.network().message,
@@ -109,6 +141,26 @@ export function AdminEvaluationPage() {
     }
   }
 
+  async function editCourtesy() {
+    if (!editing) return
+    setBusyEdit(true)
+    try {
+      await updateCourtesy(editing.row.id, editing.mode, monthsFor(editDuration), editReason.trim())
+      toast.notify('Licença gratuita atualizada.', 'success')
+      setEditing(null)
+      setEditReason('')
+      if (candidate) setCandidate(await findEvaluationCandidate(candidate.email))
+      reload()
+    } catch (caught) {
+      toast.notify(
+        caught instanceof ApiError ? caught.message : ApiError.network().message,
+        'error',
+      )
+    } finally {
+      setBusyEdit(false)
+    }
+  }
+
   async function revoke() {
     if (!revoking) return
     setBusyRevoke(true)
@@ -117,6 +169,9 @@ export function AdminEvaluationPage() {
       toast.notify(`Acesso de ${revoking.user_email} revogado.`, 'success')
       setRevoking(null)
       setReason('')
+      if (candidate?.email === revoking.user_email) {
+        setCandidate(await findEvaluationCandidate(candidate.email))
+      }
       reload()
     } catch (caught) {
       toast.notify(
@@ -134,17 +189,18 @@ export function AdminEvaluationPage() {
       ? 'A conta ainda não confirmou o e-mail: peça para concluir a confirmação antes.'
       : candidate.user_status !== 'active'
         ? 'A conta não está ativa.'
-        : candidate.has_paid_access
-          ? 'A conta já tem assinatura ativa; não há o que liberar.'
-          : candidate.current_grant?.status === 'active'
-            ? 'A conta já tem um acesso de avaliação em vigor.'
+        : candidate.has_paid_access || (kind === 'courtesy' && candidate.has_open_subscription)
+          ? 'A conta tem uma contratação paga em aberto; encerre-a antes de conceder acesso gratuito.'
+          : candidate.current_grant?.status === 'active' ||
+              candidate.current_grant?.status === 'pending'
+            ? 'A conta já tem um acesso em vigor. Use as ações da concessão para alterá-lo.'
             : null
 
   return (
     <>
       <PageHeader
         title="Programa de Avaliação"
-        subtitle="Acesso experimental para contas reais, sem cobrança e sem renovação automática"
+        subtitle="Avaliações e licenças gratuitas para contas reais, sem cobrança automática"
       />
       {resource.isLoading && <LoadingState label="Carregando o programa…" />}
       {resource.error && !resource.data && <ErrorState error={resource.error} onRetry={reload} />}
@@ -152,8 +208,8 @@ export function AdminEvaluationPage() {
         <div className={styles.stack}>
           {!resource.data.access_enforced && (
             <Alert tone="info">
-              Cobrança desativada: o período registra a participação e as avaliações, sem alterar o
-              acesso das contas.
+              Cobrança desativada: todos os módulos estão liberados. As concessões registram a
+              validade do acesso gratuito, sem gerar cobranças.
             </Alert>
           )}
           <div className={styles.columns}>
@@ -165,8 +221,8 @@ export function AdminEvaluationPage() {
                 <Fact label="Vagas disponíveis">{resource.data.slots.available}</Fact>
               </dl>
               <p className={styles.muted}>
-                Vagas voltam a ficar livres quando um acesso expira ou é revogado; os dados da conta
-                são preservados.
+                O limite se aplica às avaliações de 15/30 dias. Licenças gratuitas não ocupam vagas.
+                Ao encerrar um acesso, os dados da conta são preservados.
               </p>
             </Card>
             <Card title="Localizar conta" titleId="evaluation-lookup-title">
@@ -201,30 +257,66 @@ export function AdminEvaluationPage() {
                     : (SUBSCRIPTION_LABELS[candidate.subscription_status] ??
                       candidate.subscription_status)}
                 </Fact>
-                <Fact label="Avaliação">
+                <Fact label="Acesso concedido">
                   {candidate.current_grant
-                    ? `${STATUS_LABELS[candidate.current_grant.status]} · até ${formatDateTime(candidate.current_grant.ends_at)}`
+                    ? `${candidate.current_grant.kind === 'courtesy' ? 'Licença gratuita' : 'Avaliação'} · ${STATUS_LABELS[candidate.current_grant.status]} · ${candidate.current_grant.ends_at ? `até ${formatDateTime(candidate.current_grant.ends_at)}` : 'Prazo indeterminado'}`
                     : 'Nunca participou'}
                 </Fact>
                 <Fact label="Concessões anteriores">{candidate.grants_count}</Fact>
               </dl>
+              {canManage && (
+                <SelectField<GrantKind>
+                  label="Tipo de acesso"
+                  options={[
+                    { value: 'evaluation', label: 'Avaliação' },
+                    { value: 'courtesy', label: 'Licença gratuita' },
+                  ]}
+                  value={kind}
+                  onChange={setKind}
+                />
+              )}
               {blockedReason ? (
                 <Alert tone="info">{blockedReason}</Alert>
               ) : canManage ? (
                 <div className={styles.statusForm}>
-                  <SelectField<'15' | '30'>
-                    label="Duração"
-                    options={DURATIONS}
-                    value={days}
-                    onChange={setDays}
-                  />
+                  {kind === 'evaluation' ? (
+                    <SelectField<'15' | '30'>
+                      label="Duração"
+                      options={DURATIONS}
+                      value={days}
+                      onChange={setDays}
+                    />
+                  ) : (
+                    <>
+                      <SelectField<Duration>
+                        label="Prazo da licença"
+                        options={COURTESY_DURATIONS}
+                        value={duration}
+                        onChange={setDuration}
+                      />
+                      <TextField
+                        label="Justificativa da licença (fica na auditoria)"
+                        required
+                        minLength={3}
+                        maxLength={300}
+                        value={grantReason}
+                        onChange={(event) => setGrantReason(event.target.value)}
+                      />
+                    </>
+                  )}
                   <Button
                     onClick={() => setConfirmGrant(true)}
-                    disabled={resource.data.slots.available === 0}
+                    disabled={
+                      kind === 'evaluation'
+                        ? resource.data.slots.available === 0
+                        : grantReason.trim().length < 3
+                    }
                   >
-                    Conceder acesso de avaliação
+                    {kind === 'courtesy'
+                      ? 'Conceder licença gratuita'
+                      : 'Conceder acesso de avaliação'}
                   </Button>
-                  {resource.data.slots.available === 0 && (
+                  {kind === 'evaluation' && resource.data.slots.available === 0 && (
                     <p className={styles.muted}>Sem vagas no momento.</p>
                   )}
                 </div>
@@ -264,10 +356,14 @@ export function AdminEvaluationPage() {
                           {row.revoke_reason && <small>{row.revoke_reason}</small>}
                         </td>
                         <td>
-                          {row.days} dias
+                          {row.kind === 'courtesy'
+                            ? `Licença gratuita · ${row.ends_at ? 'Prazo determinado' : 'Prazo indeterminado'}`
+                            : `Avaliação · ${row.days} dias`}
                           <small>
-                            {formatDateTime(row.starts_at)} → {formatDateTime(row.ends_at)}
+                            {formatDateTime(row.starts_at)} →{' '}
+                            {row.ends_at ? formatDateTime(row.ends_at) : 'Prazo indeterminado'}
                           </small>
+                          {row.grant_reason && <small>Justificativa: {row.grant_reason}</small>}
                         </td>
                         <td>
                           Concedido por {row.granted_by}
@@ -277,9 +373,43 @@ export function AdminEvaluationPage() {
                         {canManage && (
                           <td>
                             {row.status === 'active' && (
-                              <Button variant="ghost" onClick={() => setRevoking(row)}>
-                                Revogar
-                              </Button>
+                              <>
+                                {row.kind === 'courtesy' && (
+                                  <>
+                                    {row.ends_at && (
+                                      <Button
+                                        variant="ghost"
+                                        onClick={() => {
+                                          setEditing({ row, mode: 'renew' })
+                                          setEditDuration('6')
+                                          setEditReason('')
+                                        }}
+                                      >
+                                        Renovar
+                                      </Button>
+                                    )}
+                                    <Button
+                                      variant="ghost"
+                                      onClick={() => {
+                                        setEditing({ row, mode: 'change' })
+                                        setEditDuration(
+                                          row.months === 12
+                                            ? '12'
+                                            : row.months === 6
+                                              ? '6'
+                                              : 'indefinite',
+                                        )
+                                        setEditReason('')
+                                      }}
+                                    >
+                                      Alterar prazo
+                                    </Button>
+                                  </>
+                                )}
+                                <Button variant="ghost" onClick={() => setRevoking(row)}>
+                                  Revogar
+                                </Button>
+                              </>
                             )}
                           </td>
                         )}
@@ -340,17 +470,67 @@ export function AdminEvaluationPage() {
 
       <ConfirmDialog
         open={confirmGrant}
-        title="Conceder acesso de avaliação"
+        title={kind === 'courtesy' ? 'Conceder licença gratuita' : 'Conceder acesso de avaliação'}
         description={
-          resource.data?.access_enforced
-            ? `${candidate?.email ?? ''} terá acesso completo por ${days} dias, sem cobrança. O acesso não se renova nem vira assinatura automaticamente.`
-            : `${candidate?.email ?? ''} participará do Programa de Avaliação por ${days} dias, sem cobrança. O período não se renova nem vira assinatura automaticamente.`
+          kind === 'courtesy'
+            ? `${candidate?.email ?? ''} receberá licença gratuita: ${durationLabel(duration)}. Não haverá cobrança nem conversão automática em assinatura paga. Justificativa: ${grantReason.trim()}`
+            : resource.data?.access_enforced
+              ? `${candidate?.email ?? ''} terá acesso completo por ${days} dias, sem cobrança. O acesso não se renova nem vira assinatura automaticamente.`
+              : `${candidate?.email ?? ''} participará do Programa de Avaliação por ${days} dias, sem cobrança. O período não se renova nem vira assinatura automaticamente.`
         }
         confirmLabel="Conceder"
         busy={granting}
         onConfirm={() => void grant()}
         onCancel={() => setConfirmGrant(false)}
       />
+
+      {editing && (
+        <Card
+          title={`${editing.mode === 'renew' ? 'Renovar licença' : 'Alterar prazo'} de ${editing.row.user_email}`}
+          titleId="courtesy-edit-title"
+        >
+          <p className={styles.muted}>
+            {editing.mode === 'renew'
+              ? 'A renovação acrescenta o prazo ao término atual da licença.'
+              : 'A alteração recalcula o término a partir do início original da licença. O novo término deve estar no futuro; para encerrar agora, use Revogar.'}{' '}
+            Não gera cobrança; os dados são preservados.
+          </p>
+          <form
+            className={styles.statusForm}
+            onSubmit={(event) => {
+              event.preventDefault()
+              void editCourtesy()
+            }}
+          >
+            <SelectField<Duration>
+              label="Novo prazo"
+              options={
+                editing.mode === 'renew'
+                  ? COURTESY_DURATIONS.filter((item) => item.value !== 'indefinite')
+                  : COURTESY_DURATIONS
+              }
+              value={editDuration}
+              onChange={setEditDuration}
+            />
+            <TextField
+              label="Justificativa da alteração (fica na auditoria)"
+              required
+              minLength={3}
+              maxLength={300}
+              value={editReason}
+              onChange={(event) => setEditReason(event.target.value)}
+            />
+            <div className={styles.actionsRow}>
+              <Button type="submit" loading={busyEdit} disabled={editReason.trim().length < 3}>
+                Confirmar alteração
+              </Button>
+              <Button variant="ghost" onClick={() => setEditing(null)}>
+                Cancelar
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
 
       {revoking && (
         <Card title={`Revogar acesso de ${revoking.user_email}`} titleId="evaluation-revoke-title">

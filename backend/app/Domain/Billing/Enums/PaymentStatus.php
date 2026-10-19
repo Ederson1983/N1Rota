@@ -8,4 +8,6 @@ enum PaymentStatus: string
     case Succeeded = 'succeeded';
     case Failed = 'failed';
     case Refunded = 'refunded';
+    // Cobrança excluída no provedor antes de ser paga (nunca será cobrada).
+    case Canceled = 'canceled';
 }

@@ -30,7 +30,7 @@ final class ApiProblem extends RuntimeException
 
     public static function subscriptionInactive(): self
     {
-        return new self(402, 'subscription_inactive', 'Sua assinatura não está ativa. Seus dados continuam disponíveis para consulta, exportação, correção e exclusão.');
+        return new self(402, 'subscription_inactive', 'Sua assinatura não está ativa. Seus dados continuam disponíveis para consulta e exportação; novos lançamentos e alterações voltam com o pagamento confirmado.');
     }
 
     public static function billingUnavailable(): self

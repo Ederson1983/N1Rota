@@ -9,6 +9,8 @@ enum ProviderEventType: string
     case PaymentPending = 'payment_pending';
     case PaymentFailed = 'payment_failed';
     case PaymentRefunded = 'payment_refunded';
+    // Cobrança excluída no provedor antes do pagamento (ex.: renovação removida no cancelamento).
+    case PaymentCanceled = 'payment_canceled';
     // Checkout hospedado encerrado sem pagamento (desistência ou prazo).
     case CheckoutCanceled = 'checkout_canceled';
     case CheckoutExpired = 'checkout_expired';
@@ -23,7 +25,7 @@ enum ProviderEventType: string
             self::PaymentSucceeded => SubscriptionStatus::Active,
             // Falha antes da primeira cobrança aprovada não muda o estado pendente.
             self::PaymentFailed => $current === SubscriptionStatus::Pending ? null : SubscriptionStatus::PastDue,
-            self::PaymentRefunded, self::PaymentPending, self::CheckoutCanceled, self::CheckoutExpired => null,
+            self::PaymentRefunded, self::PaymentPending, self::PaymentCanceled, self::CheckoutCanceled, self::CheckoutExpired => null,
             self::SubscriptionSuspended => SubscriptionStatus::Suspended,
             self::SubscriptionCanceled => SubscriptionStatus::Canceled,
             self::SubscriptionExpired => SubscriptionStatus::Expired,
@@ -37,6 +39,7 @@ enum ProviderEventType: string
             self::PaymentPending => PaymentStatus::Pending,
             self::PaymentFailed => PaymentStatus::Failed,
             self::PaymentRefunded => PaymentStatus::Refunded,
+            self::PaymentCanceled => PaymentStatus::Canceled,
             default => null,
         };
     }

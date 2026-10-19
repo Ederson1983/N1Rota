@@ -165,15 +165,19 @@ final class SubscriptionScenariosTest extends TestCase
         $this->subscribe();
         $this->event(ProviderEventType::PaymentSucceeded);
 
-        // 13. renovação recusada → pagamento pendente (inadimplência) e acesso só de leitura
+        // 13. renovação recusada → pagamento pendente; acesso completo durante a tolerância de 7 dias
         $this->travelTo('2027-02-28 10:00:01');
         $this->artisan('n1rota:billing:maintain --recusar-renovacoes')->assertSuccessful();
         $this->assertSame('past_due', $this->subscription()->status->value);
-        $this->billing()->assertJsonPath('data.access.level', 'read_only');
+        $this->billing()->assertJsonPath('data.access.level', 'full')->assertJsonPath('data.access.reason', 'grace_period');
         Notification::assertSentTo($this->driver, SubscriptionUpdateNotification::class, fn ($n) => $n->kind === SubscriptionUpdateNotification::PAYMENT_FAILED);
 
-        // 14. recuperação: nova tentativa aprovada mantém o dia-âncora
-        $this->travel(3)->days();
+        // 13b. passada a tolerância: suspensão parcial (somente consulta e exportação)
+        $this->travelTo('2027-03-08 10:00:01');
+        $this->billing()->assertJsonPath('data.access.level', 'read_only')->assertJsonPath('data.access.reason', 'payment_overdue');
+
+        // 14. recuperação: nova tentativa aprovada reativa e mantém o dia-âncora
+        $this->travelTo('2027-03-03 10:00:01');
         $this->event(ProviderEventType::PaymentSucceeded);
         $this->billing()
             ->assertJsonPath('data.subscription.status', 'active')
@@ -189,8 +193,9 @@ final class SubscriptionScenariosTest extends TestCase
         $body = json_encode(['id' => 'forjado', 'type' => 'payment_succeeded', 'subscription_ref' => $this->subscription()->provider_subscription_ref]);
         $this->call('POST', '/api/v1/billing/webhooks/simulated', server: ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], content: $body)
             ->assertUnauthorized();
+        // Campos do navegador são ignorados: o reenvio só retoma a mesma assinatura pendente.
         $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => 'cenarios-mensal', 'accept_terms' => true, 'status' => 'active'])
-            ->assertConflict();
+            ->assertCreated()->assertJsonPath('data.status', 'pending');
         $this->assertSame('pending', $this->subscription()->status->value);
         $this->billing()->assertJsonPath('data.access.level', 'read_only');
     }

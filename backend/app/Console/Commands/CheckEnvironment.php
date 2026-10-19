@@ -91,10 +91,24 @@ final class CheckEnvironment extends Command
             $published = null;
         }
 
+        $asaas = (array) config('n1rota.billing.asaas');
+        $plan = null;
+        try {
+            $plan = DB::table('billing.plans')->where('status', 'active')->where('is_test', false)->exists();
+        } catch (Throwable) {
+        }
+
         $items = [
             'Provedor de pagamento real configurado (N1ROTA_BILLING_GATEWAY)' => filled(config('n1rota.billing.gateway')) && config('n1rota.billing.gateway') !== 'simulated',
+            // Só nomes e formato: o valor das credenciais nunca é exibido.
+            'Asaas: chave de produção (N1ROTA_ASAAS_API_KEY, $aact_prod_)' => ($asaas['production'] ?? false) && str_starts_with((string) ($asaas['api_key'] ?? ''), '$aact_prod_'),
+            'Asaas: token do webhook de produção (N1ROTA_ASAAS_WEBHOOK_TOKEN)' => ($asaas['production'] ?? false) && strlen((string) ($asaas['webhook_token'] ?? '')) >= 32,
+            'Plano comercial ativo' => $plan === true,
+            'Cobranças reais autorizadas (N1ROTA_BILLING_CHARGES_ENABLED)' => config('n1rota.billing.charges_enabled') === true,
+            'Cobrança exigida dos motoristas (N1ROTA_BILLING_ENFORCE)' => (bool) config('n1rota.billing.enforce'),
             'Termos de Uso publicados no painel' => $published !== null && in_array('terms_of_use', $published, true),
             'Política de Privacidade publicada no painel' => $published !== null && in_array('privacy_policy', $published, true),
+            'Contrato de Assinatura publicado no painel' => $published !== null && in_array('subscription_contract', $published, true),
             'Prazo de apagamento após exclusão definido (N1ROTA_DELETION_ERASE_AFTER_DAYS)' => config('n1rota.privacy.erase_after_days') !== null,
         ];
 

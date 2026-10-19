@@ -11,11 +11,11 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Sem assinatura ativa (quando a cobrança está habilitada), bloqueia apenas
- * a criação e a alteração de registros financeiros. Continuam liberados, por
- * serem direitos do titular sobre os próprios dados: consultar e exportar
- * (GET), excluir (DELETE), corrigir o cadastro (PUT /account) e gerenciar a
- * própria assinatura.
+ * Suspensão parcial (quando a cobrança está habilitada): sem assinatura ativa,
+ * passada a tolerância, as operações de escrita (criar, alterar e excluir
+ * lançamentos) ficam bloqueadas. Continuam liberados: consultar e exportar
+ * (GET), corrigir o cadastro (PUT /account), pedir a exclusão da conta e
+ * gerenciar a própria assinatura.
  */
 final class RequireWritableSubscription
 {
@@ -40,7 +40,7 @@ final class RequireWritableSubscription
     private function isAlwaysAllowed(Request $request): bool
     {
         return ! config('n1rota.billing.enforce')
-            || in_array($request->method(), ['GET', 'HEAD', 'OPTIONS', 'DELETE'], true)
+            || in_array($request->method(), ['GET', 'HEAD', 'OPTIONS'], true)
             || $request->routeIs(...self::ALWAYS_ALLOWED_ROUTES);
     }
 }

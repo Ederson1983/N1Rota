@@ -12,13 +12,20 @@ use LogicException;
  * Cliente HTTP mínimo da API v3 do Asaas (https://docs.asaas.com).
  *
  * Autenticação pelo cabeçalho "access_token" (chave da conta, só no ambiente).
- * NESTA FASE só o sandbox é aceito: qualquer outro endereço é recusado aqui,
- * antes de qualquer requisição, para que uma chave de produção nunca seja usada.
- * Nada do corpo das respostas é registrado em log (pode conter dados pessoais).
+ * Separação sandbox × produção conferida aqui, antes de qualquer requisição:
+ * - produção: só https://api.asaas.com e só chave de produção ($aact_prod_);
+ * - sandbox: só https://api-sandbox.asaas.com e nunca chave de produção.
+ * Só requisições idempotentes (GET, PUT, DELETE) são repetidas em falha de
+ * comunicação; um POST nunca é reenviado (evita cliente, assinatura ou
+ * cobrança em dobro). Nada do corpo das respostas vai para log.
  */
 final class AsaasClient
 {
     public const SANDBOX_BASE_URL = 'https://api-sandbox.asaas.com';
+
+    public const PRODUCTION_BASE_URL = 'https://api.asaas.com';
+
+    private const PRODUCTION_KEY_PREFIX = '$aact_prod_';
 
     private const TIMEOUT_SECONDS = 15;
 
@@ -27,10 +34,27 @@ final class AsaasClient
     public function __construct(
         private readonly string $apiKey,
         private readonly string $baseUrl = self::SANDBOX_BASE_URL,
+        private readonly bool $production = false,
+        private readonly bool $chargesEnabled = false,
     ) {
-        if (rtrim($this->baseUrl, '/') !== self::SANDBOX_BASE_URL) {
-            throw new LogicException('Integração Asaas liberada só para o sandbox nesta fase.');
+        $expected = $this->production ? self::PRODUCTION_BASE_URL : self::SANDBOX_BASE_URL;
+        if (rtrim($this->baseUrl, '/') !== $expected) {
+            throw new LogicException($this->production
+                ? 'Asaas de produção: o endereço deve ser '.self::PRODUCTION_BASE_URL.'.'
+                : 'Fora da produção o Asaas só aceita o sandbox ('.self::SANDBOX_BASE_URL.').');
         }
+
+        $productionKey = str_starts_with($this->apiKey, self::PRODUCTION_KEY_PREFIX);
+        if ($this->apiKey !== '' && $productionKey !== $this->production) {
+            throw new LogicException($this->production
+                ? 'Asaas de produção exige a chave de produção da conta (não a do sandbox).'
+                : 'Chave de produção do Asaas recusada fora da produção.');
+        }
+    }
+
+    public function isProduction(): bool
+    {
+        return $this->production;
     }
 
     /** @return array<string, mixed> */
@@ -63,8 +87,15 @@ final class AsaasClient
      */
     private function send(string $method, string $path, callable $call): array
     {
+        // Falha fechada, inclusive quando o cliente é usado fora do registry.
+        // PUT pode reativar recorrência; POST inclui criação e estorno. GET e
+        // DELETE permanecem disponíveis para consulta, conciliação e remoção.
+        if ($this->production && ! $this->chargesEnabled && ! in_array($method, ['GET', 'DELETE'], true)) {
+            throw new AsaasException('Cobranças reais desativadas: operação no Asaas não autorizada.');
+        }
+
         if ($this->apiKey === '') {
-            throw new AsaasException('Chave da API do Asaas (sandbox) não configurada.');
+            throw new AsaasException('Chave da API do Asaas não configurada.');
         }
 
         $http = Http::baseUrl(rtrim($this->baseUrl, '/').'/v3')
@@ -72,8 +103,9 @@ final class AsaasClient
             ->acceptJson()
             ->asJson()
             ->timeout(self::TIMEOUT_SECONDS)
-            // Só falhas de comunicação são repetidas; erros de negócio (4xx) não.
-            ->retry(self::RETRIES, 500, fn ($exception): bool => $exception instanceof ConnectionException, throw: false);
+            // Só falhas de comunicação de requisições idempotentes são repetidas; erros de
+            // negócio (4xx) e POST nunca (um POST repetido pode criar cobrança em dobro).
+            ->retry($method === 'POST' ? 1 : self::RETRIES, 500, fn ($exception): bool => $exception instanceof ConnectionException, throw: false);
 
         try {
             $response = $call($http);

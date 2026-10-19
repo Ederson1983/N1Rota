@@ -23,6 +23,7 @@ import { useApiResource } from '../../lib/hooks/useApiResource'
 import { useAuthenticatedSession } from '../session/SessionContext'
 import {
   cancelSubscription,
+  changePaymentMethod,
   fetchBilling,
   fetchPixCode,
   revokeCancellation,
@@ -45,6 +46,7 @@ const TRANSACTION_LABELS: Record<BillingTransaction['status'], string> = {
   succeeded: 'Aprovado',
   failed: 'Recusado',
   refunded: 'Estornado',
+  canceled: 'Cancelada (não cobrada)',
 }
 
 const INTERVAL_LABELS: Record<BillingPlan['billing_interval'], string> = {
@@ -63,9 +65,14 @@ const MILESTONE_LABELS: Record<
 > = {
   cancel_requested: 'Cancelamento solicitado',
   cancel_revoked: 'Cancelamento desfeito',
+  cancel_effective: 'Encerrada no fim do período pago',
   withdrawal: 'Desistência (direito de arrependimento)',
   account_deletion: 'Encerrada pela exclusão da conta',
+  payment_method_changed: 'Forma de pagamento alterada',
 }
+
+/** Horário dos vencimentos (o provedor usa o horário de Brasília). */
+const BILLING_TIME_ZONE = 'America/Sao_Paulo'
 
 const KIND_LABELS: Record<NonNullable<BillingTransaction['kind']>, string> = {
   first_payment: 'Contratação',
@@ -100,6 +107,7 @@ export function SubscriptionPage() {
 
 function BillingView({ data, onChange }: { data: BillingOverview; onChange: () => void }) {
   const { subscription } = data
+  const activeLicense = data.license?.status === 'active'
 
   return (
     <div className={styles.stack}>
@@ -110,7 +118,8 @@ function BillingView({ data, onChange }: { data: BillingOverview; onChange: () =
         </Alert>
       )}
       <AccessCard data={data} />
-      {subscription ? (
+      {data.license && <CourtesyCard license={data.license} />}
+      {activeLicense ? null : subscription ? (
         <>
           <ContractCard subscription={subscription} onChange={onChange} />
           {subscription.payment_method === 'pix' &&
@@ -119,12 +128,50 @@ function BillingView({ data, onChange }: { data: BillingOverview; onChange: () =
             )}
           <SubscriptionDetails subscription={subscription} />
         </>
+      ) : data.license && !data.gateway.available && data.access.enforced ? (
+        <p className={styles.note}>
+          A contratação ainda não está disponível. Fale com o suporte para consultar seu acesso.
+        </p>
       ) : isFreePhase(data) ? (
         <FreePhaseCard data={data} />
       ) : (
         <PlanChooser data={data} onSubscribed={onChange} />
       )}
     </div>
+  )
+}
+
+function CourtesyCard({ license }: { license: NonNullable<BillingOverview['license']> }) {
+  const { tenant } = useAuthenticatedSession()
+  const active = license.status === 'active'
+  const end = license.ended_at ?? license.ends_at
+  return (
+    <Card
+      title={
+        active
+          ? 'Licença gratuita ativa'
+          : license.status === 'pending'
+            ? 'Licença gratuita programada'
+            : 'Licença gratuita encerrada'
+      }
+      titleId="billing-license-title"
+    >
+      <dl className={styles.facts}>
+        <Fact label="Modalidade">Licença gratuita, sem cobrança</Fact>
+        <Fact label="Início">{formatDate(license.starts_at, tenant.timezone)}</Fact>
+        <Fact label="Prazo">{license.ends_at ? 'Prazo determinado' : 'Prazo indeterminado'}</Fact>
+        <Fact label={active ? 'Validade' : 'Término'}>
+          {end ? formatDate(end, tenant.timezone) : 'Prazo indeterminado'}
+        </Fact>
+      </dl>
+      <p className={styles.note}>
+        {active
+          ? 'Seu acesso completo foi concedido gratuitamente pela Nissitech. Esta licença não gera cobranças nem se transforma automaticamente em assinatura paga.'
+          : license.status === 'pending'
+            ? 'O acesso gratuito será liberado no início informado, sem cobrança automática.'
+            : 'Seus dados foram preservados. A licença não gerou cobrança nem assinatura automática.'}
+      </p>
+    </Card>
   )
 }
 
@@ -200,10 +247,24 @@ function AccessCard({ data }: { data: BillingOverview }) {
           A cobrança ainda não está habilitada: todos os módulos estão liberados.
         </p>
       )}
-      {access.enforced && access.level === 'read_only' && (
+      {access.enforced && access.reason === 'grace_period' && access.grace_until && (
+        <Alert tone="warning" title="Pagamento em aberto">
+          Você mantém o acesso completo até o fim de {lastGraceDay(access.grace_until)} (horário de
+          Brasília). Depois disso, até o pagamento ser confirmado, o N1Rota fica só para consulta e
+          exportação. A reativação é automática quando o pagamento for confirmado.
+        </Alert>
+      )}
+      {access.enforced && access.reason === 'payment_overdue' && (
+        <Alert tone="danger" title="Pagamento em atraso há mais de 7 dias">
+          Seus dados continuam disponíveis para consulta e exportação. Novos lançamentos e
+          alterações voltam automaticamente assim que o pagamento for confirmado.
+        </Alert>
+      )}
+      {access.enforced && access.level === 'read_only' && access.reason !== 'payment_overdue' && (
         <Alert tone="info">
-          Sem assinatura ativa você continua consultando, exportando, corrigindo e excluindo os seus
-          dados. Novos lançamentos ficam disponíveis com a assinatura ativa.
+          Sem assinatura ativa você continua consultando e exportando os seus dados, corrigindo o
+          cadastro e pedindo a exclusão da conta. Novos lançamentos ficam disponíveis com a
+          assinatura ativa.
         </Alert>
       )}
     </Card>
@@ -221,6 +282,7 @@ function ContractCard({
   const { notify } = useToast()
   const [confirming, setConfirming] = useState(false)
   const [withdrawing, setWithdrawing] = useState(false)
+  const [switching, setSwitching] = useState(false)
   const [busy, setBusy] = useState(false)
   const { contract, cancellation, actions } = subscription
   const date = (iso: string | null) => (iso ? formatDate(iso, tenant.timezone) : '—')
@@ -233,6 +295,7 @@ function ContractCard({
       notify(message)
       setConfirming(false)
       setWithdrawing(false)
+      setSwitching(false)
       onChange()
     } catch (error) {
       notify(error instanceof ApiError ? error.message : 'Não foi possível concluir.', 'error')
@@ -257,11 +320,20 @@ function ContractCard({
               ? 'Nenhuma (cancelamento solicitado)'
               : 'Não informada pelo provedor'}
         </Fact>
+        {subscription.payment_method && (
+          <Fact label="Forma de pagamento">
+            {PAYMENT_METHOD_SHORT[subscription.payment_method]}
+          </Fact>
+        )}
         <Fact label="Renovação">
           {scheduled
             ? `Não será renovada. Acesso até ${date(cancellation.effective_at)}`
-            : subscription.status === 'active'
-              ? 'Automática ao fim de cada período'
+            : subscription.status === 'active' || subscription.status === 'past_due'
+              ? subscription.payment_method === 'pix'
+                ? 'Mensal: uma cobrança Pix por mês, paga por você'
+                : subscription.payment_method === 'credit_card'
+                  ? 'Automática no cartão a cada mês'
+                  : 'Automática ao fim de cada período'
               : '—'}
         </Fact>
         <Fact label="Condições aceitas">
@@ -297,6 +369,11 @@ function ContractCard({
             Desfazer cancelamento
           </Button>
         )}
+        {actions.can_update_payment_method && subscription.payment_method && (
+          <Button variant="subtle" disabled={busy} onClick={() => setSwitching(true)}>
+            {subscription.payment_method === 'pix' ? 'Pagar com cartão' : 'Pagar com Pix'}
+          </Button>
+        )}
         {actions.can_withdraw && (
           <Button variant="subtle" disabled={busy} onClick={() => setWithdrawing(true)}>
             Desistir da contratação
@@ -309,8 +386,12 @@ function ContractCard({
 
       <ul className={styles.pending}>
         <li>
-          Troca de plano e de forma de pagamento: disponíveis quando o pagamento online for
-          integrado. Até lá, fale com o suporte pelo e-mail {SUPPORT_EMAIL} ou pelo{' '}
+          Atraso: acesso completo por 7 dias após o vencimento; depois, só consulta e exportação até
+          o pagamento ser confirmado (reativação automática).
+        </li>
+        <li>
+          Reembolsos: desistência em até 7 dias após o 1º pagamento (direito de arrependimento);
+          demais casos, fale com o suporte pelo e-mail {SUPPORT_EMAIL} ou pelo{' '}
           <a href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer">
             WhatsApp
           </a>
@@ -332,6 +413,32 @@ function ContractCard({
         onConfirm={() => void run(cancelSubscription, 'Cancelamento registrado.')}
         onCancel={() => setConfirming(false)}
       />
+      {subscription.payment_method && (
+        <ConfirmDialog
+          open={switching}
+          title={
+            subscription.payment_method === 'pix'
+              ? 'Passar a pagar com cartão?'
+              : 'Passar a pagar com Pix?'
+          }
+          description={
+            subscription.payment_method === 'pix'
+              ? 'Vale a partir da próxima cobrança, sem cobrança extra. Você informa o cartão na página de pagamento do Asaas ao pagar a próxima mensalidade; as seguintes passam a ser automáticas.'
+              : 'Vale a partir da próxima cobrança, sem cobrança extra. A cada mês você paga a cobrança Pix (QR Code ou copia e cola) nesta tela; o cartão deixa de ser cobrado.'
+          }
+          confirmLabel="Trocar forma de pagamento"
+          busy={busy}
+          onConfirm={() =>
+            void run(async () => {
+              const updated = await changePaymentMethod(
+                subscription.payment_method === 'pix' ? 'credit_card' : 'pix',
+              )
+              if (updated.checkout_url) window.location.assign(updated.checkout_url)
+            }, 'Forma de pagamento alterada a partir da próxima cobrança.')
+          }
+          onCancel={() => setSwitching(false)}
+        />
+      )}
       <ConfirmDialog
         open={withdrawing}
         title="Desistir da contratação?"
@@ -427,6 +534,28 @@ const PAYMENT_METHOD_LABELS: Record<BillingPaymentMethod, string> = {
   pix: 'Pix (você paga a cobrança de cada mês)',
 }
 
+const PAYMENT_METHOD_SHORT: Record<BillingPaymentMethod, string> = {
+  credit_card: 'Cartão de crédito',
+  pix: 'Pix mensal',
+}
+
+/** Último dia com acesso completo (o fim da tolerância é 00h do dia seguinte). */
+function lastGraceDay(graceUntil: string): string {
+  return formatDate(
+    new Date(new Date(graceUntil).getTime() - 1000).toISOString(),
+    BILLING_TIME_ZONE,
+  )
+}
+
+/** Dia do mês dos vencimentos: o da contratação (hoje, em Brasília). */
+function billingDay(): number {
+  return Number(
+    new Intl.DateTimeFormat('pt-BR', { day: 'numeric', timeZone: BILLING_TIME_ZONE }).format(
+      new Date(),
+    ),
+  )
+}
+
 function isFreePhase(data: BillingOverview): boolean {
   return data.subscription === null && (!data.gateway.available || data.plans.length === 0)
 }
@@ -513,13 +642,16 @@ function PlanChooser({ data, onSubscribed }: { data: BillingOverview; onSubscrib
                 {formatCurrency(plan.price_amount)} {INTERVAL_LABELS[plan.billing_interval]}
               </p>
             </div>
-            <Button
-              disabled={!data.gateway.available || !accepted || !documentOk}
-              loading={submitting === plan.code}
-              onClick={() => void choose(plan)}
-            >
-              {data.gateway.simulated ? 'Assinar (simulação)' : 'Assinar'}
-            </Button>
+            {/* Provedor real: o botão vem depois das condições e do aceite. */}
+            {methods.length === 0 && (
+              <Button
+                disabled={!data.gateway.available || !accepted || !documentOk}
+                loading={submitting === plan.code}
+                onClick={() => void choose(plan)}
+              >
+                {data.gateway.simulated ? 'Assinar (simulação)' : 'Assinar'}
+              </Button>
+            )}
           </li>
         ))}
       </ul>
@@ -540,6 +672,9 @@ function PlanChooser({ data, onSubscribed }: { data: BillingOverview; onSubscrib
           ))}
         </fieldset>
       )}
+      {methods.length > 0 && data.plans[0] && (
+        <ContractSummary plan={data.plans[0]} method={method} />
+      )}
       {data.gateway.requires_document && (
         <TextField
           label="CPF ou CNPJ do pagador"
@@ -558,7 +693,7 @@ function PlanChooser({ data, onSubscribed }: { data: BillingOverview; onSubscrib
           onChange={(event) => setAccepted(event.target.checked)}
         />
         <label htmlFor="billing-accept-terms">
-          Li e aceito os{' '}
+          Confirmo a contratação nas condições acima. Li e aceito os{' '}
           <a href="/documentos/terms_of_use" target="_blank" rel="noopener">
             Termos de Uso
           </a>
@@ -573,10 +708,76 @@ function PlanChooser({ data, onSubscribed }: { data: BillingOverview; onSubscrib
           .
         </label>
       </div>
+      {methods.length > 0 && data.plans[0] && (
+        <Button
+          fullWidth
+          className={styles.subscribe}
+          disabled={!data.gateway.available || !accepted || !documentOk || method === null}
+          loading={submitting === data.plans[0].code}
+          onClick={() => void choose(data.plans[0])}
+        >
+          {data.gateway.simulated
+            ? 'Contratar (sandbox, sem cobrança real)'
+            : `Contratar por ${formatCurrency(data.plans[0].price_amount)} ${INTERVAL_LABELS[data.plans[0].billing_interval]}`}
+        </Button>
+      )}
       {!data.gateway.available && (
         <p className={styles.note}>A contratação ainda não está disponível.</p>
       )}
     </Card>
+  )
+}
+
+/** Condições da contratação, exibidas antes da confirmação expressa. */
+function ContractSummary({
+  plan,
+  method,
+}: {
+  plan: BillingPlan
+  method: BillingPaymentMethod | null
+}) {
+  const day = billingDay()
+
+  return (
+    <section className={styles.summary} aria-labelledby="billing-summary-title">
+      <h3 id="billing-summary-title" className={styles.summaryTitle}>
+        Condições da contratação
+      </h3>
+      <ul className={styles.list}>
+        <li>
+          <strong>Preço:</strong> {formatCurrency(plan.price_amount)}{' '}
+          {INTERVAL_LABELS[plan.billing_interval]}, com acesso completo a todos os módulos (carro
+          próprio e alugado).
+        </li>
+        <li>
+          <strong>Renovação:</strong>{' '}
+          {method === 'pix'
+            ? 'mensal por Pix: a cada mês é gerada uma cobrança, que você paga pelo QR Code ou copia e cola (não há débito automático).'
+            : 'automática no cartão de crédito a cada mês, até você cancelar.'}
+        </li>
+        <li>
+          <strong>Vencimento:</strong> a 1ª mensalidade vence hoje; as seguintes, todo dia {day} (ou
+          no último dia do mês, quando ele não tiver o dia {day}).
+        </li>
+        <li>
+          <strong>Atraso:</strong> acesso completo por 7 dias após o vencimento, contados a partir
+          do dia seguinte (horário de Brasília). Depois, só consulta e exportação até o pagamento
+          ser confirmado; a reativação é automática.
+        </li>
+        <li>
+          <strong>Cancelamento:</strong> a qualquer momento, na tela Assinatura. Não há novas
+          cobranças, e você mantém o acesso até o fim do período já pago.
+        </li>
+        <li>
+          <strong>Desistência:</strong> em até 7 dias após o 1º pagamento, com estorno (direito de
+          arrependimento).
+        </li>
+        <li>
+          <strong>Forma de pagamento:</strong> pode ser trocada depois, valendo a partir da próxima
+          cobrança. Os dados do cartão são digitados na página do Asaas; o N1Rota não os recebe.
+        </li>
+      </ul>
+    </section>
   )
 }
 

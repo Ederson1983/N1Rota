@@ -49,15 +49,16 @@ final class RequestCancellation
         $now = now()->toImmutable();
 
         return DB::transaction(function () use ($subscription, $source, $gateway, $now, $immediate, $reason): string {
-            $gateway->requestCancellation($subscription);
-
-            $subscription->cancel_requested_at = $now;
-            $subscription->cancel_source = $source->value;
-
             $keepsPaidPeriod = ! $immediate
                 && $subscription->status === SubscriptionStatus::Active
                 && $subscription->current_period_end !== null
                 && $subscription->current_period_end->greaterThan($now);
+
+            // Provedor: sem renovação a partir do fim da vigência paga, ou encerramento já.
+            $gateway->requestCancellation($subscription, $keepsPaidPeriod ? $subscription->current_period_end : null);
+
+            $subscription->cancel_requested_at = $now;
+            $subscription->cancel_source = $source->value;
 
             if ($keepsPaidPeriod) {
                 $subscription->cancel_at = $subscription->current_period_end;

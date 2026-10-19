@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Domain\Admin\AdminAudit;
 use App\Domain\Admin\Enums\AdminPermission;
+use App\Domain\Evaluation\Models\EvaluationGrant;
 use App\Domain\Evaluation\Notifications\EvaluationGrantedNotification;
 use App\Domain\Identity\Models\User;
 use App\Http\ApiProblem;
@@ -13,11 +14,13 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /**
  * Programa de Avaliação no painel: vagas, localização de contas pelo e-mail
- * cadastrado, concessão (15 ou 30 dias) e revogação, histórico e avaliações
- * recebidas. As regras (e-mail confirmado, assinatura paga, duplicidade,
+ * cadastrado, avaliações de 15/30 dias e licenças gratuitas de cortesia,
+ * concessão, alteração de prazo, revogação, histórico e avaliações recebidas.
+ * As regras (e-mail confirmado, assinatura paga, duplicidade,
  * vagas, concorrência) ficam nas funções admin.* do banco; toda alteração é
  * auditada. O painel só lê as avaliações, nunca as altera.
  */
@@ -28,6 +31,8 @@ final class AdminEvaluationController extends Controller
     /** Recusas das funções do banco → status HTTP. */
     private const REFUSALS = [
         'invalid_days' => 422,
+        'invalid_term' => 422,
+        'reason_required' => 422,
         'email_not_verified' => 422,
         'account_inactive' => 422,
         'not_found' => 404,
@@ -54,7 +59,10 @@ final class AdminEvaluationController extends Controller
                 'user_id' => $row->user_id,
                 'user_name' => $row->user_name,
                 'user_email' => $row->user_email,
-                'days' => (int) $row->days,
+                'days' => $row->days === null ? null : (int) $row->days,
+                'kind' => $row->kind,
+                'months' => $row->months === null ? null : (int) $row->months,
+                'grant_reason' => $row->grant_reason,
                 'status' => $row->status,
                 'starts_at' => $row->starts_at,
                 'ends_at' => $row->ends_at,
@@ -64,7 +72,7 @@ final class AdminEvaluationController extends Controller
                 'revoke_reason' => $row->revoke_reason,
                 'created_at' => $row->created_at,
                 'feedback_versions' => (int) $row->feedback_versions,
-            ], DB::select('select * from admin.evaluation_grants(100, 0, ?)', [$now])),
+            ], DB::select('select * from admin.license_grants(100, 0, ?)', [$now])),
             'feedback' => array_map(fn (object $row): array => [
                 'id' => $row->id,
                 'grant_id' => $row->grant_id,
@@ -85,7 +93,7 @@ final class AdminEvaluationController extends Controller
     public function lookup(Request $request): JsonResponse
     {
         $data = $request->validate(['email' => ['required', 'string', 'email', 'max:254']], [], ['email' => 'e-mail']);
-        $row = DB::selectOne('select * from admin.evaluation_find_account(?, ?)', [$data['email'], now()->toImmutable()]);
+        $row = DB::selectOne('select * from admin.license_find_account(?, ?)', [$data['email'], now()->toImmutable()]);
 
         if ($row === null) {
             throw new ApiProblem(404, 'not_found', 'Nenhuma conta do N1Rota usa este e-mail.');
@@ -100,8 +108,10 @@ final class AdminEvaluationController extends Controller
             'created_at' => $row->created_at,
             'subscription_status' => $row->subscription_status ?? 'none',
             'has_paid_access' => (bool) $row->has_paid_access,
+            'has_open_subscription' => (bool) $row->has_open_subscription,
             'current_grant' => $row->current_grant_id === null ? null : [
                 'id' => $row->current_grant_id,
+                'kind' => $row->current_grant_kind,
                 'status' => $row->current_grant_status,
                 'ends_at' => $row->current_grant_ends_at,
             ],
@@ -112,14 +122,29 @@ final class AdminEvaluationController extends Controller
     public function grant(Request $request): JsonResponse
     {
         $admin = $this->requirePermission($request, AdminPermission::ManageEvaluations);
+        $courtesy = $request->input('kind') === EvaluationGrant::KIND_COURTESY;
         $data = $request->validate([
             'user_id' => ['required', 'uuid'],
-            'days' => ['required', 'integer', 'in:15,30'],
-        ], [], ['user_id' => 'conta', 'days' => 'duração']);
+            'kind' => ['sometimes', 'required', Rule::in([EvaluationGrant::KIND_EVALUATION, EvaluationGrant::KIND_COURTESY])],
+            'days' => [Rule::excludeIf($courtesy), 'required', 'integer', 'in:15,30'],
+            'months' => [Rule::excludeIf(! $courtesy), 'present', 'nullable', 'integer', 'in:6,12'],
+            'reason' => [Rule::excludeIf(! $courtesy), 'required', 'string', 'min:3', 'max:300'],
+        ], [], ['user_id' => 'conta', 'days' => 'duração', 'months' => 'prazo', 'reason' => 'motivo']);
 
         $now = now()->toImmutable();
         // Concessão e auditoria juntas: ou as duas são gravadas, ou nenhuma.
-        $grantId = $this->refusable(fn () => DB::transaction(function () use ($data, $admin, $now): string {
+        $grantId = $this->refusable(fn () => DB::transaction(function () use ($data, $admin, $now, $courtesy): string {
+            if ($courtesy) {
+                $id = (string) DB::scalar('select admin.grant_courtesy(?, ?, ?, ?, ?)', [
+                    $data['user_id'], $data['months'], $admin->id, $data['reason'], $now,
+                ]);
+                $this->audit->record($admin, 'admin.courtesy_granted', 'user', $data['user_id'], [
+                    'grant_id' => $id, 'months' => $data['months'], 'reason' => $data['reason'],
+                ]);
+
+                return $id;
+            }
+
             $id = (string) DB::scalar('select admin.grant_evaluation(?, ?, ?, ?, ?)', [
                 $data['user_id'], (int) $data['days'], $admin->id, (int) config('n1rota.evaluation.max_active'), $now,
             ]);
@@ -129,10 +154,36 @@ final class AdminEvaluationController extends Controller
         }));
 
         // Aviso ao participante pela fila (entregue quando o SMTP estiver disponível).
-        $user = User::query()->find($data['user_id']);
-        $user?->notify(new EvaluationGrantedNotification((int) $data['days'], $now->addDays((int) $data['days'])));
+        if (! $courtesy) {
+            $user = User::query()->find($data['user_id']);
+            $user?->notify(new EvaluationGrantedNotification((int) $data['days'], $now->addDays((int) $data['days'])));
+        }
 
         return response()->json(['data' => ['id' => $grantId]], 201);
+    }
+
+    public function update(Request $request, string $grant): JsonResponse
+    {
+        $admin = $this->requirePermission($request, AdminPermission::ManageEvaluations);
+        $data = $request->validate([
+            'mode' => ['required', Rule::in(['renew', 'change'])],
+            'months' => ['present', 'nullable', 'integer', 'in:6,12'],
+            'reason' => ['required', 'string', 'min:3', 'max:300'],
+        ], [], ['mode' => 'operação', 'months' => 'prazo', 'reason' => 'motivo']);
+
+        $row = $this->refusable(fn () => DB::transaction(function () use ($grant, $admin, $data): object {
+            $row = DB::selectOne('select * from admin.change_courtesy(?, ?, ?, ?, ?)', [
+                $grant, $data['mode'], $data['months'], $admin->id, now()->toImmutable(),
+            ]);
+            $this->audit->record($admin, $data['mode'] === 'renew' ? 'admin.courtesy_renewed' : 'admin.courtesy_changed', 'user', $row->user_id, [
+                'grant_id' => $grant, 'months' => $data['months'], 'reason' => $data['reason'],
+                'previous_ends_at' => $row->previous_ends_at, 'ends_at' => $row->ends_at,
+            ]);
+
+            return $row;
+        }));
+
+        return response()->json(['data' => ['id' => $grant, 'ends_at' => $row->ends_at]]);
     }
 
     public function revoke(Request $request, string $grant): JsonResponse
@@ -142,7 +193,9 @@ final class AdminEvaluationController extends Controller
 
         $this->refusable(fn () => DB::transaction(function () use ($grant, $admin, $data): void {
             $userId = (string) DB::scalar('select admin.revoke_evaluation(?, ?, ?, ?)', [$grant, $admin->id, $data['reason'], now()->toImmutable()]);
-            $this->audit->record($admin, 'admin.evaluation_revoked', 'user', $userId, ['grant_id' => $grant, 'reason' => $data['reason']]);
+            $row = DB::selectOne('select kind from admin.license_grant(?)', [$grant]);
+            $action = $row?->kind === EvaluationGrant::KIND_COURTESY ? 'admin.courtesy_revoked' : 'admin.evaluation_revoked';
+            $this->audit->record($admin, $action, 'user', $userId, ['grant_id' => $grant, 'reason' => $data['reason']]);
         }));
 
         return response()->json(['data' => ['id' => $grant, 'status' => 'revoked']]);

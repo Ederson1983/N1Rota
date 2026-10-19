@@ -202,3 +202,21 @@
   background: #fff;
   border-radius: var(--radius-sm);
 }
+
+/* Condições da contratação: bloco simples, sem efeitos de vidro. */
+.summary {
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg2);
+}
+
+.summaryTitle {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+}
+
+.subscribe {
+  margin-top: var(--space-4);
+}

@@ -46,6 +46,7 @@ export const TRANSACTION_LABELS: Record<string, string> = {
   succeeded: 'Aprovado',
   failed: 'Recusado',
   refunded: 'Estornado',
+  canceled: 'Cancelada (não cobrada)',
 }
 
 export const ORIGIN_LABELS: Record<string, string> = {
@@ -56,11 +57,15 @@ export const ORIGIN_LABELS: Record<string, string> = {
 export const EVENT_REASON_LABELS: Record<string, string> = {
   cancel_requested: 'Cancelamento solicitado',
   cancel_revoked: 'Cancelamento desfeito',
+  cancel_effective: 'Encerrada no fim do período pago',
+  payment_method_changed: 'Forma de pagamento alterada',
+  withdrawal: 'Desistência (arrependimento)',
   account_deletion: 'Exclusão da conta',
   payment_succeeded: 'Pagamento aprovado',
   payment_failed: 'Pagamento recusado',
   payment_pending: 'Pagamento pendente',
   payment_refunded: 'Estorno',
+  payment_canceled: 'Cobrança excluída',
   subscription_canceled: 'Encerrada pelo provedor',
   subscription_suspended: 'Suspensa pelo provedor',
   subscription_expired: 'Expirada',

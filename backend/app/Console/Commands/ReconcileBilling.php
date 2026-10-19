@@ -8,14 +8,16 @@ use Illuminate\Console\Command;
 /** Conciliação local do billing (agendável); sai com erro quando há divergência. */
 final class ReconcileBilling extends Command
 {
-    protected $signature = 'n1rota:billing:reconcile {--simulados : Confere o universo do provedor simulado em vez do real}';
+    protected $signature = 'n1rota:billing:reconcile
+        {--simulados : Confere o universo do provedor simulado em vez do real}
+        {--sem-provedor : Não consulta o extrato do provedor (só os registros locais)}';
 
     protected $description = 'Confronta assinaturas, cobranças e eventos e lista divergências (não corrige nada)';
 
     public function handle(Reconciliation $reconciliation): int
     {
         $simulated = (bool) $this->option('simulados');
-        $found = $reconciliation->run($simulated);
+        $found = $reconciliation->run($simulated, withProvider: ! $this->option('sem-provedor'));
         $scope = $simulated ? 'simulado' : 'real';
 
         if ($found === []) {
