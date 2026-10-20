@@ -3,19 +3,17 @@
 # institucional estático e encaminha cada subdomínio à stack do produto.
 # Uso (em /srv/edge, com compose.yml, Caddyfile e .env copiados do repositório):
 #   docker compose up -d
-# A rede nissitech_edge é criada uma vez: docker network create nissitech_edge
+# A rede nissitech_edge continua usada pelo web; esta borda usa a rede do host.
 name: nissitech-edge
 
 services:
   caddy:
     image: caddy:2.8.4-alpine
     restart: unless-stopped
-    # Únicas portas publicadas da VPS. Atenção: portas publicadas pelo Docker
-    # não passam pelas regras do UFW; por isso nenhum outro serviço publica portas.
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+    # Entrada pública somente 80/443. As regras INPUT do host (inclusive IPv6)
+    # devem permitir TCP80/443 e UDP443; o upstream fica no loopback18080.
+    # Linux: observa o par IP/porta TCP ou QUIC sem NAT/proxy IPv6 do Docker.
+    network_mode: host
     environment:
       ACME_EMAIL: ${ACME_EMAIL:?defina o e-mail para avisos do Let's Encrypt}
       # Homologação (opcional): usuário e hash bcrypt (caddy hash-password); vazio = bloco desativado.
@@ -23,23 +21,23 @@ services:
       HOMOLOG_PASSWORD_HASH: ${HOMOLOG_PASSWORD_HASH:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./legal-access.caddy:/etc/caddy/legal-access.caddy:ro
+      - type: bind
+        source: /var/lib/n1rota-legal/records/incoming
+        target: /var/log/n1rota-legal
+        bind:
+          create_host_path: false
       # O diretório inteiro (não o link "current"): o Docker resolveria o link só na
       # criação do contêiner e um novo deploy do site não apareceria sem recriá-lo.
       - /srv/nissitech-site:/srv/nissitech-site:ro
       - caddy_data:/data
       - caddy_config:/config
-    networks: [edge]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 128m
     cpus: 0.5
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "5" }
-
-networks:
-  edge:
-    name: nissitech_edge
-    external: true
 
 volumes:
   caddy_data:

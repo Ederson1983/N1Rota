@@ -1,0 +1,34 @@
+# Caddy 2.8.4: logger adicional, exclusivo do N1Rota. Não usar client_ip/XFF.
+# time.now.unix é resolvido ao abrir o writer. O job troca o writer diariamente
+# por reload --force; a rotação nativa limita cada segmento a 10 MiB.
+log_name n1rota_operational n1rota_legal
+log n1rota_legal {
+	output file /var/log/n1rota-legal/access-{time.now.unix}.jsonl {
+		roll_size {$N1ROTA_LEGAL_ROLL_SIZE:10MiB}
+		roll_keep -1
+		# Piso de segurança, inclusive se o job parar. Holds são cópias separadas.
+		roll_keep_for 4800h
+	}
+	format append {
+		application n1rota
+		wrap filter {
+			wrap json
+			fields {
+				request>client_ip delete
+				request>method delete
+				request>host delete
+				request>uri delete
+				request>headers delete
+				request>tls delete
+				bytes_read delete
+				user_id delete
+				duration delete
+				size delete
+				status delete
+				resp_headers delete
+				err_id delete
+				err_trace delete
+			}
+		}
+	}
+}

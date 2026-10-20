@@ -1,0 +1,22 @@
+[Unit]
+Description=N1Rota - guarda e descarte protegido de registros de acesso
+After=docker.service time-sync.target
+Requires=docker.service
+RequiresMountsFor=/var/lib/n1rota-legal
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStart=/usr/bin/python3 /srv/n1rota/repo/deploy/scripts/legal-access.py maintain --actor host-timer --authority retention-policy-v1
+Nice=15
+IOSchedulingClass=idle
+MemoryMax=256M
+TimeoutStartSec=15min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/n1rota-legal
+# Docker socket permite reload somente pela rotina revisada; equivale a root.
+

@@ -2,6 +2,8 @@
 # alinhado a PUBLIC_SITE_URL do Nissitech-Site.
 {
 	email {$ACME_EMAIL}
+	# Host networking não deve expor a API administrativa a outros usuários do host.
+	admin "unix//run/caddy-admin.sock|0600"
 	servers {
 		protocols h1 h2 h3
 	}
@@ -18,7 +20,7 @@
 	# Log de acesso minimizado: IP truncado (/24 e /48, suficiente para abuso por
 	# rede), sem navegador, origem nem query (UTMs e gclid/fbclid ficam fora).
 	# Cookie e Authorization já são omitidos pelo Caddy.
-	log {
+	log {args[0]} {
 		output stdout
 		format filter {
 			wrap json
@@ -35,12 +37,12 @@
 }
 
 www.nissitec.com.br {
-	import seguranca
+	import seguranca institucional_www
 	redir https://nissitec.com.br{uri} permanent
 }
 
 nissitec.com.br {
-	import seguranca
+	import seguranca institucional
 	# Atalho de campanha → página canônica do N1Rota, preservando UTMs e identificadores de clique.
 	@n1rota_campanha {
 		path /n1rota /n1rota/
@@ -68,9 +70,19 @@ nissitec.com.br {
 	}
 }
 
+http://n1rota.nissitec.com.br {
+	# Registrar também a entrada HTTP que redireciona para HTTPS (308).
+	log n1rota_http_bootstrap {
+		output discard
+	}
+	log_name n1rota_operational n1rota_legal
+	redir https://n1rota.nissitec.com.br{uri} 308
+}
+
 n1rota.nissitec.com.br {
-	import seguranca
-	reverse_proxy n1rota-web-1:8080 {
+	import seguranca n1rota_operational
+	import /etc/caddy/legal-access.caddy
+	reverse_proxy 127.0.0.1:18080 {
 		health_uri /up
 		health_interval 30s
 	}
@@ -81,12 +93,12 @@ n1rota.nissitec.com.br {
 # HOMOLOG_PASSWORD_HASH estarem no /srv/edge/.env. Nunca indexável e sempre com senha.
 #
 # n1rota-homologacao.nissitec.com.br {
-# 	import seguranca
+# 	import seguranca n1rota_homolog
 # 	header X-Robots-Tag "noindex, nofollow"
 # 	basic_auth {
 # 		{$HOMOLOG_USER} {$HOMOLOG_PASSWORD_HASH}
 # 	}
-# 	reverse_proxy n1rota-homolog-web-1:8080 {
+# 	reverse_proxy 127.0.0.1:18081 {
 # 		health_uri /up
 # 		health_interval 30s
 # 	}

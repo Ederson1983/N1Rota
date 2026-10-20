@@ -1,0 +1,38 @@
+{
+	admin "unix//run/caddy-admin.sock|0600"
+	auto_https disable_redirects
+}
+
+http://:18881, https://localhost:18883 {
+	bind 127.0.0.1 ::1
+	tls internal
+	import /etc/caddy/legal-access.caddy
+	log n1rota_operational {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip ip_mask 24 48
+				request>uri delete
+				request>headers delete
+				resp_headers delete
+			}
+		}
+	}
+	reverse_proxy 127.0.0.1:18882
+}
+
+http://:18882 {
+	bind 127.0.0.1
+	header X-Test-Secret never-store-response-token
+	respond "upstream-ok"
+}
+
+http://:18884 {
+	bind 127.0.0.1 ::1
+	log n1rota_http_bootstrap {
+		output discard
+	}
+	log_name n1rota_operational n1rota_legal
+	redir https://localhost:18883{uri} 308
+}

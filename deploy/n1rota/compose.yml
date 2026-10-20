@@ -62,7 +62,9 @@ services:
     cap_drop: [ALL]
     depends_on:
       app: { condition: service_healthy }
-    # Sem porta publicada: só o Caddy (rede nissitech_edge) chega aqui.
+    # Caddy usa a rede do host para preservar IP/porta de origem (inclusive IPv6).
+    # A porta do upstream fica exclusivamente no loopback do host Linux.
+    ports: ["127.0.0.1:${N1ROTA_WEB_PORT:-18080}:8080"]
     networks: [internal, edge]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/up"]

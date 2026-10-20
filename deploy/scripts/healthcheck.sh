@@ -32,6 +32,16 @@ fi
 disk="$(df --output=pcent / | tail -1 | tr -dc '0-9')"
 (( disk < DISK_MAX )) || failed+=("disco em ${disk}%")
 
+# Só habilitado após a instalação específica da guarda legal. A rotina
+# existente entrega o aviso pelo mesmo canal, sem incluir registros pessoais.
+if systemctl is-enabled --quiet n1rota-legal-access.timer 2>/dev/null; then
+  if ! systemctl is-active --quiet n1rota-legal-access.service; then
+    python3 "$(dirname "${BASH_SOURCE[0]}")/legal-access.py" health \
+      --actor host-healthcheck --authority retention-policy-v1 >/dev/null 2>&1 \
+      || failed+=("guarda legal: verificar job, integridade e capacidade")
+  fi
+fi
+
 if (( ${#failed[@]} > 0 )); then
   message="Nissitech: ${failed[*]}"
   echo "$(date -u +%FT%TZ) $message"

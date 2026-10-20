@@ -1,0 +1,11 @@
+[Unit]
+Description=N1Rota - verificar guarda a cada 15 minutos
+
+[Timer]
+OnBootSec=2min
+OnCalendar=*:0/15
+Persistent=true
+Unit=n1rota-legal-access.service
+
+[Install]
+WantedBy=timers.target
