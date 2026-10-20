@@ -17,5 +17,14 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["playwright.config.ts", "playwright.local.config.ts", "playwright.compat.config.ts", "e2e", "e2e-local"]
+  "include": [
+    "playwright.config.ts",
+    "playwright.local.config.ts",
+    "playwright.compat.config.ts",
+    "playwright.auth-ui.config.ts",
+    "e2e",
+    "e2e-local",
+    "e2e-ui",
+    "e2e-auth-ui"
+  ]
 }

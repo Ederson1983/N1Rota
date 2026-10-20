@@ -93,6 +93,7 @@ export function RegisterPage() {
         />
         <TextField
           label="Seu nome"
+          name="name"
           autoComplete="name"
           placeholder="Ex.: Carlos Silva"
           required
@@ -102,7 +103,11 @@ export function RegisterPage() {
         />
         <TextField
           label="E-mail"
+          name="email"
           type="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           autoComplete="email"
           inputMode="email"
           required
@@ -112,6 +117,7 @@ export function RegisterPage() {
         />
         <TextField
           label="Telefone/WhatsApp (opcional)"
+          name="phone"
           type="tel"
           autoComplete="tel-national"
           inputMode="tel"
@@ -123,6 +129,7 @@ export function RegisterPage() {
         />
         <PasswordField
           label="Senha"
+          name="password"
           autoComplete="new-password"
           hint="Mínimo de 8 caracteres, com letras e números."
           required
@@ -132,12 +139,13 @@ export function RegisterPage() {
         />
         <PasswordField
           label="Confirme a senha"
+          name="password_confirmation"
           autoComplete="new-password"
           required
           value={passwordConfirmation}
           onChange={(event) => setPasswordConfirmation(event.target.value)}
         />
-        <p className={styles.hint}>
+        <p className={`${styles.hint} ${styles.legalLinks}`}>
           Documentos da contratação:{' '}
           <a
             className={styles.link}
@@ -168,7 +176,7 @@ export function RegisterPage() {
           .
         </p>
         <Button type="submit" fullWidth loading={submitting} className={styles.submit}>
-          Começar →
+          Começar
         </Button>
       </form>
     </AuthLayout>

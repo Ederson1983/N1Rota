@@ -67,24 +67,29 @@ export function useRememberedLogin(profile: LoginProfile) {
 }
 
 export function RememberLoginOption({
+  compact = false,
   checked,
   onChange,
 }: {
+  /** Versão simplificada do motorista; o painel mantém sua apresentação existente. */
+  compact?: boolean
   checked: boolean
   onChange(checked: boolean): void
 }) {
   // Nome acessível curto; a explicação fica fora do rótulo.
   return (
-    <div>
+    <div className={compact ? styles.rememberEmail : undefined}>
       <Checkbox
-        label="Lembrar meus dados neste dispositivo"
+        label={compact ? 'Lembrar meu e-mail' : 'Lembrar meus dados neste dispositivo'}
         checked={checked}
         onChange={onChange}
       />
-      <p className={styles.hint}>
-        Guarda só o seu e-mail neste navegador. A senha pode ser salva pelo próprio navegador; a
-        sessão continua terminando após 30 minutos sem uso.
-      </p>
+      {!compact && (
+        <p className={styles.hint}>
+          Guarda só o seu e-mail neste navegador. A senha pode ser salva pelo próprio navegador; a
+          sessão continua terminando após 30 minutos sem uso.
+        </p>
+      )}
     </div>
   )
 }

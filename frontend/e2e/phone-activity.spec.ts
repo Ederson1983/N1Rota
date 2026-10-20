@@ -56,7 +56,7 @@ test('telefone no cadastro e no perfil; painel mostra contato, atividade e ativo
   await page.getByLabel('Confirme a senha', { exact: true }).fill(PASSWORD)
   await expectNoHorizontalScroll(page)
   await evidence(page, 'telefone-cadastro')
-  await page.getByRole('button', { name: 'Começar →' }).click()
+  await page.getByRole('button', { name: 'Começar' }).click()
   await confirmEmail(page, email)
 
   // Meu perfil: telefone normalizado e exibido no formato brasileiro.

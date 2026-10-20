@@ -14,7 +14,8 @@ import { SessionProvider } from '../session/SessionProvider'
 const DRIVER_KEY = 'n1rota:remember-login:driver'
 const ADMIN_KEY = 'n1rota:remember-login:admin'
 const PASSWORD = 'SenhaSecreta#2026'
-const OPTION = /Lembrar meus dados neste dispositivo/
+const DRIVER_OPTION = /Lembrar meu e-mail/
+const ADMIN_OPTION = /Lembrar meus dados neste dispositivo/
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -117,7 +118,7 @@ describe('lembrar meus dados neste dispositivo', () => {
     const user = userEvent.setup()
     renderAt('/entrar')
 
-    const option = await screen.findByRole('checkbox', { name: OPTION })
+    const option = await screen.findByRole('checkbox', { name: DRIVER_OPTION })
     expect(option).not.toBeChecked()
     await user.type(screen.getByLabelText('E-mail'), 'Ana@Example.com')
     await user.type(screen.getByLabelText('Senha'), PASSWORD)
@@ -138,7 +139,7 @@ describe('lembrar meus dados neste dispositivo', () => {
     const user = userEvent.setup()
     renderAt('/entrar')
 
-    const option = await screen.findByRole('checkbox', { name: OPTION })
+    const option = await screen.findByRole('checkbox', { name: DRIVER_OPTION })
     expect(option).toBeChecked()
     expect(screen.getByLabelText('E-mail')).toHaveValue('ana@example.com')
     expect(screen.getByLabelText('Senha')).toHaveValue('')
@@ -153,7 +154,7 @@ describe('lembrar meus dados neste dispositivo', () => {
     const user = userEvent.setup()
     renderAt('/entrar')
 
-    await user.click(await screen.findByRole('checkbox', { name: OPTION }))
+    await user.click(await screen.findByRole('checkbox', { name: DRIVER_OPTION }))
     await user.type(screen.getByLabelText('E-mail'), 'errado@example.com')
     await user.type(screen.getByLabelText('Senha'), PASSWORD)
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
@@ -169,7 +170,9 @@ describe('lembrar meus dados neste dispositivo', () => {
     renderAt('/admin')
 
     expect(await screen.findByRole('heading', { name: 'Painel Nissitech' })).toBeVisible()
-    const option = screen.getByRole('checkbox', { name: OPTION })
+    expect(screen.getByText('Acesso restrito à equipe Nissitech.')).toBeVisible()
+    expect(screen.getByText(/Guarda só o seu e-mail neste navegador/)).toBeVisible()
+    const option = screen.getByRole('checkbox', { name: ADMIN_OPTION })
     expect(option).not.toBeChecked()
     expect(screen.getByLabelText('E-mail')).toHaveValue('')
     expect(screen.getByLabelText('E-mail')).toHaveAttribute('autocomplete', 'username')

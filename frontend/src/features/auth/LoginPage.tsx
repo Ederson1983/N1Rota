@@ -40,23 +40,29 @@ export function LoginPage() {
   return (
     <AuthLayout
       title="Entrar no N1Rota"
-      subtitle="Controle financeiro feito para motoristas de aplicativo."
+      compact
       footer={
         <>
           Ainda não tem conta?{' '}
           {/* A origem da campanha acompanha quem passa do login para o cadastro. */}
-          <Link className={styles.link} to={`/cadastro${campaignQuery(location.search)}`}>
+          <Link
+            className={`${styles.link} ${styles.touchLink}`}
+            to={`/cadastro${campaignQuery(location.search)}`}
+          >
             Criar conta
           </Link>
         </>
       }
     >
-      <form className={styles.form} onSubmit={handleSubmit} noValidate>
+      <form className={`${styles.form} ${styles.loginForm}`} onSubmit={handleSubmit} noValidate>
         {notice && !formMessage && <Alert tone="info">{notice}</Alert>}
         {formMessage && <Alert tone="danger">{formMessage}</Alert>}
         <TextField
           label="E-mail"
           type="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           name="email"
           autoComplete="username"
           inputMode="email"
@@ -72,14 +78,15 @@ export function LoginPage() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
-        <RememberLoginOption checked={remembered.remember} onChange={remembered.setRemember} />
-        <Link className={`${styles.link} ${styles.forgot}`} to="/esqueci-senha">
+        <RememberLoginOption
+          compact
+          checked={remembered.remember}
+          onChange={remembered.setRemember}
+        />
+        <Link className={`${styles.link} ${styles.forgot} ${styles.touchLink}`} to="/esqueci-senha">
           Esqueci minha senha
         </Link>
-        <p className={styles.hint}>
-          Por segurança, a sessão encerra após 30 minutos sem uso. O navegador pode guardar e
-          preencher seu e-mail e senha.
-        </p>
+        <p className={styles.hint}>A sessão encerra após 30 minutos de inatividade.</p>
         <Button type="submit" fullWidth loading={submitting} className={styles.submit}>
           Entrar
         </Button>

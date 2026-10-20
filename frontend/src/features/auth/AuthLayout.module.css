@@ -5,7 +5,29 @@
   justify-content: center;
   gap: var(--space-5);
   min-height: 100dvh;
-  padding: var(--space-6) var(--space-4);
+  padding-top: max(var(--space-6), env(safe-area-inset-top));
+  padding-bottom: max(var(--space-6), env(safe-area-inset-bottom));
+  padding-left: max(var(--space-4), env(safe-area-inset-left));
+  padding-right: max(var(--space-4), env(safe-area-inset-right));
+  overflow-wrap: anywhere;
+}
+
+.page > * {
+  flex-shrink: 0;
+}
+
+.compact {
+  gap: var(--space-4);
+  padding-top: max(var(--space-4), env(safe-area-inset-top));
+  padding-bottom: max(var(--space-4), env(safe-area-inset-bottom));
+}
+
+.compact .card {
+  padding-block: var(--space-5);
+}
+
+.compact .title {
+  margin-bottom: var(--space-4);
 }
 
 .card {
@@ -38,6 +60,12 @@
 .footer {
   color: var(--text2);
   text-align: center;
+}
+
+.footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
 }
 
 .company {

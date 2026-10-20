@@ -8,6 +8,37 @@
   margin-top: var(--space-2);
 }
 
+.loginForm {
+  gap: var(--space-3);
+}
+
+.touchLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+}
+
+.legalLinks a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+}
+
+.rememberEmail > div {
+  align-items: center;
+  padding-block: 0;
+}
+
+.rememberEmail label {
+  flex: 1;
+  justify-content: center;
+  min-height: var(--touch-target);
+}
+
+.rememberEmail input {
+  margin-top: 0;
+}
+
 .link {
   font-weight: 600;
   color: var(--amber);

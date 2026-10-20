@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -75,11 +75,20 @@ describe('fluxos de autenticação', () => {
     expect(email).toHaveAttribute('name', 'email')
     expect(screen.getByLabelText('Senha')).toHaveAttribute('autocomplete', 'current-password')
     // Só a opção de lembrar o e-mail; nunca "manter conectado" (sessão de 30 min).
-    expect(
-      screen.getByRole('checkbox', { name: /Lembrar meus dados neste dispositivo/ }),
-    ).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Lembrar meu e-mail' })).not.toBeChecked()
     expect(screen.queryByRole('checkbox', { name: /Manter conectado/ })).toBeNull()
-    expect(screen.getByText(/a sessão encerra após 30 minutos sem uso/)).toBeVisible()
+    expect(screen.getByText('A sessão encerra após 30 minutos de inatividade.')).toBeVisible()
+    expect(
+      screen.queryByText('Controle financeiro feito para motoristas de aplicativo.'),
+    ).toBeNull()
+    expect(screen.queryByText(/Guarda só o seu e-mail/)).toBeNull()
+    expect(screen.queryByText(/O navegador pode guardar/)).toBeNull()
+    expect(screen.getAllByRole('textbox')).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Esqueci minha senha' })).toHaveAttribute(
+      'href',
+      '/esqueci-senha',
+    )
+    expect(screen.getByRole('link', { name: 'Criar conta' })).toHaveAttribute('href', '/cadastro')
 
     await user.type(email, 'ana@example.com')
     await user.type(screen.getByLabelText('Senha'), 'abcdef12')
@@ -129,14 +138,18 @@ describe('fluxos de autenticação', () => {
     })
     renderAt('/')
     expect(await screen.findByRole('heading', { name: 'Confirme seu e-mail' })).toBeVisible()
+    // Aguarda os efeitos da sessão antes de simular o evento de outra aba.
+    await act(async () => Promise.resolve())
     const before = calls.length
 
-    window.dispatchEvent(
-      new StorageEvent('storage', {
-        key: 'n1rota:auth-event',
-        newValue: JSON.stringify({ type: 'ended', at: Date.now() }),
-      }),
-    )
+    await act(async () => {
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: 'n1rota:auth-event',
+          newValue: JSON.stringify({ type: 'ended', at: Date.now() }),
+        }),
+      )
+    })
 
     expect(await screen.findByRole('heading', { name: 'Entrar no N1Rota' })).toBeVisible()
     expect(screen.getByText('Sua sessão terminou. Entre novamente para continuar.')).toBeVisible()

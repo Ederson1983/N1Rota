@@ -56,7 +56,7 @@ services:
 
   web:
     <<: *defaults
-    image: ${N1ROTA_WEB_IMAGE:-n1rota-web}:${N1ROTA_VERSION:-latest}
+    image: ${N1ROTA_WEB_IMAGE:-n1rota-web}:${N1ROTA_WEB_VERSION:-${N1ROTA_VERSION:-latest}}
     build: { context: repo, dockerfile: deploy/n1rota/Dockerfile, target: web }
     # nginx sem root (imagem unprivileged, porta 8080) e sem capabilities.
     cap_drop: [ALL]

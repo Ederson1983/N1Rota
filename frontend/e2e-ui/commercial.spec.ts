@@ -70,7 +70,7 @@ test('contratação: cadastro sem sessão, revisão e recuperação antes do log
   await page.getByLabel('E-mail', { exact: true }).fill('cliente@example.com')
   await page.getByLabel('Senha', { exact: true }).fill('SenhaCliente2026!')
   await page.getByLabel('Confirme a senha', { exact: true }).fill('SenhaCliente2026!')
-  await page.getByRole('button', { name: 'Começar →' }).click()
+  await page.getByRole('button', { name: 'Começar' }).click()
   await expect(page).toHaveURL(new RegExp(`/contratar/${id}$`))
   await expect(page.getByRole('heading', { name: 'Falta o pagamento' })).toBeVisible()
   await expect(page.getByText(/29,90/).first()).toBeVisible()

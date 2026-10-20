@@ -225,14 +225,14 @@ describe('App', () => {
     await user.type(screen.getByLabelText('Telefone/WhatsApp (opcional)'), '(20) 1234')
     await user.type(screen.getByLabelText('Senha'), 'senha12345')
     await user.type(screen.getByLabelText('Confirme a senha'), 'senha12345')
-    await user.click(screen.getByRole('button', { name: 'Começar →' }))
+    await user.click(screen.getByRole('button', { name: 'Começar' }))
 
     expect(await screen.findByText(/Informe um telefone brasileiro com DDD/)).toBeVisible()
     expect(bodies[0]).toMatchObject({ phone: '(20) 1234' })
 
     // Sem telefone, o campo nem é enviado (opcional).
     await user.clear(screen.getByLabelText('Telefone/WhatsApp (opcional)'))
-    await user.click(screen.getByRole('button', { name: 'Começar →' }))
+    await user.click(screen.getByRole('button', { name: 'Começar' }))
     await vi.waitFor(() => expect(bodies).toHaveLength(2))
     expect(bodies[1]).not.toHaveProperty('phone')
   })
