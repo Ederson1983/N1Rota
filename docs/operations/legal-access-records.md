@@ -1,8 +1,8 @@
 # Registros de acesso do N1Rota
 
-Configuração e procedimento de implantação da guarda legal. A aplicação na VPS
-foi autorizada pelo proprietário; o estado efetivo e as verificações devem ser
-registrados no backup protegido da implantação e no relatório de entrega.
+Configuração e procedimento de implantação da guarda legal. Aplicada e verificada
+em produção em 20/10/2026 às 02:57 UTC (19/10 às 23:57 em São Paulo), mediante
+autorização do proprietário. Evidências protegidas indicadas ao final deste guia.
 Não comprova histórico anterior. Não há migration, mudança Laravel, Asaas ou
 dos documentos jurídicos.
 
@@ -319,14 +319,14 @@ Arquivos desta implementação (14, sem incluir minutas previamente modificadas)
 - deploy/tests/legal-access/Caddyfile, Dockerfile, test_store.py e test_caddy.py;
 - docs/operations/legal-access-records.md.
 
-Classificação para a próxima decisão:
+Classificação e condições de operação:
 
 | Item | Classificação e impacto |
 | --- | --- |
 | Antes da implantação: produção sem esta guarda e caminho IPv6 sem prova de origem preservada | Impedimento para declarar este requisito regularizado até aplicar e verificar o mecanismo |
-| Aplicar volume, configuração de rede, timer e verificar captura real | Dependência de autorização; exige breve janela somente da borda/web |
+| Aplicar volume, configuração de rede, timer e verificar captura real | Autorizado e concluído; somente borda/web foram recriados |
 | Ausência de cópia independente da VPS | Risco residual alto de perda total; depende de destino/autorização. Impede afirmar continuidade diante de falha de disco/VPS, sem equivaler por si só a irregularidade legal comprovada |
-| Confirmar resposta operacional aos alertas e ordens de preservação | Dependência operacional da publicação; não basta job falhar silenciosamente |
+| Resposta operacional aos alertas e ordens de preservação | Timer, healthcheck e execução do cron verificados; avisos permanecem locais, sem novo canal externo configurado |
 | Prova histórica dos seis meses | Só existe futuramente com acumulação; não se fabrica nem se exige esperar seis meses para começar captura correta |
 | Criptografia local adicional/assinatura com chave independente/WORM | Melhoria futura sujeita a risco e recursos; não implementada nem prometida |
 
@@ -337,3 +337,46 @@ O art.15-A abrange porta lógica quando necessária à identificação inequívo
 fornecimento segue autorização legal aplicável, não acesso público aos logs.
 Detalhes da versão: [filewriter2.8.4](https://github.com/caddyserver/caddy/blob/v2.8.4/modules/logging/filewriter.go),
 [logging2.8.4](https://github.com/caddyserver/caddy/blob/v2.8.4/modules/caddyhttp/logging.go).
+
+## Implantação verificada
+
+Código de infraestrutura: `fd4c773`, com ajuste de minimização de cabeçalhos
+operacionais em `afd2485`. Não houve build ou troca das imagens Laravel/React,
+migration ou reinício de app, worker, scheduler ou PostgreSQL.
+
+Backup preventivo e evidências: `/var/backups/n1rota/legal-access-20261020T024436Z/`,
+root0700/arquivos0600. Inclui configurações/certificados, hash validado, baseline
+de serviços e banco, resultados e rollback.sh. Dump preventivo validado:
+`/var/backups/n1rota/n1rota-20261020T024436Z.dump`. Nenhuma credencial foi publicada.
+
+Volume ext4 de 16 GiB pré-alocado, montado com nodev/nosuid/noexec e dependência
+de ordenação anterior ao Docker. Criados timer de 15 minutos e monitoramento
+de saúde a cada cinco minutos em `/etc/cron.d/n1rota-legal-healthcheck` (não havia
+agendamento anterior instalado); execução observada no journal. UDP443 foi
+permitido persistentemente no UFW para HTTP/3, inclusive IPv6. SSH preservado.
+
+Validação pública externa: ambos os sites HTTPS200, certificados válidos,
+HTTP308 e assets React200; oferta indisponível, acesso não autenticado401,
+webhook sem token ou com token inválido401, sem eventos financeiros. IPv4 e
+QUIC/HTTP3 externos200; origem IP/porta de requisições TCP comparada ao socket
+do kernel, sem aceitar IP falsificado. Os domínios **não publicam AAAA**:
+IPv6 público não foi declarado validado. IPv6 loopback e captura local foram
+verificados; publicar AAAA futuramente exige teste externo desse percurso.
+
+Preservação dos arquivos conferida após recriação do Caddy. Segmento real
+fechado normalizado/gzip, SHA-256 e cópia conferidos; restauração em diretório
+privado separado aprovada. Exportação autorizada de sete registros de validação,
+sem impressão dos dados; cópias temporárias de teste removidas. Retenção,
+descarte e hold/release verificados em acervo sintético isolado no volume,
+sem alterar relógio ou descartar registros vigentes do acervo real.
+
+Baselines finais iguais: contas, três concessões, RLS/policies e plano mensal
+29,90/draft. Zero assinaturas/pagamentos. Arquivos de ambiente e credenciais
+inalterados por hash; charges_enabled=false, enforce=false, gateway vazio.
+As minutas jurídicas permaneceram apenas no workspace local.
+
+Resultado: guarda operacional desde a implantação, sem prova retroativa.
+Reversão automática de contingência desarmada após aprovação das verificações;
+procedimento manual preservado. Risco residual: cópias no mesmo disco, sem
+recuperação garantida em perda total da VPS e sem canal externo novo de alertas.
+Não foi configurado ou contratado armazenamento externo.
