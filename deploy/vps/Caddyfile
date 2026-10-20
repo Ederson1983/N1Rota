@@ -19,7 +19,7 @@
 	encode zstd gzip
 	# Log de acesso minimizado: IP truncado (/24 e /48, suficiente para abuso por
 	# rede), sem navegador, origem nem query (UTMs e gclid/fbclid ficam fora).
-	# Cookie e Authorization já são omitidos pelo Caddy.
+	# Omitir todos os headers, inclusive o token do webhook Asaas e Set-Cookie.
 	log {args[0]} {
 		output stdout
 		format filter {
@@ -27,8 +27,8 @@
 			fields {
 				request>remote_ip ip_mask 24 48
 				request>client_ip ip_mask 24 48
-				request>headers>User-Agent delete
-				request>headers>Referer delete
+				request>headers delete
+				resp_headers delete
 				# Links de contratação são capacidades secretas; omitir também seu caminho.
 				request>uri regexp ^/(?:api/v1/sales/intents|contratar)/[A-Za-z0-9]+.*$|\?.*$ ""
 			}
