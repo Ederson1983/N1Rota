@@ -1,4 +1,4 @@
-import AxeBuilder from '../../../Nissitech-Site/node_modules/@axe-core/playwright/dist/index.mjs'
+import AxeBuilder from '@axe-core/playwright'
 import { test, expect, SITE, PUBLIC_APP, INTENT, DRIVER_KEY } from './fixture'
 import type { Locator, Page } from '@playwright/test'
 

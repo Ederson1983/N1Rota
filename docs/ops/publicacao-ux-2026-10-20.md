@@ -21,6 +21,11 @@ configurações afetadas e um script individual de reversão. A reversão restau
 o ambiente Compose anterior e recria somente web pela imagem preservada.
 Não restaura banco nem recria os processos Laravel.
 
+O primeiro build isolado detectou que o teste Axe importava uma dependência da
+pasta vizinha do site. A dependência de desenvolvimento `@axe-core/playwright`
+4.13.0 foi declarada no próprio frontend, e o teste passou a usar esse pacote.
+Essa correção de empacotamento não altera o JavaScript da aplicação.
+
 Mantêm-se Asaas ativo, cobranças e enforcement habilitados, plano de R$ 29,90,
 regras de sessão e documentos jurídicos. Por decisão do proprietário, e-mails
 permanecem com a configuração atual, sem testes de envio/recebimento e sem
