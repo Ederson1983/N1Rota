@@ -137,6 +137,36 @@ export function RegisterPage() {
           value={passwordConfirmation}
           onChange={(event) => setPasswordConfirmation(event.target.value)}
         />
+        <p className={styles.hint}>
+          Documentos da contratação:{' '}
+          <a
+            className={styles.link}
+            href="/documentos/terms_of_use"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Termos de Uso
+          </a>
+          {' · '}
+          <a
+            className={styles.link}
+            href="/documentos/subscription_contract"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Contrato de Assinatura
+          </a>
+          {' · '}
+          <a
+            className={styles.link}
+            href="/documentos/privacy_policy"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Política de Privacidade
+          </a>
+          .
+        </p>
         <Button type="submit" fullWidth loading={submitting} className={styles.submit}>
           Começar →
         </Button>

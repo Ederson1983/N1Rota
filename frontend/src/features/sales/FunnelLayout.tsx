@@ -53,6 +53,19 @@ export function FunnelLayout({ step, simulated = false, children }: FunnelLayout
 
       <footer className={styles.footer}>
         <span>N1Rota · Nissitech Soluções em Software LTDA.</span>
+        <nav className={styles.small} aria-label="Documentos da contratação">
+          <a href="/documentos/terms_of_use" target="_blank" rel="noopener noreferrer">
+            Termos de Uso
+          </a>
+          {' · '}
+          <a href="/documentos/subscription_contract" target="_blank" rel="noopener noreferrer">
+            Contrato de Assinatura
+          </a>
+          {' · '}
+          <a href="/documentos/privacy_policy" target="_blank" rel="noopener noreferrer">
+            Política de Privacidade
+          </a>
+        </nav>
         <CookiePreferencesButton />
       </footer>
       <CookieConsent />
