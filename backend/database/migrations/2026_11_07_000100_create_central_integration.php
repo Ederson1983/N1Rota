@@ -33,19 +33,19 @@ return new class extends Migration
             $table->string('aggregate_type', 32);
             $table->string('aggregate_id', 100);
             $table->bigInteger('aggregate_version');
-            $table->timestampTz('occurred_at');
+            $table->timestampTz('occurred_at', 6);
             $table->uuid('correlation_id');
             $table->boolean('backfill')->default(false);
             $table->jsonb('payload');
             $table->string('status', 12)->default('pending');
             $table->integer('attempts')->default(0);
-            $table->timestampTz('next_attempt_at');
+            $table->timestampTz('next_attempt_at', 6);
             $table->uuid('claim_token')->nullable();
-            $table->timestampTz('lease_until')->nullable();
+            $table->timestampTz('lease_until', 6)->nullable();
             $table->smallInteger('last_http_status')->nullable();
             $table->string('last_error', 300)->nullable();
-            $table->timestampTz('delivered_at')->nullable();
-            $table->timestampTz('created_at');
+            $table->timestampTz('delivered_at', 6)->nullable();
+            $table->timestampTz('created_at', 6);
 
             $table->unique(['aggregate_type', 'aggregate_id', 'aggregate_version']);
             $table->index(['status', 'next_attempt_at', 'id']);
@@ -74,8 +74,8 @@ return new class extends Migration
             $table->string('origin_reference', 300)->nullable();
             $table->jsonb('contact_preference')->nullable();
             $table->foreignUuid('created_by')->constrained('core.users')->restrictOnDelete();
-            $table->timestampTz('closed_at')->nullable();
-            $table->timestampsTz();
+            $table->timestampTz('closed_at', 6)->nullable();
+            $table->timestampsTz(6);
 
             $table->foreign('tenant_id')->references('id')->on('core.tenants')->restrictOnDelete();
             $table->unique(['tenant_id', 'id']);
@@ -95,7 +95,7 @@ return new class extends Migration
             // Mensagem da equipe recebida da Central (deduplicação do retorno).
             $table->uuid('central_message_id')->nullable()->unique();
             $table->foreignUuid('created_by')->nullable()->constrained('core.users')->restrictOnDelete();
-            $table->timestampTz('created_at');
+            $table->timestampTz('created_at', 6);
 
             $table->foreign(['tenant_id', 'ticket_id'])->references(['tenant_id', 'id'])->on('support.tickets')->restrictOnDelete();
             $table->index(['tenant_id', 'ticket_id', 'created_at']);
@@ -110,7 +110,7 @@ return new class extends Migration
             $table->string('protocol', 40);
             $table->string('outcome', 12);
             $table->string('note', 255)->nullable();
-            $table->timestampTz('received_at');
+            $table->timestampTz('received_at', 6);
         });
 
         Schema::table('billing.payment_transactions', function (Blueprint $table): void {
