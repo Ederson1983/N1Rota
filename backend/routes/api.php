@@ -13,12 +13,14 @@ use App\Http\Controllers\Api\V1\Admin\AdminPlanController;
 use App\Http\Controllers\Api\V1\Admin\AdminSessionController;
 use App\Http\Controllers\Api\V1\Admin\AdminSettingsController;
 use App\Http\Controllers\Api\V1\Admin\AdminSubscriptionController;
+use App\Http\Controllers\Api\V1\Admin\AdminSupportController;
 use App\Http\Controllers\Api\V1\Auth\EmailVerificationController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
 use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
 use App\Http\Controllers\Api\V1\BillingController;
 use App\Http\Controllers\Api\V1\BillingWebhookController;
+use App\Http\Controllers\Api\V1\CentralSupportUpdateController;
 use App\Http\Controllers\Api\V1\DailyTargetController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\DebtController;
@@ -41,6 +43,7 @@ use App\Http\Controllers\Api\V1\Sales\CheckoutIntentController;
 use App\Http\Controllers\Api\V1\Sales\FunnelBeaconController;
 use App\Http\Controllers\Api\V1\Sales\MarketingConfigController;
 use App\Http\Controllers\Api\V1\Sales\SimulatedCheckoutController;
+use App\Http\Controllers\Api\V1\SupportController;
 use App\Http\Controllers\Api\V1\TenantContextController;
 use App\Http\Controllers\Api\V1\VehicleController;
 use App\Http\Middleware\EnforceIdleTimeout;
@@ -107,6 +110,11 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::post('/', [ActivationController::class, 'activate'])->name('activate');
     });
 
+    // Retorno do atendimento da Nissitech Central (HMAC da integração, sem sessão).
+    Route::post('integrations/central/support-updates', CentralSupportUpdateController::class)
+        ->middleware('throttle:central-support-update')
+        ->name('integrations.central.support-updates');
+
     // Webhooks dos provedores de pagamento: autenticados pela assinatura do provedor, sem sessão.
     Route::post('billing/webhooks/{provider}', BillingWebhookController::class)
         ->where('provider', '[a-z_]{1,30}')
@@ -158,6 +166,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('evaluation/revocations/{revocation}/cancel', [AdminEvaluationController::class, 'cancelRevocation'])->whereUuid('revocation')->name('evaluation.revocation.cancel');
             });
             Route::get('audit', AdminAuditController::class)->name('audit');
+            // Suporte (somente leitura): o atendimento é feito na Nissitech Central (fila única).
+            Route::get('support', [AdminSupportController::class, 'index'])->name('support.index');
+            Route::get('support/{protocol}', [AdminSupportController::class, 'show'])->name('support.show');
         });
     });
 
@@ -169,6 +180,18 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->middleware([RequireStatefulSession::class, 'throttle:verification-resend'])
             ->name('auth.email.resend');
         Route::get('me', MeController::class)->name('me');
+
+        // Ajuda e suporte: disponível também com a assinatura em leitura (o titular sempre pede ajuda).
+        Route::middleware([RequireVerifiedEmail::class, 'tenant'])->prefix('support')->name('support.')->group(function (): void {
+            Route::get('tickets', [SupportController::class, 'index'])->name('tickets.index');
+            Route::get('tickets/{ticket}', [SupportController::class, 'show'])->whereUuid('ticket')->name('tickets.show');
+            Route::middleware('throttle:support-action')->group(function (): void {
+                Route::post('tickets', [SupportController::class, 'store'])->name('tickets.store');
+                Route::post('tickets/{ticket}/messages', [SupportController::class, 'reply'])->whereUuid('ticket')->name('tickets.reply');
+                Route::post('tickets/{ticket}/close', [SupportController::class, 'close'])->whereUuid('ticket')->name('tickets.close');
+                Route::post('contact-requests', [SupportController::class, 'contact'])->name('contact');
+            });
+        });
 
         Route::middleware([RequireVerifiedEmail::class, 'tenant', RequireWritableSubscription::class])->group(function (): void {
             Route::get('billing/subscription', [BillingController::class, 'show'])->name('billing.subscription.show');

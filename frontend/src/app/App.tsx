@@ -10,6 +10,7 @@ import { VerifyEmailPage } from '../features/auth/VerifyEmailPage'
 import { AdminAccountDetailPage } from '../features/admin/AdminAccountDetailPage'
 import { AdminAccountsPage } from '../features/admin/AdminAccountsPage'
 import { AdminAuditPage } from '../features/admin/AdminAuditPage'
+import { AdminSupportPage } from '../features/admin/AdminSupportPage'
 import { AdminFinancePage } from '../features/admin/AdminFinancePage'
 import { AdminLegalDocumentPage, AdminLegalPage } from '../features/admin/AdminLegalPage'
 import { AdminOverviewPage } from '../features/admin/AdminOverviewPage'
@@ -22,6 +23,7 @@ import { AdminFunnelPage } from '../features/admin/AdminFunnelPage'
 import { AdminLayout } from '../features/admin/AdminLayout'
 import { AdminSessionProvider } from '../features/admin/AdminSession'
 import { SubscriptionPage } from '../features/billing/SubscriptionPage'
+import { SupportPage, SupportTicketPage } from '../features/support/SupportPage'
 import { EvaluationPage } from '../features/evaluation/EvaluationPage'
 import { CostsPage } from '../features/costs/CostsPage'
 import { DailyTargetPage } from '../features/dailyTarget/DailyTargetPage'
@@ -142,6 +144,8 @@ export function AppRoutes() {
         <Route path="mei" element={<MeiPage />} />
         <Route path="relatorios" element={<ReportsPage />} />
         <Route path="assinatura" element={<SubscriptionPage />} />
+        <Route path="suporte" element={<SupportPage />} />
+        <Route path="suporte/:id" element={<SupportTicketPage />} />
         <Route path="avaliar" element={<EvaluationPage />} />
       </Route>
       <Route
@@ -163,6 +167,7 @@ export function AppRoutes() {
         <Route path="planos" element={<AdminPlansPage />} />
         <Route path="termos" element={<AdminLegalPage />} />
         <Route path="termos/:id" element={<AdminLegalDocumentPage />} />
+        <Route path="suporte" element={<AdminSupportPage />} />
         <Route path="auditoria" element={<AdminAuditPage />} />
         <Route path="configuracoes" element={<AdminSettingsPage />} />
         {/* Endereços anteriores do painel. */}

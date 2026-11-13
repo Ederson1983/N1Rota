@@ -19,6 +19,9 @@ final class ProcessAccountDeletion
 {
     /** Ordem de filhos para pais, respeitando as FKs compostas. */
     private const TENANT_TABLES = [
+        // Suporte: mensagens antes dos protocolos (FK). O retorno já entregue pela Central não guarda dados do titular.
+        'support.messages',
+        'support.tickets',
         'finance.personal_expense_payments',
         'finance.personal_expenses',
         'finance.debt_installments',

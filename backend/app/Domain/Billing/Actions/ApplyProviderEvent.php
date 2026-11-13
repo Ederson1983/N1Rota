@@ -221,6 +221,10 @@ final class ApplyProviderEvent
         $transaction->status = $status;
         $transaction->failure_reason = $event->failureReason;
         $transaction->occurred_at = $event->occurredAt;
+        // Vencimento informado pelo provedor (projeção da cobrança na Nissitech Central).
+        if ($event->dueDate !== null) {
+            $transaction->due_date = $event->dueDate->toDateString();
+        }
         $transaction->payment_event_id = $paymentEventId;
         $transaction->save();
 

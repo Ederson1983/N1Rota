@@ -16,6 +16,7 @@ const LINKS = [
   { to: '/admin/aquisicao', label: 'Aquisição' },
   { to: '/admin/planos', label: 'Planos' },
   { to: '/admin/termos', label: 'Contratos e termos' },
+  { to: '/admin/suporte', label: 'Suporte' },
   { to: '/admin/auditoria', label: 'Auditoria' },
   { to: '/admin/configuracoes', label: 'Configurações' },
 ]

@@ -70,6 +70,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { id: 'profile', label: 'Meu perfil', icon: 'user', to: '/perfil' },
       { id: 'subscription', label: 'Assinatura', icon: 'card', to: '/assinatura' },
+      { id: 'support', label: 'Ajuda e suporte', icon: 'alert', to: '/suporte' },
     ],
   },
 ]

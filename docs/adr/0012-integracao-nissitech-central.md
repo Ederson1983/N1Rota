@@ -1,0 +1,70 @@
+# ADR-0012 — Integração com a Nissitech Central (v6.3)
+
+- **Situação:** aceita na branch `feat/integracao-central` (07/11/2026). Ativar em produção depende
+  de autorização própria, de URL pública da Central e de credencial emitida por ela.
+- **Referência:** projeto "Nissitech Central — Projeto Integrado v6.3", §§53–62; contrato HTTP na
+  Central em `docs/central/produtos.md` e `docs/central/suporte-integrado.md` (repositório Nissitech-Site).
+
+## Contexto
+
+A Central consolida assinaturas, cobranças e recebimentos dos produtos e coordena o suporte. O
+N1Rota continua dono do cliente, da assinatura, da cobrança, do acesso e do protocolo de suporte.
+A Central não escreve nesses dados: recebe fatos e devolve só o andamento do atendimento.
+
+## Decisão
+
+1. **Outbox transacional.** `integration.central_outbox` recebe o evento **na mesma transação** do
+   fato: observadores de `billing.subscriptions` e `billing.payment_transactions` e as ações de
+   suporte. A versão do agregado (`integration.central_aggregates`) cresce por registro publicado.
+   Um rollback do fato desfaz o evento.
+2. **Despacho fora da transação.** `n1rota:central:dispatch` (agendado a cada minuto):
+   - reivindica um lote com `claim_token` + lease;
+   - envia ao endpoint `POST {N1ROTA_CENTRAL_URL}/api/v1/integrations/products/n1rota/events`, assinado com
+     `X-Nissitech-Key-Id`, `X-Nissitech-Timestamp` e `X-Nissitech-Signature: sha256=HMAC(segredo, ts + "." + corpo)`.
+
+   O desfecho segue a resposta:
+
+   | Resposta | Desfecho |
+   |---|---|
+   | 202/200 | entregue |
+   | 409/422 | falha visível |
+   | demais, ou timeout | nova tentativa com backoff |
+
+   Lease vencido volta à fila. A Central deduplica por `event_id`. Central fora do ar nunca desfaz
+   nem bloqueia a operação do produto.
+3. **Pagamento sem taxa inventada.** `payment.confirmed` leva `gross` e omite `fee`/`net` quando o
+   provedor não os informou; a Central registra "taxa desconhecida" em vez de zero.
+4. **Carga inicial explícita.** `n1rota:central:backfill --confirm` publica assinaturas e cobranças
+   existentes com `backfill: true` e os mesmos ids.
+5. **Suporte nasce no produto.**
+   - `support.tickets` e `support.messages` têm RLS forçado por titular.
+   - Protocolo `N1R-AAMMDD-XXXXXX`.
+   - O titular abre, acompanha, responde e encerra em **Ajuda e suporte**. Pedido de contato é
+     `kind = contact`.
+6. **Retorno da equipe.** `POST /api/v1/integrations/central/support-updates`:
+   - autenticado pela mesma credencial (HMAC, janela de 5 min);
+   - deduplicado por `update_id` em `support.central_updates`: mesmo corpo responde 200; corpo
+     diferente responde 409;
+   - o titular é resolvido pelo protocolo (`support.tenant_for_protocol`, que devolve só o `tenant_id`);
+   - o andamento só avança com versão maior: status antigo responde `stale`;
+   - a mensagem da equipe é gravada uma vez (`central_message_id` único).
+7. **Fila única.** O painel Nissitech (`/admin/suporte`) só consulta (funções `admin.support_*`,
+   SECURITY DEFINER) e leva a "Atender na Central" (`N1ROTA_CENTRAL_ADMIN_URL/painel/produtos?protocolo=…`).
+   Não há edição de atendimento no produto, para não existirem duas filas com estados divergentes.
+8. **LGPD.** A exclusão de conta remove `support.messages` e `support.tickets` do titular, que entram
+   em `ProcessAccountDeletion::TENANT_TABLES`. Os eventos já entregues à Central seguem a política de
+   retenção dela.
+
+## Configuração
+
+`N1ROTA_CENTRAL_URL`, `N1ROTA_CENTRAL_KEY_ID`, `N1ROTA_CENTRAL_SECRET` e `N1ROTA_CENTRAL_ADMIN_URL`.
+Sem URL ou credencial, a outbox acumula, o comando informa "não configurado" e nada falha. O
+segredo nunca é registrado em log.
+
+## Consequências e pendências
+
+- O acesso da equipe ao painel sem segunda senha (OAuth2 + PKCE com a Central, escopo `staff`) é
+  um marco separado (IAM-01 da matriz).
+- A conexão real entre ambientes exige a URL pública da Central e a credencial. Os testes
+  (`tests/Feature/Central/CentralIntegrationTest.php`) cobrem o contrato com um servidor HTTP
+  simulado; não equivalem à integração em produção.

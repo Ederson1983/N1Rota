@@ -5,6 +5,9 @@ namespace App\Providers;
 use App\Domain\Billing\Gateway\Asaas\AsaasClient;
 use App\Domain\Billing\Gateway\Asaas\AsaasGateway;
 use App\Domain\Billing\Gateway\SimulatedGateway;
+use App\Domain\Billing\Models\PaymentTransaction;
+use App\Domain\Billing\Models\Subscription;
+use App\Domain\Central\BillingEventsObserver;
 use App\Domain\Tenancy\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\CommandFinished;
@@ -52,6 +55,12 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Model::shouldBeStrict(! $this->app->isProduction());
+
+        // Nissitech Central: fatos do billing vão para a outbox na mesma transação em que são gravados.
+        Subscription::created(fn (Subscription $s) => $this->app->make(BillingEventsObserver::class)->subscriptionCreated($s));
+        Subscription::updated(fn (Subscription $s) => $this->app->make(BillingEventsObserver::class)->subscriptionUpdated($s));
+        PaymentTransaction::created(fn (PaymentTransaction $t) => $this->app->make(BillingEventsObserver::class)->transactionCreated($t));
+        PaymentTransaction::updated(fn (PaymentTransaction $t) => $this->app->make(BillingEventsObserver::class)->transactionUpdated($t));
 
         Password::defaults(
             fn () => Password::min(config('n1rota.auth.password_min_length'))->letters()->numbers(),
@@ -154,6 +163,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('report-pdf', fn (Request $request) => Limit::perMinute(10)->by((string) $request->user()?->getAuthIdentifier()));
 
         RateLimiter::for('billing-webhook', fn (Request $request) => Limit::perMinute(300)->by(self::clientKey($request)));
+        RateLimiter::for('central-support-update', fn (Request $request) => Limit::perMinute(300)->by('central|'.self::clientKey($request)));
+        RateLimiter::for('support-action', fn (Request $request) => Limit::perMinute(20)->by('support|'.$request->user()?->getAuthIdentifier()));
 
         // Funil comercial: identificação limitada por IP e por e-mail; consultas e beacon por IP.
         RateLimiter::for('sales-intent', function (Request $request) {

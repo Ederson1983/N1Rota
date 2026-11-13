@@ -40,6 +40,23 @@ return [
      * movimenta dinheiro. Com enforce=false
      * (padrão, até o lançamento comercial) todo tenant tem acesso completo.
      */
+    /*
+     * Nissitech Central (v6.3): eventos de assinatura, cobrança, pagamento e suporte por outbox, e
+     * retorno do atendimento. Sem URL/credencial a outbox acumula e nada falha no produto.
+     */
+    'central' => [
+        'url' => rtrim((string) env('N1ROTA_CENTRAL_URL', ''), '/'),
+        'product_id' => 'n1rota',
+        'environment' => (string) env('N1ROTA_CENTRAL_ENVIRONMENT', env('APP_ENV') === 'production' ? 'production' : 'sandbox'),
+        'key_id' => (string) env('N1ROTA_CENTRAL_KEY_ID', ''),
+        'secret' => (string) env('N1ROTA_CENTRAL_SECRET', ''),
+        // Endereço do painel da Central para o "Atender na Central" do administrativo.
+        'admin_url' => rtrim((string) env('N1ROTA_CENTRAL_ADMIN_URL', ''), '/'),
+        'batch' => 20,
+        'timeout_seconds' => 10,
+        'window_seconds' => 300,
+    ],
+
     'billing' => [
         // Planos de teste (e publicação sem provedor real) só em desenvolvimento e testes.
         'development_catalog' => in_array(env('APP_ENV', 'production'), ['local', 'testing'], true),
@@ -170,7 +187,7 @@ return [
         // Comandos executados com a identidade dona do schema.
         'schema_commands' => ['migrate', 'migrate:fresh', 'migrate:install', 'migrate:refresh', 'migrate:reset', 'migrate:rollback', 'migrate:status', 'db:seed', 'db:wipe', 'schema:dump', 'n1rota:billing:plan'],
         // Schemas em que toda tabela com tenant_id precisa de RLS forçado.
-        'rls_schemas' => ['finance', 'vehicle', 'billing', 'evaluation'],
+        'rls_schemas' => ['finance', 'vehicle', 'billing', 'evaluation', 'support'],
         // Banco acessível só pela rede interna da stack (deploy/n1rota/compose.yml).
         'private_network' => (bool) env('N1ROTA_DB_PRIVATE_NETWORK', false),
     ],

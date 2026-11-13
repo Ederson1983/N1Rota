@@ -22,5 +22,9 @@ Schedule::command('n1rota:billing:reconcile')->dailyAt('05:00')->withoutOverlapp
 // Cache em banco: remove entradas vencidas (chaves dos limitadores por cliente não ficam guardadas).
 Schedule::command('n1rota:cache:prune-expired')->hourly()->withoutOverlapping();
 
+// Nissitech Central: envia a outbox de eventos (assinatura, cobrança, pagamento, suporte). Sem
+// configuração os eventos ficam pendentes; nada no produto depende da Central.
+Schedule::command('n1rota:central:dispatch')->everyMinute()->withoutOverlapping();
+
 // Cortesias: aviso confirmado antes de contar 7 dias; worker envia os e-mails.
 Schedule::command('n1rota:evaluation:maintain')->everyMinute()->withoutOverlapping();

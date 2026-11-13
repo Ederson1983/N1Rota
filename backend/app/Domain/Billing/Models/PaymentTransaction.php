@@ -36,6 +36,7 @@ class PaymentTransaction extends Model
     protected $attributes = [
         'failure_reason' => null,
         'payment_event_id' => null,
+        'due_date' => null,
     ];
 
     protected function casts(): array
@@ -45,6 +46,7 @@ class PaymentTransaction extends Model
             'amount' => 'decimal:2',
             'status' => PaymentStatus::class,
             'occurred_at' => 'immutable_datetime',
+            'due_date' => 'immutable_date',
         ];
     }
 }
