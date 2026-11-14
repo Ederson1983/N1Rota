@@ -46,6 +46,9 @@ return [
      */
     'central' => [
         'url' => rtrim((string) env('N1ROTA_CENTRAL_URL', ''), '/'),
+        // Endereço da Central visto pelo navegador (autorização do acesso da equipe), quando difere do
+        // endereço usado servidor a servidor (rede interna). Vazio = o mesmo de url.
+        'public_url' => rtrim((string) env('N1ROTA_CENTRAL_PUBLIC_URL', ''), '/'),
         'product_id' => 'n1rota',
         'environment' => (string) env('N1ROTA_CENTRAL_ENVIRONMENT', env('APP_ENV') === 'production' ? 'production' : 'sandbox'),
         'key_id' => (string) env('N1ROTA_CENTRAL_KEY_ID', ''),

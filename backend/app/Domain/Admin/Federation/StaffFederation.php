@@ -86,7 +86,9 @@ final class StaffFederation
 
         $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
 
-        return config('n1rota.central.url').'/oauth/authorize?'.http_build_query([
+        $browserBase = (string) config('n1rota.central.public_url') !== '' ? (string) config('n1rota.central.public_url') : (string) config('n1rota.central.url');
+
+        return $browserBase.'/oauth/authorize?'.http_build_query([
             'client_id' => config('n1rota.central.oauth_client_id'), 'redirect_uri' => config('n1rota.central.oauth_redirect_uri'),
             'response_type' => 'code', 'scope' => 'staff', 'state' => $state, 'code_challenge' => $challenge, 'code_challenge_method' => 'S256',
         ]);
