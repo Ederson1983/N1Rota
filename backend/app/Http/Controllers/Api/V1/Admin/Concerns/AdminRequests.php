@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Admin\Concerns;
 
 use App\Domain\Admin\Enums\AdminPermission;
+use App\Domain\Admin\Federation\StaffFederation;
 use App\Domain\Admin\Models\AdminUser;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -28,7 +29,8 @@ trait AdminRequests
     {
         $admin = $this->admin($request);
 
-        if (! $admin->role->can($permission)) {
+        // Sessão aberta pela Central: papel local ∩ concessão (StaffFederation).
+        if (! StaffFederation::can($request, $admin, $permission)) {
             throw new AccessDeniedHttpException('Seu papel no painel não permite esta ação.');
         }
 

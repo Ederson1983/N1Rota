@@ -53,7 +53,10 @@ const TEAM: Record<string, string> = {
 export function AdminSupportPage() {
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<'open' | 'closed' | ''>('open')
-  const [selected, setSelected] = useState<string | null>(null)
+  // Link da Central ("Ver no administrativo do produto"): abre direto a conversa do protocolo.
+  const [selected, setSelected] = useState<string | null>(() =>
+    new URLSearchParams(window.location.search).get('protocolo'),
+  )
   const loader = useCallback(
     (signal: AbortSignal) =>
       apiRequest<{ data: SupportRow[]; meta: { current_page: number; last_page: number } }>(

@@ -52,6 +52,12 @@ return [
         'secret' => (string) env('N1ROTA_CENTRAL_SECRET', ''),
         // Endereço do painel da Central para o "Atender na Central" do administrativo.
         'admin_url' => rtrim((string) env('N1ROTA_CENTRAL_ADMIN_URL', ''), '/'),
+        // Acesso da equipe (OAuth2 Authorization Code + PKCE S256, scope staff). O emissor é conferido no staff/me.
+        'issuer' => rtrim((string) env('N1ROTA_CENTRAL_ISSUER', env('N1ROTA_CENTRAL_URL', '')), '/'),
+        'oauth_client_id' => (string) env('N1ROTA_CENTRAL_OAUTH_CLIENT_ID', ''),
+        'oauth_client_secret' => (string) env('N1ROTA_CENTRAL_OAUTH_CLIENT_SECRET', ''),
+        'oauth_redirect_uri' => (string) env('N1ROTA_CENTRAL_OAUTH_REDIRECT_URI', rtrim((string) env('APP_URL', ''), '/').'/api/v1/admin/sso/callback'),
+        'revalidate_seconds' => 60,
         'batch' => 20,
         'timeout_seconds' => 10,
         'window_seconds' => 300,

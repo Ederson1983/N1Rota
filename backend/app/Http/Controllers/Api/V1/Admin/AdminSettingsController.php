@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Domain\Admin\Federation\StaffFederation;
 use App\Domain\Billing\Gateway\GatewayRegistry;
 use App\Domain\Privacy\RetentionPolicy;
 use App\Http\Controllers\Api\V1\Admin\Concerns\AdminRequests;
@@ -31,7 +32,7 @@ final class AdminSettingsController extends Controller
                 'name' => $this->admin($request)->name,
                 'role' => $this->admin($request)->role->value,
                 'role_label' => $this->admin($request)->role->label(),
-                'permissions' => array_map(fn ($permission) => $permission->value, $this->admin($request)->role->permissions()),
+                'permissions' => array_map(fn ($permission) => $permission->value, StaffFederation::permissions($request, $this->admin($request))),
             ],
             'billing' => [
                 'gateway' => $gateway === null ? null : ['name' => $gateway->name(), 'simulated' => $gateway->isSimulated()],

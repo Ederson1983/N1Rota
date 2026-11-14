@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminOverviewController;
 use App\Http\Controllers\Api\V1\Admin\AdminPlanController;
 use App\Http\Controllers\Api\V1\Admin\AdminSessionController;
 use App\Http\Controllers\Api\V1\Admin\AdminSettingsController;
+use App\Http\Controllers\Api\V1\Admin\AdminSsoController;
 use App\Http\Controllers\Api\V1\Admin\AdminSubscriptionController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupportController;
 use App\Http\Controllers\Api\V1\Auth\EmailVerificationController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
 use App\Http\Controllers\Api\V1\BillingController;
 use App\Http\Controllers\Api\V1\BillingWebhookController;
+use App\Http\Controllers\Api\V1\CentralStaffEventController;
 use App\Http\Controllers\Api\V1\CentralSupportUpdateController;
 use App\Http\Controllers\Api\V1\DailyTargetController;
 use App\Http\Controllers\Api\V1\DashboardController;
@@ -53,6 +55,7 @@ use App\Http\Middleware\EnsureGuest;
 use App\Http\Middleware\RequireStatefulSession;
 use App\Http\Middleware\RequireVerifiedEmail;
 use App\Http\Middleware\RequireWritableSubscription;
+use App\Http\Middleware\RevalidateStaffFederation;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function (): void {
@@ -114,6 +117,10 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     Route::post('integrations/central/support-updates', CentralSupportUpdateController::class)
         ->middleware('throttle:central-support-update')
         ->name('integrations.central.support-updates');
+    // Encerramento de acesso federado da equipe avisado pela Central (HMAC da integração).
+    Route::post('integrations/central/staff-events', CentralStaffEventController::class)
+        ->middleware('throttle:central-support-update')
+        ->name('integrations.central.staff-events');
 
     // Webhooks dos provedores de pagamento: autenticados pela assinatura do provedor, sem sessão.
     Route::post('billing/webhooks/{provider}', BillingWebhookController::class)
@@ -124,8 +131,12 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     // Painel Nissitech: guard "admin", independente dos tenants dos motoristas.
     Route::prefix('admin')->name('admin.')->middleware(RequireStatefulSession::class)->group(function (): void {
         Route::post('auth/login', [AdminSessionController::class, 'store'])->middleware('throttle:admin-login')->name('login');
+        // Acesso pela Nissitech Central: estado e confirmação única da conta local (sem sessão autenticada ainda).
+        Route::get('sso/status', [AdminSsoController::class, 'status'])->name('sso.status');
+        Route::get('sso/pending', [AdminSsoController::class, 'pending'])->name('sso.pending');
+        Route::post('sso/link', [AdminSsoController::class, 'link'])->middleware('throttle:admin-login')->name('sso.link');
 
-        Route::middleware(['auth:admin', EnsureActiveAdmin::class, EnforceIdleTimeout::class.':admin'])->group(function (): void {
+        Route::middleware(['auth:admin', EnsureActiveAdmin::class, EnforceIdleTimeout::class.':admin', RevalidateStaffFederation::class])->group(function (): void {
             Route::post('auth/logout', [AdminSessionController::class, 'destroy'])->name('logout');
             Route::get('me', [AdminSessionController::class, 'show'])->name('me');
             Route::get('accounts', [AdminAccountController::class, 'index'])->name('accounts.index');

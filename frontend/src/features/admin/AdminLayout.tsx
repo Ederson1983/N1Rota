@@ -58,6 +58,7 @@ export function AdminLayout() {
         <div className={styles.user}>
           <span>
             {admin.name} · {admin.role_label}
+            {admin.federated && <> · pela Nissitech Central</>}
           </span>
           <Button variant="subtle" icon="logout" onClick={() => void signOut()}>
             Sair

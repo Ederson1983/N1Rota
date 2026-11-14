@@ -10,6 +10,8 @@ export interface AdminProfile {
   /** Permissões do papel (o servidor confere de novo em cada ação). */
   permissions: AdminPermission[]
   simulated_by_default: boolean
+  /** Entrada pela Nissitech Central (sem senha local): nome lá e última conferência da concessão. */
+  federated?: { central_name: string | null; grant_version: number; verified_at: string } | null
 }
 
 export type AdminPermission =
@@ -217,3 +219,33 @@ export async function fetchAdminFunnel(days: number, simulated: boolean, signal?
     })
   ).data
 }
+
+/** Acesso pela Nissitech Central: disponível neste ambiente? */
+export async function fetchSsoStatus(): Promise<boolean> {
+  return (await apiRequest<{ data: { enabled: boolean } }>('/admin/sso/status')).data.enabled
+}
+
+/** Pedido de vínculo pendente (primeira entrada de uma pessoa da Central). */
+export async function fetchSsoPending(): Promise<{
+  name: string | null
+  expires_at: string
+} | null> {
+  return (
+    await apiRequest<{ data: { name: string | null; expires_at: string } | null }>(
+      '/admin/sso/pending',
+    )
+  ).data
+}
+
+/** Confirma, uma única vez, a conta local do painel para a pessoa da Central. */
+export async function linkSsoIdentity(email: string, password: string): Promise<string> {
+  return (
+    await apiRequest<{ data: { destination: string } }>('/admin/sso/link', {
+      method: 'POST',
+      body: { email, password },
+    })
+  ).data.destination
+}
+
+/** Início do acesso pela Central (navegação de página, não chamada da API). */
+export const SSO_START_URL = '/api/v1/admin/sso/start?destino=%2Fadmin'

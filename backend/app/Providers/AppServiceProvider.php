@@ -148,6 +148,9 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('verification-link', fn (Request $request) => Limit::perMinute(10)->by(self::clientKey($request)));
 
+        // Navegação do acesso pela Nissitech Central (início e retorno): por cliente, sem e-mail.
+        RateLimiter::for('admin-sso', fn (Request $request) => [Limit::perMinute(30)->by('admin-sso|'.self::clientKey($request)), Limit::perHour(300)->by('admin-sso-h|'.self::clientKey($request))]);
+
         RateLimiter::for('admin-login', function (Request $request) {
             $email = mb_strtolower((string) $request->input('email'));
 

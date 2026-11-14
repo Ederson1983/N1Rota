@@ -57,14 +57,48 @@ A Central não escreve nesses dados: recebe fatos e devolve só o andamento do a
 
 ## Configuração
 
-`N1ROTA_CENTRAL_URL`, `N1ROTA_CENTRAL_KEY_ID`, `N1ROTA_CENTRAL_SECRET` e `N1ROTA_CENTRAL_ADMIN_URL`.
+`N1ROTA_CENTRAL_URL`, `N1ROTA_CENTRAL_KEY_ID`, `N1ROTA_CENTRAL_SECRET` e `N1ROTA_CENTRAL_ADMIN_URL`; para o
+acesso da equipe, `N1ROTA_CENTRAL_ISSUER` (padrão: a URL da Central), `N1ROTA_CENTRAL_OAUTH_CLIENT_ID`,
+`N1ROTA_CENTRAL_OAUTH_CLIENT_SECRET` e `N1ROTA_CENTRAL_OAUTH_REDIRECT_URI` (padrão: `APP_URL` +
+`/api/v1/admin/sso/callback`).
 Sem URL ou credencial, a outbox acumula, o comando informa "não configurado" e nada falha. O
 segredo nunca é registrado em log.
 
+## Acesso da equipe pela Central (IAM-01)
+
+A equipe autenticada na Central abre o painel sem segunda senha. Contrato do lado da Central em
+`docs/central/identidade-federada.md` (Nissitech-Site); migration
+`2026_11_08_000100_create_staff_federation`.
+
+- **Início** `GET /api/v1/admin/sso/start?destino=/admin/...` (rota web, sessão do painel): `state`
+  e `code_verifier` por tentativa, só na sessão (até 5 tentativas, 10 min); destino só interno
+  (`/admin...`, sem `//`). Redireciona para `/oauth/authorize` da Central com PKCE S256 e scope
+  `staff`.
+- **Retorno** `GET /api/v1/admin/sso/callback`: `state` de uso único; troca do code no backend
+  (`/oauth/token`) e `GET /api/v1/staff/me`; confere emissor, produto, ambiente e scope. O token de
+  5 minutos não é guardado. Recusas voltam ao login com
+  `?sso=state_invalid|denied|exchange_failed|account_disabled`.
+- **Vínculo** (`core.staff_identities`): issuer + subject → conta do painel. Na primeira entrada a
+  própria pessoa confirma e-mail e senha do painel **uma vez** (`POST /api/v1/admin/sso/link`); o
+  e-mail sozinho nunca vincula e uma conta local tem um único subject por emissor. Depois, nenhuma senha.
+- **Sessão federada** (`core.staff_federated_sessions`): permissões efetivas = papel local ∩
+  concessão da Central (`StaffFederation::permissions`, usado em `requirePermission`, conta, perfil e
+  configurações). O proprietário da Central não vira proprietário aqui.
+- **Revalidação** (`RevalidateStaffFederation`, grupo autenticado do painel): a cada 60 s e antes
+  de todo método que altera estado, `POST /api/v1/integrations/products/n1rota/staff/verify` com o
+  HMAC da integração. Inativa → 401 `federation_ended`; Central indisponível → ação sensível
+  recusada com 503 `federation_unverifiable` dentro da janela e sessão encerrada depois dela. Logout
+  não depende da Central. Login por senha local não é afetado.
+- **Aviso** `POST /api/v1/integrations/central/staff-events` (`staff.federation_ended`, HMAC,
+  deduplicado por `event_id` em `core.staff_federation_events`): a sessão termina na próxima requisição.
+- **Telas:** login com "Entrar com a Nissitech Central" (só quando configurado), "Vincular à
+  Nissitech Central", indicação "pela Nissitech Central" no cabeçalho; `/admin/suporte?protocolo=`
+  abre a conversa do protocolo vindo da Central.
+- Sessões dos motoristas não são tocadas.
+- Testes: `tests/Feature/Central/StaffFederationTest.php` (Central simulada por `Http::fake`).
+
 ## Consequências e pendências
 
-- O acesso da equipe ao painel sem segunda senha (OAuth2 + PKCE com a Central, escopo `staff`) é
-  um marco separado (IAM-01 da matriz).
 - A conexão real entre ambientes exige a URL pública da Central e a credencial. Os testes
   (`tests/Feature/Central/CentralIntegrationTest.php`) cobrem o contrato com um servidor HTTP
   simulado; não equivalem à integração em produção.

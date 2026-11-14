@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Domain\Admin\AdminAudit;
 use App\Domain\Admin\Enums\AdminPermission;
+use App\Domain\Admin\Federation\StaffFederation;
 use App\Domain\Admin\Models\AdminUser;
 use App\Domain\Admin\Queries\AdminReadModel;
 use App\Domain\Identity\BrazilianPhone;
@@ -99,7 +100,7 @@ final class AdminAccountController extends Controller
         /** @var AdminUser $admin */
         $admin = $request->user('admin');
 
-        if (! $admin->role->can(AdminPermission::ManageAccounts)) {
+        if (! StaffFederation::can($request, $admin, AdminPermission::ManageAccounts)) {
             throw new AccessDeniedHttpException('Seu papel no painel não permite esta ação.');
         }
 
