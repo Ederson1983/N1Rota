@@ -44,8 +44,28 @@ final class BackfillCentralEvents extends Command
 
             return self::FAILURE;
         }
-        $payments = array_values(array_filter((array) $this->option('payment')));
-        $subscriptions = array_values(array_filter((array) $this->option('subscription')));
+        // Filtro informado vazio (ex.: --payment= com variável não preenchida) NUNCA vira carga geral:
+        // recusa antes de varrer titulares ou gravar na outbox. Carga geral = nenhum filtro informado.
+        $payments = (array) $this->option('payment');
+        $subscriptions = (array) $this->option('subscription');
+        foreach (['payment' => $payments, 'subscription' => $subscriptions] as $name => $values) {
+            foreach ($values as $value) {
+                if (! is_string($value) || preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', trim($value)) !== 1) {
+                    $this->error("--{$name} recebeu um valor vazio ou inválido: informe o id (UUID) de cada registro. Nada foi enfileirado.");
+
+                    return self::FAILURE;
+                }
+            }
+        }
+        $payments = array_values(array_map('trim', $payments));
+        $subscriptions = array_values(array_map('trim', $subscriptions));
+        foreach (['since', 'until'] as $name) {
+            if ($this->option($name) !== null && trim((string) $this->option($name)) === '') {
+                $this->error("--{$name} foi informado vazio. Nada foi enfileirado.");
+
+                return self::FAILURE;
+            }
+        }
         $since = $this->day((string) $this->option('since'), false);
         $until = $this->day((string) $this->option('until'), true);
         if ($since === false || $until === false) {

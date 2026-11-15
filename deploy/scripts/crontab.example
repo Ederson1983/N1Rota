@@ -13,3 +13,13 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # Com BACKUP_REMOTE configurado: restauração mensal a partir da cópia externa.
 # 0 5 1 * *  /srv/n1rota/repo/deploy/scripts/restore-from-remote.sh >> /var/log/nissitech/restore-check.log 2>&1
 */5 * * * * /srv/n1rota/repo/deploy/scripts/healthcheck.sh       >> /var/log/nissitech/health.log 2>&1
+
+# Nissitech Central (/srv/central, compose.prod.yaml do Nissitech-Site) — descomentar depois da
+# implantação. Backup a cada hora (RPO alvo 1 h) com envio ao destino externo e restauração semanal
+# isolada com conferência das chaves; falha (código ≠ 0) vai ao ALERT_WEBHOOK_URL.
+# /srv/central/backup.env: PG* da identidade dona, CENTRAL_BACKUP_DIR=/backups, CENTRAL_BACKUP_DESTINATION
+# (rótulo). A rede do banco é interna (sem saída): o envio ao destino externo é feito no host, com o
+# remoto rclone crypt (mesmo padrão do N1Rota, §5.1). keys.env = APP_KEY da Central (cópia do cofre).
+# CENTRAL_BACKUP_REMOTE=nissitech-crypt:central
+# 15 * * * *  docker run --rm --network nissitech-central-prod_database --env-file /srv/central/backup.env -v /var/backups/central:/backups -v /srv/central/backup.pass:/run/secrets/backup.pass:ro -v /srv/central/repo/infra/backup:/scripts:ro postgres:18.6-trixie bash /scripts/central-backup.sh >> /var/log/nissitech/central-backup.log 2>&1 && rclone copy /var/backups/central "$CENTRAL_BACKUP_REMOTE" --include "central-*.dump.gpg*" >> /var/log/nissitech/central-backup.log 2>&1 || curl -fsS -m 10 -d "Central: backup falhou" "$ALERT_WEBHOOK_URL"
+# 45 4 * * 0  CENTRAL_BACKUP_DIR=/var/backups/central CENTRAL_BACKUP_PASSPHRASE_FILE=/srv/central/backup.pass CENTRAL_APP_IMAGE=nissitech-central-app:prod CENTRAL_KEYS_ENV_FILE=/srv/central/keys.env /srv/central/repo/infra/backup/central-restore-test.sh >> /var/log/nissitech/central-restore.log 2>&1 || curl -fsS -m 10 -d "Central: restauração reprovada" "$ALERT_WEBHOOK_URL"

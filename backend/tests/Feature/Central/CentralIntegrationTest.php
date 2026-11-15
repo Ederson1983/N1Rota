@@ -205,6 +205,34 @@ final class CentralIntegrationTest extends TestCase
         $this->assertSame($liveRefund, json_decode($refund[0]->payload, true));
     }
 
+    public function test_filtro_vazio_ou_invalido_na_carga_recusa_antes_de_varrer_e_nao_vira_carga_geral(): void
+    {
+        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => 'central-teste', 'accept_terms' => true])->assertCreated();
+        $this->providerWebhook('payment_succeeded', ['amount' => '10.00'])->assertOk();
+        $txId = $this->asTenantOf($this->driver, fn () => (string) DB::scalar('select id from billing.payment_transactions'));
+        $before = DB::table('integration.central_outbox')->count();
+        $tenantScans = 0;
+        DB::listen(function ($query) use (&$tenantScans) {
+            if (str_contains($query->sql, 'core"."tenants') || str_contains($query->sql, 'core.tenants')) {
+                $tenantScans++;
+            }
+        });
+
+        foreach ([
+            ['--payment' => ['']], ['--payment' => [' ']], ['--payment' => [$txId, '']], ['--subscription' => ['']],
+            ['--subscription' => ['nao-e-uuid']], ['--payment' => [$txId], '--subscription' => ['']], ['--since' => ''], ['--until' => '  '],
+        ] as $filters) {
+            $this->artisan('n1rota:central:backfill', ['--confirm' => true] + $filters)->assertFailed();
+        }
+        $this->assertSame($before, DB::table('integration.central_outbox')->count(), 'nenhum evento gravado');
+        $this->assertSame(0, DB::table('integration.central_outbox')->where('backfill', true)->count());
+        $this->assertSame(0, $tenantScans, 'a recusa vem antes de varrer titulares');
+
+        // O recorte válido continua funcionando, e a carga geral só sem nenhum filtro.
+        $this->artisan('n1rota:central:backfill', ['--confirm' => true, '--payment' => [$txId]])->assertSuccessful();
+        $this->assertSame(3, DB::table('integration.central_outbox')->where('backfill', true)->count());
+    }
+
     public function test_envio_agendado_so_existe_depois_da_ativacao_explicita(): void
     {
         $dispatch = fn () => collect(app(Schedule::class)->events())->first(fn ($e) => str_contains((string) $e->command, 'n1rota:central:dispatch'));

@@ -143,6 +143,26 @@ C=(docker compose --project-directory /srv/n1rota -f /srv/n1rota/repo/deploy/n1r
 
 Dados gravados entre o backup e a recuperação são perdidos; avalie antes.
 
+**Reversão da integração com a Nissitech Central (preservando dados):** para a versão com a
+integração (ADR-0012), **não** use a restauração acima como primeira opção. Em ordem:
+
+1. Interromper o envio, sem trocar a versão: `N1ROTA_CENTRAL_SCHEDULED_DISPATCH=false` no
+   `.env.production` e `docker compose … up -d app worker scheduler` (recria com o ambiente novo).
+   Os eventos continuam gravados na outbox; o produto segue operando.
+2. Revogar a credencial, se necessário: esvaziar `N1ROTA_CENTRAL_SECRET` (e/ou desativar a
+   integração na Central). Entregas param; nada se perde.
+3. Só se a própria versão tiver defeito: `deploy-n1rota.sh <versão anterior>` **sem** `pg_restore`.
+   As migrations da integração são aditivas (esquemas `integration` e `support`, tabelas
+   `core.staff_*`); a versão anterior as ignora — a auditoria de RLS dela só confere os esquemas
+   que conhece — e assinaturas, cobranças e pagamentos continuam no esquema `billing`. Os eventos já
+   gravados ficam na outbox. Enquanto a versão anterior roda, novos fatos não entram na outbox:
+   ao voltar à versão com integração, cubra a janela com
+   `n1rota:central:backfill --dry-run --since=<data da reversão>` e depois `--confirm`.
+4. Restaurar o backup do deploy só em caso de dado corrompido — aí vale o aviso acima.
+
+Antes de implantar, anote a versão em produção (`grep N1ROTA_VERSION /srv/n1rota/.env.compose`;
+o `deploy-n1rota.sh` também registra "anterior" no log).
+
 ### 5.1 Nissitech Backups (rclone crypt + Google Drive)
 
 O dump nunca sai da VPS em texto puro: `BACKUP_REMOTE` precisa apontar para um remoto

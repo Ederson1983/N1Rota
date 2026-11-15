@@ -104,4 +104,22 @@ n1rota.nissitec.com.br {
 # 	}
 # }
 
+# Nissitech Central (stack em /srv/central: compose.prod.yaml do Nissitech-Site, web em 127.0.0.1:58180).
+# Fica comentado até: 1) existir o registro DNS admin.nissitec.com.br apontando para esta VPS; 2) a
+# Central estar no ar (curl -s http://127.0.0.1:58180/nginx-health = ok). No .env.production da Central:
+# CENTRAL_APP_URL=https://admin.nissitec.com.br, CENTRAL_SESSION_DOMAIN=admin.nissitec.com.br e
+# CENTRAL_TRUSTED_PROXIES = sub-rede application (padrão 172.31.80.0/24). Health do Caddy pelo nginx
+# (o /api/v1/health da Central é para o supervisor; um agendador parado não deve tirar o painel do ar).
+# O N1Rota fala com a Central por este endereço público (N1ROTA_CENTRAL_URL), e a Central com o N1Rota
+# por https://n1rota.nissitec.com.br.
+#
+# admin.nissitec.com.br {
+# 	import seguranca central_operational
+# 	header X-Robots-Tag "noindex, nofollow"
+# 	reverse_proxy 127.0.0.1:58180 {
+# 		health_uri /nginx-health
+# 		health_interval 30s
+# 	}
+# }
+
 # Novo produto: um bloco por subdomínio apontando para a stack dele na rede nissitech_edge.
