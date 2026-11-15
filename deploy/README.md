@@ -160,6 +160,10 @@ integração (ADR-0012), **não** use a restauração acima como primeira opçã
    `n1rota:central:backfill --dry-run --since=<data da reversão>` e depois `--confirm`.
 4. Restaurar o backup do deploy só em caso de dado corrompido — aí vale o aviso acima.
 
+Na implantação da integração (15/11/2026) o código chegou à VPS por `git bundle` (a VPS não tem
+chave de leitura do GitHub): `git -C /srv/n1rota/repo remote set-url origin /srv/n1rota/release-<sha>.bundle`,
+`deploy-n1rota.sh <sha>` e, ao final, `remote set-url origin git@github.com:Ederson1983/N1Rota.git`.
+
 Antes de implantar, anote a versão em produção (`grep N1ROTA_VERSION /srv/n1rota/.env.compose`;
 o `deploy-n1rota.sh` também registra "anterior" no log).
 

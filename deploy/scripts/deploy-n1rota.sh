@@ -16,6 +16,9 @@ BASE="${N1ROTA_BASE:-/srv/n1rota}"
 ENV_COMPOSE="$BASE/.env.compose"
 COMPOSE=(docker compose --project-directory "$BASE" -f "$BASE/repo/deploy/n1rota/compose.yml" --env-file "$ENV_COMPOSE")
 export N1ROTA_VERSION="$VERSION"
+# O web acompanha a mesma versão: com N1ROTA_WEB_VERSION fixado no .env.compose, o build gravava a
+# imagem nova com a etiqueta antiga (e apagava a imagem de reversão dessa etiqueta).
+export N1ROTA_WEB_VERSION="$VERSION"
 ARTISAN=("${COMPOSE[@]}" run --rm --no-deps app php artisan)
 
 log() { printf '[deploy %s] %s\n' "$(date -u +%FT%TZ)" "$*"; }
@@ -55,6 +58,9 @@ if grep -q '^N1ROTA_VERSION=' "$ENV_COMPOSE"; then
   sed -i "s/^N1ROTA_VERSION=.*/N1ROTA_VERSION=$VERSION/" "$ENV_COMPOSE"
 else
   echo "N1ROTA_VERSION=$VERSION" >> "$ENV_COMPOSE"
+fi
+if grep -q '^N1ROTA_WEB_VERSION=' "$ENV_COMPOSE"; then
+  sed -i "s/^N1ROTA_WEB_VERSION=.*/N1ROTA_WEB_VERSION=$VERSION/" "$ENV_COMPOSE"
 fi
 for service in app worker scheduler; do
   "${COMPOSE[@]}" exec -T "$service" php artisan optimize >/dev/null
