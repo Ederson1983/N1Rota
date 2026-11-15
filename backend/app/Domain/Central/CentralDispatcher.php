@@ -26,8 +26,12 @@ final class CentralDispatcher
         return config('n1rota.central.url') !== '' && config('n1rota.central.key_id') !== '' && config('n1rota.central.secret') !== '';
     }
 
-    /** @return array{claimed: int, delivered: int, retry: int, failed: int, skipped: string|null} */
-    public function dispatch(?int $limit = null): array
+    /**
+     * @param  list<string>  $eventIds  recorte do piloto: só estes eventos
+     * @param  list<string>  $aggregateIds  recorte do piloto: só estes agregados
+     * @return array{claimed: int, delivered: int, retry: int, failed: int, skipped: string|null}
+     */
+    public function dispatch(?int $limit = null, array $eventIds = [], array $aggregateIds = []): array
     {
         $stats = ['claimed' => 0, 'delivered' => 0, 'retry' => 0, 'failed' => 0, 'skipped' => null];
         if (! $this->configured()) {
@@ -37,9 +41,11 @@ final class CentralDispatcher
         }
         $this->recoverExpired();
         $limit ??= (int) config('n1rota.central.batch', 20);
-        $claimed = DB::transaction(function () use ($limit) {
+        $claimed = DB::transaction(function () use ($limit, $eventIds, $aggregateIds) {
             $now = CarbonImmutable::now('UTC');
             $rows = DB::table('integration.central_outbox')->where('status', 'pending')->where('next_attempt_at', '<=', $now)
+                ->when($eventIds !== [], fn ($q) => $q->whereIn('event_id', $eventIds))
+                ->when($aggregateIds !== [], fn ($q) => $q->whereIn('aggregate_id', $aggregateIds))
                 ->orderBy('created_at')->orderBy('id')->limit($limit)->lock('for update skip locked')->get();
             foreach ($rows as $row) {
                 $row->claim_token = (string) Str::uuid();
@@ -113,6 +119,48 @@ final class CentralDispatcher
     {
         return DB::table('integration.central_outbox')->where('status', 'sending')->where('lease_until', '<', CarbonImmutable::now('UTC'))
             ->update(['status' => 'pending', 'claim_token' => null, 'lease_until' => null, 'last_error' => 'Envio interrompido; será repetido com o mesmo event_id.']);
+    }
+
+    /**
+     * Reenvio AUTORIZADO de eventos já entregues (ou com falha): voltam à fila com o MESMO event_id e o
+     * MESMO corpo; o transporte renova timestamp e assinatura. A Central responde "duplicate" e mantém
+     * um único registro. Devolve quantos voltaram à fila.
+     *
+     * @param  list<string>  $eventIds
+     */
+    public function redeliver(array $eventIds): int
+    {
+        return DB::table('integration.central_outbox')->whereIn('event_id', $eventIds)->whereIn('status', ['delivered', 'failed'])
+            ->update(['status' => 'pending', 'delivered_at' => null, 'next_attempt_at' => CarbonImmutable::now('UTC'), 'last_error' => 'Reenvio autorizado: mesmo event_id e corpo.']);
+    }
+
+    /**
+     * Estado operacional (sem segredos): configuração, pendentes, idade do mais antigo, em envio,
+     * retentativas, falhas, último envio entregue e último status HTTP, e pendentes por tipo.
+     *
+     * @return array<string, mixed>
+     */
+    public function status(): array
+    {
+        $q = DB::table('integration.central_outbox');
+        $now = CarbonImmutable::now('UTC');
+        $oldest = (clone $q)->whereIn('status', ['pending', 'sending'])->min('created_at');
+        $last = (clone $q)->whereNotNull('delivered_at')->orderByDesc('delivered_at')->first(['event_type', 'delivered_at', 'last_http_status']);
+        $lastAttempt = (clone $q)->whereNotNull('last_http_status')->orderByDesc('created_at')->value('last_http_status');
+
+        return [
+            'configured' => $this->configured(), 'environment' => (string) config('n1rota.central.environment'),
+            'pending' => (clone $q)->where('status', 'pending')->count(), 'sending' => (clone $q)->where('status', 'sending')->count(),
+            'retrying' => (clone $q)->where('status', 'pending')->where('attempts', '>', 0)->count(), 'failed' => (clone $q)->where('status', 'failed')->count(),
+            'delivered' => (clone $q)->where('status', 'delivered')->count(),
+            'oldest_pending_at' => $oldest === null ? null : CarbonImmutable::parse($oldest)->utc()->toIso8601ZuluString(),
+            'oldest_pending_age_seconds' => $oldest === null ? null : (int) CarbonImmutable::parse($oldest)->diffInSeconds($now, true),
+            'last_delivered' => $last === null ? null : ['event_type' => $last->event_type, 'at' => CarbonImmutable::parse($last->delivered_at)->utc()->toIso8601ZuluString(), 'http_status' => $last->last_http_status],
+            'last_http_status' => $lastAttempt,
+            'pending_by_type' => (clone $q)->whereIn('status', ['pending', 'sending'])->groupBy('event_type')->orderBy('event_type')->selectRaw('event_type, count(*) as n')->pluck('n', 'event_type')->all(),
+            'failures' => (clone $q)->where('status', 'failed')->orderByDesc('created_at')->limit(10)->get(['event_id', 'event_type', 'last_http_status', 'last_error'])
+                ->map(fn ($f) => (array) $f)->all(),
+        ];
     }
 
     /** @return array{pending: int, failed: int, delivered: int, oldest_pending_at: string|null} */

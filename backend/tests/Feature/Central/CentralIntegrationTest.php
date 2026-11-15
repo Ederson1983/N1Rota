@@ -8,6 +8,7 @@ use App\Domain\Billing\Gateway\SimulatedGateway;
 use App\Domain\Central\CentralDispatcher;
 use App\Domain\Central\CentralOutbox;
 use App\Domain\Identity\Models\User;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -141,6 +142,76 @@ final class CentralIntegrationTest extends TestCase
         Http::fake(fn () => Http::response(['error' => ['code' => 'event_conflict']], 409));
         $this->assertSame(1, app(CentralDispatcher::class)->dispatch()['failed']);
         $this->assertSame(['failed' => 1, 'delivered' => 1], array_intersect_key(app(CentralDispatcher::class)->health(), ['failed' => 0, 'delivered' => 0]));
+    }
+
+    public function test_piloto_carga_unitaria_do_pagamento_existente_reenvio_preservado_e_status(): void
+    {
+        $this->actingAsDriver($this->driver)->postJson('/api/v1/billing/subscription', ['plan_code' => 'central-teste', 'accept_terms' => true])->assertCreated();
+        $this->providerWebhook('payment_succeeded', ['amount' => '10.00'])->assertOk();
+        $live = json_decode(collect($this->outbox())->firstWhere('event_type', 'payment.confirmed')->payload, true);
+        $txId = $this->asTenantOf($this->driver, fn () => (string) DB::scalar('select id from billing.payment_transactions'));
+        // A outbox é só de inserção para o runtime (sem DELETE): a carga do pagamento "anterior à
+        // integração" é conferida pelos eventos marcados como carga inicial.
+        $backfilled = fn () => collect($this->outbox())->filter(fn ($r) => (bool) $r->backfill)->values();
+
+        // Simulação: conta sem gravar e sem --confirm; recorte que não existe não enfileira nada.
+        $this->artisan('n1rota:central:backfill', ['--dry-run' => true, '--payment' => [$txId]])
+            ->expectsOutputToContain('Simulação (nada gravado): 1 titular(es), 1 assinatura(s), 1 cobrança(s), 1 pagamento(s), 0 reembolso(s)')->assertSuccessful();
+        $this->artisan('n1rota:central:backfill', ['--dry-run' => true, '--payment' => [(string) Str::uuid()]])->expectsOutputToContain('Nenhum registro no recorte')->assertSuccessful();
+        $this->artisan('n1rota:central:backfill', ['--payment' => [$txId]])->assertFailed();
+        $this->assertCount(0, $backfilled());
+
+        // Carga unitária: assinatura, cobrança e pagamento do recorte, marcados como carga inicial, com o corpo do evento ao vivo.
+        $this->artisan('n1rota:central:backfill', ['--confirm' => true, '--payment' => [$txId]])->assertSuccessful();
+        $rows = $backfilled();
+        $this->assertSame(['subscription.updated', 'charge.updated', 'payment.confirmed'], $rows->pluck('event_type')->all());
+        $payment = $rows->firstWhere('event_type', 'payment.confirmed');
+        $this->assertSame($live, json_decode($payment->payload, true), 'mesma identidade e mesmo corpo do evento ao vivo');
+
+        // Despacho restrito ao evento do piloto; o restante fica na fila.
+        $seen = [];
+        Http::fake(function (HttpRequest $request) use (&$seen) {
+            $seen[] = $request;
+
+            return Http::response(['status' => count($seen) > 1 ? 'duplicate' : 'accepted', 'processing_status' => 'processed'], 202);
+        });
+        $this->artisan('n1rota:central:dispatch', ['--event' => [$payment->event_id]])->expectsOutputToContain('1 reivindicado(s), 1 entregue(s)')->assertSuccessful();
+        $this->assertSame(['pending', 'pending', 'delivered'], $backfilled()->pluck('status')->all());
+        $this->assertSame(0, collect($this->outbox())->where('backfill', false)->where('status', 'delivered')->count(), 'eventos fora do recorte continuam na fila');
+
+        // Reenvio autorizado: mesmo event_id e corpo; só timestamp e assinatura mudam.
+        $this->artisan('n1rota:central:redeliver', ['event_id' => [$payment->event_id]])->assertFailed();
+        $this->artisan('n1rota:central:redeliver', ['event_id' => [$payment->event_id], '--confirm' => true])->assertSuccessful();
+        $this->travel(5)->seconds();
+        $this->artisan('n1rota:central:dispatch', ['--event' => [$payment->event_id]])->assertSuccessful();
+        [$first, $second] = $seen;
+        $this->assertSame($first->body(), $second->body());
+        $this->assertNotSame($first->header('X-Nissitech-Timestamp')[0], $second->header('X-Nissitech-Timestamp')[0]);
+        $this->assertSame(2, (int) DB::table('integration.central_outbox')->where('event_id', $payment->event_id)->value('attempts'));
+
+        // Estado operacional: pendentes, idade do mais antigo e último entregue, sem segredos.
+        $status = app(CentralDispatcher::class)->status();
+        $this->assertSame([true, count($this->outbox()) - 1, 0, 1, 'payment.confirmed'], [$status['configured'], $status['pending'], $status['failed'], $status['delivered'], $status['last_delivered']['event_type']]);
+        $this->assertNotNull($status['oldest_pending_age_seconds']);
+        $this->assertStringNotContainsString(self::SECRET, (string) json_encode($status));
+        $this->artisan('n1rota:central:status', ['--max-age' => 0])->assertFailed();
+
+        // Cobrança reembolsada entra com o pagamento e o reembolso ligados (mesmo corpo do evento ao vivo).
+        $this->providerWebhook('payment_refunded', ['amount' => '10.00'])->assertOk();
+        $liveRefund = json_decode(collect($this->outbox())->firstWhere('event_type', 'payment.refunded')->payload, true);
+        $this->artisan('n1rota:central:backfill', ['--confirm' => true, '--payment' => [$txId]])->expectsOutputToContain('1 pagamento(s), 1 reembolso(s)')->assertSuccessful();
+        $refund = $backfilled()->where('event_type', 'payment.refunded')->values();
+        $this->assertCount(1, $refund);
+        $this->assertSame($liveRefund, json_decode($refund[0]->payload, true));
+    }
+
+    public function test_envio_agendado_so_existe_depois_da_ativacao_explicita(): void
+    {
+        $dispatch = fn () => collect(app(Schedule::class)->events())->first(fn ($e) => str_contains((string) $e->command, 'n1rota:central:dispatch'));
+        config(['n1rota.central.scheduled_dispatch' => false]);
+        $this->assertFalse($dispatch()->filtersPass($this->app), 'credencial configurada não basta: o agendamento espera a ativação');
+        config(['n1rota.central.scheduled_dispatch' => true]);
+        $this->assertTrue($dispatch()->filtersPass($this->app));
     }
 
     public function test_suporte_nasce_no_produto_isolado_por_titular_e_recebe_o_retorno_da_equipe(): void

@@ -61,6 +61,8 @@ return [
         'oauth_client_secret' => (string) env('N1ROTA_CENTRAL_OAUTH_CLIENT_SECRET', ''),
         'oauth_redirect_uri' => (string) env('N1ROTA_CENTRAL_OAUTH_REDIRECT_URI', rtrim((string) env('APP_URL', ''), '/').'/api/v1/admin/sso/callback'),
         'revalidate_seconds' => 60,
+        // Envio agendado (a cada minuto) só depois da ativação explícita; o despacho manual funciona sempre.
+        'scheduled_dispatch' => filter_var(env('N1ROTA_CENTRAL_SCHEDULED_DISPATCH', false), FILTER_VALIDATE_BOOL),
         'batch' => 20,
         'timeout_seconds' => 10,
         'window_seconds' => 300,

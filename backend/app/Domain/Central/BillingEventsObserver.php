@@ -57,17 +57,32 @@ final class BillingEventsObserver
             'charge', $id, self::chargePayload($transaction));
         $becamePaid = $transaction->status === PaymentStatus::Succeeded && $previous !== PaymentStatus::Succeeded;
         if ($becamePaid) {
-            $this->outbox->record('payment.confirmed', 'payment', $id, [
-                'payment_id' => $id, 'charge_id' => $id, 'gross' => self::money($transaction->amount), 'paid_on' => self::day($transaction->occurred_at),
-                'provider' => self::provider($transaction),
-            ], $transaction->occurred_at);
+            $this->outbox->record('payment.confirmed', 'payment', $id, self::paymentPayload($transaction), $transaction->occurred_at);
         }
         if ($transaction->status === PaymentStatus::Refunded && $previous === PaymentStatus::Succeeded) {
-            $this->outbox->record('payment.refunded', 'payment', $id, [
-                'payment_id' => $id, 'adjustment_id' => $id.':refund', 'amount' => self::money($transaction->amount), 'occurred_on' => self::day($transaction->occurred_at),
-                'provider' => self::provider($transaction),
-            ], $transaction->occurred_at);
+            $this->outbox->record('payment.refunded', 'payment', $id, self::refundPayload($transaction), $transaction->occurred_at);
         }
+    }
+
+    /**
+     * Pagamento confirmado: o mesmo corpo no evento ao vivo e na carga inicial (identidade igual na
+     * Central). Sem fee/net: o provedor não os informa aqui; a Central registra "taxa desconhecida".
+     *
+     * @return array<string, mixed>
+     */
+    public static function paymentPayload(PaymentTransaction $t): array
+    {
+        $id = (string) $t->getKey();
+
+        return ['payment_id' => $id, 'charge_id' => $id, 'gross' => self::money($t->amount), 'paid_on' => self::day($t->occurred_at), 'provider' => self::provider($t)];
+    }
+
+    /** @return array<string, mixed> */
+    public static function refundPayload(PaymentTransaction $t): array
+    {
+        $id = (string) $t->getKey();
+
+        return ['payment_id' => $id, 'adjustment_id' => $id.':refund', 'amount' => self::money($t->amount), 'occurred_on' => self::day($t->occurred_at), 'provider' => self::provider($t)];
     }
 
     /** @return array<string, mixed> */

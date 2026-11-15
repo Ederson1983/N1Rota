@@ -17,7 +17,9 @@ A Central não escreve nesses dados: recebe fatos e devolve só o andamento do a
    fato: observadores de `billing.subscriptions` e `billing.payment_transactions` e as ações de
    suporte. A versão do agregado (`integration.central_aggregates`) cresce por registro publicado.
    Um rollback do fato desfaz o evento.
-2. **Despacho fora da transação.** `n1rota:central:dispatch` (agendado a cada minuto):
+2. **Despacho fora da transação.** `n1rota:central:dispatch` (agendado a cada minuto **só com
+   `N1ROTA_CENTRAL_SCHEDULED_DISPATCH=true`**, ativação explícita depois do piloto; sem ela os eventos
+   ficam na outbox e o despacho é manual, com recorte `--event`/`--aggregate`):
    - reivindica um lote com `claim_token` + lease;
    - envia ao endpoint `POST {N1ROTA_CENTRAL_URL}/api/v1/integrations/products/n1rota/events`, assinado com
      `X-Nissitech-Key-Id`, `X-Nissitech-Timestamp` e `X-Nissitech-Signature: sha256=HMAC(segredo, ts + "." + corpo)`.
@@ -34,8 +36,13 @@ A Central não escreve nesses dados: recebe fatos e devolve só o andamento do a
    nem bloqueia a operação do produto.
 3. **Pagamento sem taxa inventada.** `payment.confirmed` leva `gross` e omite `fee`/`net` quando o
    provedor não os informou; a Central registra "taxa desconhecida" em vez de zero.
-4. **Carga inicial explícita.** `n1rota:central:backfill --confirm` publica assinaturas e cobranças
-   existentes com `backfill: true` e os mesmos ids.
+4. **Carga inicial explícita.** `n1rota:central:backfill --confirm` publica, com `backfill: true` e os
+   mesmos ids, as assinaturas, as cobranças, os pagamentos confirmados (`payment.confirmed`) e, para
+   cobrança reembolsada, o reembolso (`payment.refunded`) — os mesmos corpos dos eventos ao vivo
+   (`BillingEventsObserver::paymentPayload/refundPayload`), logo a mesma identidade financeira na
+   Central. Recorte: `--payment` (transação; leva a assinatura dela), `--subscription`, `--since` e
+   `--until` (data do fato). `--dry-run` conta volume, período, titulares e pagamentos já entregues,
+   sem gravar e sem `--confirm`.
 5. **Suporte nasce no produto.**
    - `support.tickets` e `support.messages` têm RLS forçado por titular.
    - Protocolo `N1R-AAMMDD-XXXXXX`.
@@ -55,9 +62,25 @@ A Central não escreve nesses dados: recebe fatos e devolve só o andamento do a
    em `ProcessAccountDeletion::TENANT_TABLES`. Os eventos já entregues à Central seguem a política de
    retenção dela.
 
+## Operação: piloto, reenvio e acompanhamento
+
+| Comando | Uso |
+|---|---|
+| `n1rota:central:status [--json] [--max-age=900]` | Configuração, pendentes e idade do mais antigo, em nova tentativa, falhas (com motivo), último envio entregue e pendentes por tipo, sem segredos. Código 1 com falha ou pendente mais antigo que `--max-age` |
+| `n1rota:central:backfill --dry-run --payment=<id>` | Conferir o recorte antes de enfileirar |
+| `n1rota:central:backfill --confirm --payment=<id>` | Carga unitária do piloto (pagamento anterior à integração) |
+| `n1rota:central:dispatch --event=<event_id> …` | Enviar só os eventos do recorte |
+| `n1rota:central:redeliver <event_id> --confirm` | Reenvio autorizado: o evento volta à fila com o **mesmo event_id e corpo**; o próximo despacho renova timestamp e assinatura. A Central responde `duplicate` |
+
+Reversão: `N1ROTA_CENTRAL_SCHEDULED_DISPATCH=false` interrompe o envio (os eventos seguem gravados na
+outbox, para recuperação); esvaziar `N1ROTA_CENTRAL_SECRET` ou revogar a credencial na Central
+recusa as entregas (401, nova tentativa com backoff). Em nenhum caso a operação do produto para.
+Roteiro completo do piloto em `docs/central/piloto-n1rota.md` (Nissitech-Site).
+
 ## Configuração
 
-`N1ROTA_CENTRAL_URL`, `N1ROTA_CENTRAL_KEY_ID`, `N1ROTA_CENTRAL_SECRET` e `N1ROTA_CENTRAL_ADMIN_URL`; para o
+`N1ROTA_CENTRAL_URL`, `N1ROTA_CENTRAL_KEY_ID`, `N1ROTA_CENTRAL_SECRET`, `N1ROTA_CENTRAL_SCHEDULED_DISPATCH`
+(padrão `false`) e `N1ROTA_CENTRAL_ADMIN_URL`; para o
 acesso da equipe, `N1ROTA_CENTRAL_ISSUER` (padrão: a URL da Central), `N1ROTA_CENTRAL_OAUTH_CLIENT_ID`,
 `N1ROTA_CENTRAL_OAUTH_CLIENT_SECRET` e `N1ROTA_CENTRAL_OAUTH_REDIRECT_URI` (padrão: `APP_URL` +
 `/api/v1/admin/sso/callback`).
