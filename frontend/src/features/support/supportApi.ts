@@ -14,12 +14,26 @@ export interface SupportTicketSummary {
   updated_at: string
 }
 
+/** Anexo de uma resposta da equipe: baixado do próprio N1Rota depois de buscado e validado. */
+export interface SupportAttachment {
+  id: string
+  name: string
+  content_type: string
+  size: number
+  status: 'available' | 'processing' | 'unavailable'
+}
+
 export interface SupportMessage {
   id: string
   author: 'customer' | 'team'
   author_name: string | null
   body: string
   created_at: string
+  attachments?: SupportAttachment[]
+}
+
+export function attachmentUrl(ticketId: string, attachmentId: string): string {
+  return `/api/v1/support/tickets/${encodeURIComponent(ticketId)}/attachments/${encodeURIComponent(attachmentId)}`
 }
 
 export interface SupportTicket extends SupportTicketSummary {

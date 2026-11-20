@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/ui/Status
 import { ApiError } from '../../lib/api/ApiError'
 import { useApiResource } from '../../lib/hooks/useApiResource'
 import {
+  attachmentUrl,
   closeTicket,
   fetchTicket,
   fetchTickets,
@@ -42,6 +43,11 @@ const TEAM_LABELS: Record<TeamStatus, string> = {
 const when = (iso: string) => new Date(iso).toLocaleString('pt-BR')
 const errorText = (e: unknown, fallback: string) =>
   e instanceof ApiError ? (Object.values(e.fields)[0]?.[0] ?? e.message) : fallback
+
+/** Tamanho legível (KB/MB) para a lista de anexos. */
+function fileSize(bytes: number): string {
+  return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
+}
 
 export function SupportPage() {
   const [invalidation, setInvalidation] = useState(0)
@@ -317,6 +323,25 @@ export function SupportTicketPage() {
                 {when(m.created_at)}
               </span>
               <p className={styles.body}>{m.body}</p>
+              {m.attachments && m.attachments.length > 0 && (
+                <ul className={styles.attachments} aria-label="Anexos da mensagem">
+                  {m.attachments.map((a) => (
+                    <li key={a.id}>
+                      {a.status === 'available' ? (
+                        <a href={attachmentUrl(t.id, a.id)} download={a.name}>
+                          {a.name}
+                        </a>
+                      ) : (
+                        <span>{a.name}</span>
+                      )}{' '}
+                      <span className={styles.meta}>
+                        {fileSize(a.size)}
+                        {a.status === 'processing' ? ' · em preparação' : a.status === 'unavailable' ? ' · indisponível' : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           ))}
         </ol>

@@ -73,3 +73,17 @@
 .back {
   color: inherit;
 }
+
+/* Anexos da resposta da equipe. */
+.attachments {
+  display: grid;
+  gap: var(--space-1, 4px);
+  margin: var(--space-2, 8px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attachments a {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

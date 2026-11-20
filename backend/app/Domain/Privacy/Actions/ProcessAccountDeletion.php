@@ -7,6 +7,7 @@ use App\Domain\Privacy\Models\PrivacyRequest;
 use App\Domain\Tenancy\Database\TenantTransaction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -19,7 +20,8 @@ final class ProcessAccountDeletion
 {
     /** Ordem de filhos para pais, respeitando as FKs compostas. */
     private const TENANT_TABLES = [
-        // Suporte: mensagens antes dos protocolos (FK). O retorno já entregue pela Central não guarda dados do titular.
+        // Suporte: anexos e mensagens antes dos protocolos (FK). O retorno já entregue pela Central não guarda dados do titular.
+        'support.attachments',
         'support.messages',
         'support.tickets',
         'finance.personal_expense_payments',
@@ -45,7 +47,9 @@ final class ProcessAccountDeletion
     {
         DB::transaction(function () use ($request): void {
             if ($request->tenant_id !== null) {
-                $this->tenantTransaction->run($request->tenant_id, function (): void {
+                $this->tenantTransaction->run($request->tenant_id, function () use ($request): void {
+                    // Arquivos dos anexos do suporte (disco privado) saem junto com as linhas.
+                    Storage::disk('local')->deleteDirectory('support-attachments/'.$request->tenant_id);
                     foreach (self::TENANT_TABLES as $table) {
                         DB::table($table)->delete();
                     }

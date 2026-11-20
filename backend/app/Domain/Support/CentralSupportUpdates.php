@@ -11,12 +11,19 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
+use function Illuminate\Support\defer;
+
 /**
  * Retorno do atendimento enviado pela Nissitech Central ao protocolo do titular. Autenticado pela
  * mesma credencial da integração (HMAC sobre "timestamp.corpo", janela de 5 min), deduplicado por
  * update_id (mesmo id e mesmo corpo → já aplicado; corpo diferente → 409). O tenant é descoberto
  * pelo protocolo (função SECURITY DEFINER) e a gravação roda sob o RLS dele. O andamento só avança
  * com versão maior (retorno atrasado não regride).
+ *
+ * Confirmação (contrato 2026-11-v2): a resposta ecoa update_id, protocolo e, em mensagem, o id da
+ * mensagem — a Central só considera aplicada a confirmação que corresponde ao que enviou. O registro
+ * em central_updates é gravado NA MESMA transação da aplicação; por isso "duplicate" informa o
+ * resultado original (original_status: applied | stale), que a Central usa como prova.
  */
 final class CentralSupportUpdates
 {
@@ -24,7 +31,7 @@ final class CentralSupportUpdates
 
     /**
      * @param  array<string, string>  $headers  em minúsculas
-     * @return array{status: string}
+     * @return array{status: string, update_id: string, protocol: string, message_id?: string, original_status?: string}
      */
     public function receive(string $rawBody, array $headers): array
     {
@@ -42,7 +49,7 @@ final class CentralSupportUpdates
                 throw new HttpException(409, 'Este update_id já foi recebido com outro conteúdo.');
             }
 
-            return ['status' => 'duplicate'];
+            return self::ack($p, 'duplicate') + ['original_status' => (string) $previous->outcome];
         }
         $tenantId = DB::scalar('select support.tenant_for_protocol(?)', [$p['protocol']]);
         if ($tenantId === null) {
@@ -60,6 +67,15 @@ final class CentralSupportUpdates
                     $message->central_message_id = $p['message']['id'];
                     $message->save();
                 }
+                // Anexos da resposta (referência protegida): registrados como pendentes; a busca
+                // servidor a servidor acontece depois da resposta (a mensagem não depende dela).
+                if ($p['type'] === 'message' && is_array($p['message']['attachments'] ?? null) && $p['message']['attachments'] !== []) {
+                    $messageId = SupportMessage::withoutGlobalScope(TenantScope::class)->where('central_message_id', $p['message']['id'])->value('id');
+                    if ($messageId !== null) {
+                        app(CentralAttachments::class)->record((string) $ticket->tenant_id, (string) $ticket->getKey(), (string) $messageId, $p['message']['attachments']);
+                        defer(fn () => app(CentralAttachments::class)->fetchDue(10));
+                    }
+                }
                 if ($p['version'] > $ticket->central_version) {
                     $ticket->central_status = $p['status'];
                     $ticket->central_version = $p['version'];
@@ -69,11 +85,24 @@ final class CentralSupportUpdates
                 }
                 DB::table('support.central_updates')->insert(['update_id' => $p['update_id'], 'payload_hash' => $hash, 'protocol' => $p['protocol'], 'outcome' => $outcome, 'received_at' => CarbonImmutable::now('UTC')]);
 
-                return ['status' => $outcome];
+                return self::ack($p, $outcome);
             });
         } catch (UniqueConstraintViolationException) {
-            return ['status' => 'duplicate']; // entrega concorrente do mesmo update_id
+            // Entrega concorrente do mesmo update_id: a outra transação aplicou e registrou.
+            $winner = DB::table('support.central_updates')->where('update_id', $p['update_id'])->value('outcome');
+
+            return self::ack($p, 'duplicate') + ($winner === null ? [] : ['original_status' => (string) $winner]);
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $p
+     * @return array{status: string, update_id: string, protocol: string, message_id?: string}
+     */
+    private static function ack(array $p, string $status): array
+    {
+        return ['status' => $status, 'update_id' => (string) $p['update_id'], 'protocol' => (string) $p['protocol']]
+            + ($p['type'] === 'message' ? ['message_id' => (string) $p['message']['id']] : []);
     }
 
     /** @param array<string, string> $headers */

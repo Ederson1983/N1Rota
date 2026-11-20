@@ -29,5 +29,9 @@ Schedule::command('n1rota:cache:prune-expired')->hourly()->withoutOverlapping();
 Schedule::command('n1rota:central:dispatch')->everyMinute()->withoutOverlapping()
     ->when(fn (): bool => (bool) config('n1rota.central.scheduled_dispatch'));
 
+// Anexos das respostas da equipe (Central): busca, validação e guarda privada; só com a Central configurada.
+Schedule::command('n1rota:support:fetch-attachments')->everyMinute()->withoutOverlapping()
+    ->when(fn (): bool => (string) config('n1rota.central.url') !== '' && (string) config('n1rota.central.secret') !== '');
+
 // Cortesias: aviso confirmado antes de contar 7 dias; worker envia os e-mails.
 Schedule::command('n1rota:evaluation:maintain')->everyMinute()->withoutOverlapping();

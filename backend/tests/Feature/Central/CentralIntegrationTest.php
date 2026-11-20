@@ -12,6 +12,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\RefreshTestDatabase;
@@ -242,6 +243,78 @@ final class CentralIntegrationTest extends TestCase
         $this->assertTrue($dispatch()->filtersPass($this->app));
     }
 
+    /**
+     * Fechamento do E4 §7: anexos da resposta da equipe. Busca servidor a servidor no endereço
+     * configurado (HMAC), validação (tamanho, sha256, tipo real), disco privado, download só do
+     * titular, reentrega sem duplicar, Central fora do ar sem perder a mensagem e recuperação.
+     */
+    public function test_anexos_da_resposta_buscados_validados_e_baixados_so_pelo_titular(): void
+    {
+        Storage::fake('local');
+        // Leitura direta sob o RLS do titular (FORCE ROW LEVEL SECURITY).
+        $att = fn () => DB::table('support.attachments');
+        $as = fn (callable $q) => $this->asTenantOf($this->driver, $q);
+        $ticket = $this->actingAsDriver($this->driver)->postJson('/api/v1/support/tickets', ['kind' => 'question', 'subject' => 'Como exporto?', 'message' => 'Preciso do passo a passo.'])->assertCreated()->json('data');
+        $pdf = "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n";
+        $txt = "1. abra a rota\n2. recalcule\n";
+        $ref = fn (string $id, string $name, string $type, string $content) => ['id' => $id, 'name' => $name, 'content_type' => $type, 'size' => strlen($content), 'sha256' => hash('sha256', $content),
+            'fetch_path' => '/api/v1/integrations/products/n1rota/support/attachments'];
+        [$pdfId, $txtId, $badId] = [(string) Str::uuid(), (string) Str::uuid(), (string) Str::uuid()];
+        $down = true;
+        Http::fake(function (HttpRequest $r) use (&$down, $pdfId, $txtId, $badId, $pdf, $txt) {
+            $this->assertSame('https://central.exemplo/api/v1/integrations/products/n1rota/support/attachments', $r->url(), 'só o endereço configurado da Central');
+            $this->assertSame('sha256='.hash_hmac('sha256', $r->header('X-Nissitech-Timestamp')[0].'.'.$r->body(), self::SECRET), $r->header('X-Nissitech-Signature')[0]);
+            if ($down) {
+                return Http::response('', 503);
+            }
+
+            return match (json_decode($r->body(), true)['attachment_id']) {
+                $pdfId => Http::response($pdf, 200, ['Content-Type' => 'application/pdf']),
+                $txtId => Http::response($txt, 200, ['Content-Type' => 'text/plain']),
+                $badId => Http::response('conteúdo trocado no caminho', 200),
+            };
+        });
+        $update = ['update_id' => (string) Str::uuid(), 'type' => 'message', 'protocol' => $ticket['protocol'], 'version' => 2, 'status' => 'in_progress',
+            'message' => ['id' => (string) Str::uuid(), 'author' => 'team', 'author_name' => 'Ana', 'body' => 'Segue o passo a passo.', 'sent_at' => now()->toIso8601String(),
+                'attachments' => [$ref($pdfId, 'manual.pdf', 'application/pdf', $pdf), $ref($txtId, 'passos.txt', 'text/plain', $txt), $ref($badId, 'planilha.csv', 'text/csv', 'linha;1'),
+                    ['id' => (string) Str::uuid(), 'name' => 'x.exe', 'content_type' => 'application/x-msdownload', 'size' => 10, 'sha256' => str_repeat('a', 64), 'fetch_path' => 'https://outro.exemplo/roubo']]]];
+        // Central fora do ar durante a busca: a mensagem fica; os anexos aguardam nova tentativa.
+        $this->centralUpdate($update)->assertOk()->assertJsonPath('status', 'applied');
+        $this->centralUpdate($update)->assertOk()->assertJsonPath('status', 'duplicate');
+        $rows = $as(fn () => $att()->orderBy('name')->get());
+        $this->assertSame([['manual.pdf', 'pending'], ['passos.txt', 'pending'], ['planilha.csv', 'pending'], ['x.exe', 'rejected']], $rows->map(fn ($a) => [$a->name, $a->status])->all(), 'reentrega não duplica; fora do contrato fica registrado');
+        $detail = $this->actingAsDriver($this->driver)->getJson('/api/v1/support/tickets/'.$ticket['id'])->assertOk()->json('data.messages');
+        $team = collect($detail)->firstWhere('author', 'team');
+        $this->assertSame('Segue o passo a passo.', $team['body']);
+        $this->assertSame(['processing', 'processing', 'processing', 'unavailable'], collect($team['attachments'])->sortBy('name')->pluck('status')->values()->all());
+
+        // Central de volta: buscados e validados; o conteúdo trocado falha e fica visível.
+        $down = false;
+        $as(fn () => $att()->where('status', 'pending')->update(['next_attempt_at' => now()->subMinute()]));
+        $this->artisan('n1rota:support:fetch-attachments')->assertSuccessful();
+        $this->assertSame(['available', 'available', 'failed'], $as(fn () => $att()->whereIn('name', ['manual.pdf', 'passos.txt', 'planilha.csv'])->orderBy('name')->pluck('status')->all()));
+        $this->assertNotNull($as(fn () => $att()->where('name', 'planilha.csv')->value('last_error')));
+        $manual = $as(fn () => $att()->where('name', 'manual.pdf')->first());
+        Storage::disk('local')->assertExists($manual->storage_path);
+        $this->assertStringStartsWith('support-attachments/'.$manual->tenant_id.'/', $manual->storage_path);
+
+        // Download pelo titular, no próprio N1Rota; outro titular não alcança (404).
+        $file = $this->actingAsDriver($this->driver)->get('/api/v1/support/tickets/'.$ticket['id'].'/attachments/'.$manual->id)->assertOk();
+        $this->assertSame($pdf, $file->getContent());
+        $this->assertStringContainsString('attachment; filename="manual.pdf"', (string) $file->headers->get('Content-Disposition'));
+        $this->assertSame('nosniff', $file->headers->get('X-Content-Type-Options'));
+        $other = $this->registerDriver(email: 'terceiro@exemplo.com.br');
+        $this->actingAsDriver($other)->get('/api/v1/support/tickets/'.$ticket['id'].'/attachments/'.$manual->id)->assertNotFound();
+        $failed = $as(fn () => $att()->where('name', 'planilha.csv')->value('id'));
+        $this->actingAsDriver($this->driver)->get('/api/v1/support/tickets/'.$ticket['id'].'/attachments/'.$failed)->assertNotFound();
+
+        // Recuperação: a falha volta à fila e é buscada de novo (o conteúdo continua divergente → falha de novo, sem perder nada).
+        $this->artisan('n1rota:support:fetch-attachments', ['--retry-failed' => true])->assertSuccessful();
+        $this->assertSame('failed', $as(fn () => $att()->where('name', 'planilha.csv')->value('status')));
+        $this->assertSame(1, (int) $as(fn () => $att()->where('name', 'planilha.csv')->value('attempts')));
+        $this->assertSame(4, $as(fn () => $att()->count()));
+    }
+
     public function test_suporte_nasce_no_produto_isolado_por_titular_e_recebe_o_retorno_da_equipe(): void
     {
         $ticket = $this->actingAsDriver($this->driver)->postJson('/api/v1/support/tickets', ['kind' => 'bug', 'subject' => 'Relatório não fecha', 'message' => 'O total diverge.', 'origin_reference' => '/relatorios'])
@@ -259,10 +332,13 @@ final class CentralIntegrationTest extends TestCase
         $update = ['update_id' => (string) Str::uuid(), 'type' => 'message', 'protocol' => $ticket['protocol'], 'version' => 2, 'status' => 'in_progress',
             'message' => ['id' => (string) Str::uuid(), 'author' => 'team', 'author_name' => 'Ana', 'body' => 'Estamos verificando.', 'sent_at' => now()->toIso8601String()]];
         $this->centralUpdate($update, 'segredo-errado')->assertStatus(401);
-        $this->centralUpdate($update)->assertOk()->assertJsonPath('status', 'applied');
-        $this->centralUpdate($update)->assertOk()->assertJsonPath('status', 'duplicate');
+        // Confirmação 2026-11-v2: ecoa update_id, protocolo e mensagem; a duplicata informa o resultado original.
+        $this->centralUpdate($update)->assertOk()->assertExactJson(['status' => 'applied', 'update_id' => $update['update_id'], 'protocol' => $ticket['protocol'], 'message_id' => $update['message']['id']]);
+        $this->centralUpdate($update)->assertOk()->assertExactJson(['status' => 'duplicate', 'update_id' => $update['update_id'], 'protocol' => $ticket['protocol'], 'message_id' => $update['message']['id'], 'original_status' => 'applied']);
         $this->centralUpdate(['version' => 3] + $update)->assertStatus(409);
-        $this->centralUpdate(['update_id' => (string) Str::uuid(), 'type' => 'status', 'protocol' => $ticket['protocol'], 'version' => 1, 'status' => 'open'])->assertJsonPath('status', 'stale');
+        $stale = ['update_id' => (string) Str::uuid(), 'type' => 'status', 'protocol' => $ticket['protocol'], 'version' => 1, 'status' => 'open'];
+        $this->centralUpdate($stale)->assertExactJson(['status' => 'stale', 'update_id' => $stale['update_id'], 'protocol' => $ticket['protocol']]);
+        $this->centralUpdate($stale)->assertJsonPath('status', 'duplicate')->assertJsonPath('original_status', 'stale');
         $this->centralUpdate(['update_id' => (string) Str::uuid(), 'type' => 'status', 'protocol' => 'N1R-000000-XXXXXX', 'version' => 9, 'status' => 'open'])->assertNotFound();
 
         $detail = $this->actingAsDriver($this->driver)->getJson('/api/v1/support/tickets/'.$ticket['id'])->assertOk()->json('data');

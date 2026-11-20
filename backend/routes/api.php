@@ -196,6 +196,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::middleware([RequireVerifiedEmail::class, 'tenant'])->prefix('support')->name('support.')->group(function (): void {
             Route::get('tickets', [SupportController::class, 'index'])->name('tickets.index');
             Route::get('tickets/{ticket}', [SupportController::class, 'show'])->whereUuid('ticket')->name('tickets.show');
+            // Anexo de resposta da equipe: baixado do próprio N1Rota (nunca da Central).
+            Route::get('tickets/{ticket}/attachments/{attachment}', [SupportController::class, 'attachment'])->whereUuid('ticket')->name('tickets.attachments.show');
             Route::middleware('throttle:support-action')->group(function (): void {
                 Route::post('tickets', [SupportController::class, 'store'])->name('tickets.store');
                 Route::post('tickets/{ticket}/messages', [SupportController::class, 'reply'])->whereUuid('ticket')->name('tickets.reply');
